@@ -80,7 +80,10 @@ head=$(git -C "$ginux_dir" rev-parse HEAD)
 git -C "$ginux_dir" merge-base --is-ancestor "$ginux_rev" "$head" ||
     die "$ginux_dir is at $head, which does not contain $ginux_rev (LevitateOS/ginux levitate/boot)"
 echo "ginux-boot: building Ginux $head (needs $ginux_rev)"
-(cd "$ginux_dir" && cargo build -q -p ginux-init --target x86_64-unknown-linux-gnu --release)
+# The freestanding link flags live in Ginux's Makefile (upstream #322).
+flags=$(sed -n 's/^FREESTANDING_RUSTFLAGS := //p' "$ginux_dir/Makefile")
+[ -n "$flags" ] || die "no FREESTANDING_RUSTFLAGS line in $ginux_dir/Makefile"
+(cd "$ginux_dir" && RUSTFLAGS="$flags" cargo build -q -p ginux-init --target x86_64-unknown-linux-gnu --release)
 ginux=$ginux_dir/target/x86_64-unknown-linux-gnu/release/ginux
 
 work=$(mktemp -d "${TMPDIR:-/var/tmp}/ginux-boot-$os.XXXXXX")
