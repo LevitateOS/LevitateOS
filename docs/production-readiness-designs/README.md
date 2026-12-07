@@ -20,12 +20,12 @@ On 2026-12-07 the owner paused new topics: the in-flight ones (04, 09, 10, 11, 1
 
 | topic | status | commits | open |
 |---|---|---|---|
-| 01 Per-machine state | done | 44047d9d | |
-| 02 Release key and channel trust | done | 44047d9d | the owner installs the signer and encrypts the key before the 1.1 publish; `2026-11` signs 1.1 |
+| 01 Per-machine state | done | 44047d9d, c5f03f08 | |
+| 02 Release key and channel trust | done | 44047d9d, c5f03f08 | the owner installs the signer and encrypts the key before the 1.1 publish; `2026-11` signs 1.1; private vulnerability reporting is still off |
 | 03 Security update process | part | 44047d9d (phase 1 and X1) | phases 2–3 not started |
-| 04 Source and licence compliance | done | c7dc7805 | LevitateOS/sources creation, collection and the 1.0 backfill wait for a go |
-| 05 Durable pinned inputs | done | 44047d9d | mirror sync of the new pins waits for a go |
-| 06 Repo licences and trademark | done | 9f8925f9, 44047d9d | rec-apps FILES rows wait for the prebuilt republish |
+| 04 Source and licence compliance | done | c7dc7805, c5f03f08 | LevitateOS/sources creation, collection and the 1.0 backfill wait for a go |
+| 05 Durable pinned inputs | done | 44047d9d, c5f03f08 | mirror sync of the new pins waits for a go |
+| 06 Repo licences and trademark | done | 9f8925f9, 44047d9d, c5f03f08 | rec-apps FILES rows wait for the prebuilt republish |
 | 07 Recipe catalog trust | not started | | |
 | 08 Standalone Recipe | not started | | |
 | 09 Recipe root safety | done | c7dc7805 (Ginux fork 9a7f723e) | — |
@@ -33,18 +33,18 @@ On 2026-12-07 the owner paused new topics: the in-flight ones (04, 09, 10, 11, 1
 | 11 Live media without test hooks | done | c7dc7805 | kernel republish for the fonts waits for a go |
 | 12 UEFI boot chain and Secure Boot | part | c7dc7805 (phase 1) | phase 2 (signing) not started |
 | 13 Disk encryption | not started | | |
-| 14 A/B rollback robustness | done | c7dc7805 | ab-lock lingering-process step open; release-notes line for mixed 1.0/1.1 roots |
+| 14 A/B rollback robustness | done | c7dc7805, c5f03f08 | release-notes line for mixed 1.0/1.1 roots |
 | 15 Mutable updates and the Updater | not started | | |
-| 16 Installer flow safety | done | 44047d9d (resumable recsetup, equal A/B slots, guards, boot-setup app, disk list); c7dc7805 (recab's root B check and --slot-b-erase) | — |
+| 16 Installer flow safety | done | 44047d9d (resumable recsetup, equal A/B slots, guards, boot-setup app, disk list); c7dc7805 (recab's root B check and --slot-b-erase); c5f03f08 (boot-setup wording) | — |
 | 17 Disk sizing, swap, TRIM | not started | | |
 | 18 Hardware enablement | not started | | |
 | 19 Kernel and MAC hardening | not started | | |
 | 20 Languages and accessibility | not started | | |
-| 21 Testing and CI | part | c7dc7805 (part 1's pins step, parts 2, 3, 4, part 5's checklist, collector and the gate/record writers) | part 1's desktop-apps CI, `host-tools`, `check privileged` and the `verify-installation` step in `other-root`; part 5's `optional-recipes` (Steam and codecs) and the wording that waits on it; part 6 not started |
+| 21 Testing and CI | part | c7dc7805 (part 1's pins step, parts 2, 3, 4, part 5's checklist, collector and the gate/record writers); c5f03f08 (gate matrix at the report commit, inherited-fd lock, update-bridge cells) | part 1's desktop-apps CI, `host-tools`, `check privileged` and the `verify-installation` step in `other-root`; part 5's `optional-recipes` (Steam and codecs) and the wording that waits on it; part 6 not started |
 | 22 Qt apps and privileged processes | not started | | |
 | 23 Recdirstat correctness | not started | | |
-| 24 recab contract and stand-in overrides | part | f12d95e1 | the recab contract check in `cargo xtask check` (D1) not started |
-| 25 Docs, website, security reporting | part | a3f31694 (internal docs, security texts); website 6276978 (notes JSON and limits, privacy connections, security contact, local badge); content 81d24c7 (updating page) | `release site` writes `tested` and `release publish` renders the body and checks the security contact; the privacy-host check; `/etc/recupdate.conf`; the os-release URLs; the 1.0 release bodies; the deploy |
+| 24 recab contract and stand-in overrides | done | f12d95e1, c5f03f08 | — |
+| 25 Docs, website, security reporting | part | a3f31694 (internal docs, security texts); website 6276978 (notes JSON and limits, privacy connections, security contact, local badge); content 81d24c7 (updating page); c5f03f08 (tested, bodies, security gate, privacy-host check, recupdate switch, os-release URLs, 1.0 errata) | the 1.0 release bodies and the website deploy wait for publish; private vulnerability reporting is off; the 1.1 notes wait for 1.1 |
 | 26 Catalog gaps | not started | | |
 | 27 User data backup | not started | | |
 
