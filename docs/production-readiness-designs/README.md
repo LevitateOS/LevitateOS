@@ -21,11 +21,11 @@ On 2026-12-07 the owner paused new topics: the in-flight ones (04, 09, 10, 11, 1
 | topic | status | commits | open |
 |---|---|---|---|
 | 01 Per-machine state | done | 44047d9d | |
-| 02 Release key and channel trust | done | 44047d9d | switch to the encrypted signer after 1.1 |
+| 02 Release key and channel trust | done | 44047d9d | the owner installs the signer and encrypts the key before the 1.1 publish; `2026-11` signs 1.1 |
 | 03 Security update process | part | 44047d9d (phase 1 and X1) | phases 2–3 not started |
 | 04 Source and licence compliance | done | c7dc7805 | LevitateOS/sources creation, collection and the 1.0 backfill wait for a go |
 | 05 Durable pinned inputs | done | 44047d9d | mirror sync of the new pins waits for a go |
-| 06 Repo licences and trademark | done | 9f8925f9, 44047d9d | rec-apps PLACED rows wait for the prebuilt republish |
+| 06 Repo licences and trademark | done | 9f8925f9, 44047d9d | rec-apps FILES rows wait for the prebuilt republish |
 | 07 Recipe catalog trust | not started | | |
 | 08 Standalone Recipe | not started | | |
 | 09 Recipe root safety | done | c7dc7805 (Ginux fork 9a7f723e) | — |
@@ -35,16 +35,16 @@ On 2026-12-07 the owner paused new topics: the in-flight ones (04, 09, 10, 11, 1
 | 13 Disk encryption | not started | | |
 | 14 A/B rollback robustness | done | c7dc7805 | ab-lock lingering-process step open; release-notes line for mixed 1.0/1.1 roots |
 | 15 Mutable updates and the Updater | not started | | |
-| 16 Installer flow safety | part | 44047d9d (resumable recsetup, equal A/B slots, guards); c7dc7805 (recab parts) | boot-setup TUI step (OS-07) not started |
+| 16 Installer flow safety | done | 44047d9d (resumable recsetup, equal A/B slots, guards, boot-setup app, disk list); c7dc7805 (recab's root B check and --slot-b-erase) | — |
 | 17 Disk sizing, swap, TRIM | not started | | |
 | 18 Hardware enablement | not started | | |
 | 19 Kernel and MAC hardening | not started | | |
 | 20 Languages and accessibility | not started | | |
-| 21 Testing and CI | part | c7dc7805 (parts 2, 4, 3) | minor follow-ups in carry-over; parts 1, 5, 6 not started |
+| 21 Testing and CI | part | c7dc7805 (part 1's pins step, parts 2, 3, 4, part 5's checklist, collector and the gate/record writers) | part 1's desktop-apps CI, `host-tools`, `check privileged` and the `verify-installation` step in `other-root`; part 5's `optional-recipes` (Steam and codecs) and the wording that waits on it; part 6 not started |
 | 22 Qt apps and privileged processes | not started | | |
 | 23 Recdirstat correctness | not started | | |
-| 24 recab contract and stand-in overrides | done | f12d95e1 | |
-| 25 Docs, website, security reporting | part | a3f31694 (text) | the rest of the topic not started |
+| 24 recab contract and stand-in overrides | part | f12d95e1 | the recab contract check in `cargo xtask check` (D1) not started |
+| 25 Docs, website, security reporting | part | a3f31694 (internal docs, security texts); website 6276978 (notes JSON and limits, privacy connections, security contact, local badge); content 81d24c7 (updating page) | `release site` writes `tested` and `release publish` renders the body and checks the security contact; the privacy-host check; `/etc/recupdate.conf`; the os-release URLs; the 1.0 release bodies; the deploy |
 | 26 Catalog gaps | not started | | |
 | 27 User data backup | not started | | |
 
@@ -432,7 +432,7 @@ Answer by number, for example "02.4 yes" or "X1 (a)". "Rec." is the designer's r
 - **25.1** Release notes as shared JSON, "tested" from run manifests? Rec.: yes.
 - **25.2** Dated "Known issues found after release" block? Rec.: yes.
 - **25.3** Daily check stays on, disclosed, `check = off` switch? Rec.: yes. Flag: 15.
-- **25.4** PVR on LevitateOS and recipe, plus `security@levitateos.org`? Rec.: both. Done.
+- **25.4** PVR on LevitateOS and recipe, plus `security@levitateos.org`? Rec.: both. E-mail done; PVR is off as of 2026-12-07 and stays open (see "Owner actions").
 - **25.5** Serve the shippibility badge from levitateos.org? Rec.: yes.
 - **25.6** Keep `/etc/alpine-release`, no `ID_LIKE`? Rec.: yes.
 - **25.7** AcornOS `HOME_URL` = `/acorn/`? Rec.: yes.
@@ -474,13 +474,13 @@ Answer by number, for example "02.4 yes" or "X1 (a)". "Rec." is the designer's r
 - **27.11** Refuse whole-home restore in a desktop session, `--even-in-session`? Rec.: yes.
 - **27.12** Headless timer and periodic script, both off? Rec.: yes.
 
-## Owner actions (done)
+## Owner actions
 
-The owner did all of these before 2026-12-07. Where a step leaves work for code, it is named.
+The owner did all of these before 2026-12-07, except item 3, which is still open. Where a step leaves work for code, it is named.
 
 1. Release key backed up offline (02 Step 0).
 2. Scoped publish token made; the shared login's release rights removed (02.11). Work: `release publish` uses the scoped token.
-3. Private vulnerability reporting enabled (25.4).
+3. **Still open, not done:** private vulnerability reporting on LevitateOS/LevitateOS and LevitateOS/recipe (25.4). It is off as of 2026-12-07: `gh api repos/LevitateOS/LevitateOS/private-vulnerability-reporting` reports `{"enabled":false}`. Enable it with `gh api -X PUT repos/LevitateOS/LevitateOS/private-vulnerability-reporting -F enabled=true` and `gh api -X PUT repos/LevitateOS/recipe/private-vulnerability-reporting -F enabled=true`.
 4. `security@levitateos.org` set up (25.4).
 5. Trademark search done (06, part C). 06.6 follows its result.
 6. `master` of LevitateOS/recipes protected; org 2FA required (07.5).
@@ -491,13 +491,13 @@ The owner did all of these before 2026-12-07. Where a step leaves work for code,
 11. The two test laptops named, one Intel and one AMD (21.4).
 12. The old "Boot to shell" v.0.1.0-alpha release handled (25.13).
 
-Still open from the old list: **publish the 1.0 notices** (the guest `guest = off` notice from 10, the `BOOT_INJECT` notice from 11, the root B `lsblk` warning from 16, the A/B `/etc` limit from 01.7). Their text is work; pushing the website and release-page edits needs a yes.
+Still open from the old list: **publish the 1.0 notices** (the guest `guest = off` notice from 10, the `BOOT_INJECT` notice from 11, the root B `lsblk` warning from 16, the A/B `/etc` limit from 01.7), and **private vulnerability reporting** (item 3 above). The notices' text is work; pushing the website and release-page edits needs a yes; the PVR switch is a one-command owner action.
 
 ## Order of work
 
 Each note's Dependencies section gives the edges below. Topics in the same wave can run in parallel. Within a wave, the first named items feed the later ones.
 
-**Before wave 1.** Done: the owner's steps, X1 (route (a)) and the two conflicts (04.1/05.1, 04.13/11.3/16.6).
+**Before wave 1.** Done: the owner's steps other than PVR (item 3 above is still open), X1 (route (a)) and the two conflicts (04.1/05.1, 04.13/11.3/16.6).
 
 **Wave 1: the blockers, all in parallel.**
 - **02** release key: the signer, offline flow, revocation and channel rules. 1.1 must still be signed by `2026-11`.

@@ -8,7 +8,7 @@ The latest release of each operating system, LevitateOS and AcornOS, is supporte
 
 Report it privately, in one of two ways:
 
-- GitHub's private vulnerability reporting for this repository: open the **Security** tab of https://github.com/LevitateOS/LevitateOS and choose **Report a vulnerability** (https://github.com/LevitateOS/LevitateOS/security/advisories/new). This needs a GitHub account.
+- GitHub's private vulnerability reporting for this repository: open the **Security** tab of https://github.com/LevitateOS/LevitateOS and choose **Report a vulnerability** (https://github.com/LevitateOS/LevitateOS/security/advisories/new). This needs a GitHub account. If the tab has no **Report a vulnerability** button, use the e-mail address below.
 - E-mail to security@levitateos.org. No account is needed.
 
 Please do not open a public issue for a security problem. The same contacts are listed at https://levitateos.org/.well-known/security.txt.

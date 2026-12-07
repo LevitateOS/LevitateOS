@@ -4,7 +4,7 @@
 //! and `git` call uses it as `GH_TOKEN`, and git pushes over https through `gh`'s credential
 //! helper.
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -153,13 +153,49 @@ pub fn tags() -> Result<Vec<String>> {
     Ok(text.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect())
 }
 
-pub fn create_release(tag: &str) -> Result<()> {
-    create_release_in(REPO, tag, &format!("Release {tag}"))
+/// A repository's default branch, as GitHub reports it (not the local remote's idea).
+pub fn default_branch(repo: &str) -> Result<String> {
+    let endpoint = format!("repos/{repo}");
+    match exec("gh", &["api", &endpoint, "--jq", ".default_branch"], None, 60) {
+        Ok(text) => {
+            let name = text.trim();
+            ensure!(!name.is_empty(), "GitHub names no default branch for {repo}; check the repository");
+            Ok(name.to_owned())
+        }
+        Err(error) => {
+            let url = format!("https://github.com/{repo}.git");
+            let text = exec("git", &["ls-remote", "--symref", &url, "HEAD"], None, 60).with_context(|| {
+                format!(
+                    "`gh api {endpoint} --jq .default_branch` failed ({}), and `git ls-remote --symref {url} HEAD` \
+                     failed too; check that {repo} exists and that gh is logged in",
+                    format!("{error:#}").lines().next().unwrap_or("")
+                )
+            })?;
+            let name = text.lines().find_map(|line| {
+                line.strip_prefix("ref: refs/heads/")
+                    .and_then(|rest| rest.split_whitespace().next())
+            });
+            name.map(str::to_owned)
+                .with_context(|| format!("`git ls-remote --symref {url} HEAD` names no default branch for {repo}"))
+        }
+    }
+}
+
+pub fn create_release(tag: &str, body: &str) -> Result<()> {
+    create_release_in(REPO, tag, body)
 }
 
 pub fn create_release_in(repo: &str, tag: &str, notes: &str) -> Result<()> {
     eprintln!("[info] creating release {tag} in {repo}");
-    exec("gh", &["release", "create", tag, "-R", repo, "--title", tag, "--notes", notes], None, 60)?;
+    let scratch = tempfile::tempdir()?;
+    let file = scratch.path().join("notes.md");
+    fs::write(&file, notes)?;
+    exec(
+        "gh",
+        &["release", "create", tag, "-R", repo, "--title", tag, "--notes-file", &file.to_string_lossy()],
+        None,
+        60,
+    )?;
     Ok(())
 }
 

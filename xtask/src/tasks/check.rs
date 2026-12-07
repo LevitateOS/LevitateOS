@@ -1,7 +1,8 @@
 //! `check`: the quick sweep before committing. Every step runs and is reported, so one
 //! failure does not hide the others; a step whose tool is missing is skipped and named.
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow, bail, ensure};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -17,6 +18,21 @@ const GUEST_SHELLS: &[(&str, &[&str])] = &[("bash", &["--posix", "-n"]), ("busyb
 /// Submodules the licence step leaves out on purpose (path as in `.gitmodules`), each with a
 /// comment saying why. Empty: every submodule carries a licence.
 const LICENCE_CHECK_SKIP: &[&str] = &[];
+
+/// The recab contract check's override: set to `1` to run the sweep without it
+/// (docs/production-readiness-designs/24-recab-contract-and-testing-hooks.md, D1).
+const RECAB_CONTRACT_SKIP: &str = "RECAB_CONTRACT_CHECK_SKIP";
+
+/// The overrides the privacy-host check honours (25-docs-website-truth.md, D12).
+const PRIVACY_HOST_SKIP: &str = "PRIVACY_HOST_CHECK_SKIP";
+
+/// The environment variables recab may read: file, function, variable. A new read is a new
+/// contract fact: name it in `tools/recab/REQUIREMENTS.md` and add it here.
+const RECAB_ENV_ALLOWLIST: &[(&str, &str, &str)] = &[
+    ("tools/recab/src/update.rs", "find_on_path", "PATH"),
+    ("tools/recab/src/update.rs", "fetch", "RECUPDATE_CACHE_DIR"),
+    ("tools/recab/src/target.rs", "inherited_lock", "RECAB_LOCK_FD"),
+];
 
 pub fn run() -> Result<()> {
     let root = crate::util::repo::repo_root()?;
@@ -51,6 +67,21 @@ pub fn run() -> Result<()> {
     sweep.step("testing/gate.toml: every consumer follows its producer", crate::tasks::gate::check_matrix(&root));
     if let Some(note) = crate::tasks::gate::last_note() {
         sweep.note(&note);
+    }
+    // recab's contract and the connections the system makes by itself: both read files, so
+    // both run in a fresh checkout without a build.
+    if skip_requested(RECAB_CONTRACT_SKIP) {
+        sweep.note(&format!("recab contract check skipped: {RECAB_CONTRACT_SKIP} is set"));
+    } else {
+        sweep.step(
+            "recab contract (tools/recab/REQUIREMENTS.md §2 against src/main.rs, environment reads)",
+            recab_contract(&root),
+        );
+    }
+    if skip_requested(PRIVACY_HOST_SKIP) {
+        sweep.note(&format!("privacy-host check skipped: {PRIVACY_HOST_SKIP} is set"));
+    } else {
+        sweep.step("privacy page names the hosts the system contacts", privacy_hosts(&root));
     }
     let scripts = guest_scripts(&root);
     for &(shell, args) in GUEST_SHELLS {
@@ -185,6 +216,483 @@ fn submodule_licences(root: &Path) -> Result<()> {
         bail!("{}", failures.join("\n"));
     }
     Ok(())
+}
+
+/// Whether a check's override variable is set to `1`.
+fn skip_requested(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|value| value.to_string_lossy() == "1")
+}
+
+// ---------------------------------------------------------------------------------------
+// recab's contract (24, D1)
+
+/// The subcommands and global flags recab's clap definitions declare.
+#[derive(Default)]
+struct ClapSurface {
+    commands: BTreeSet<String>,
+    global_flags: BTreeSet<String>,
+}
+
+/// The subcommands and global flags `REQUIREMENTS.md` §2 lists.
+#[derive(Default)]
+struct DocumentedSurface {
+    commands: BTreeSet<String>,
+    global_flags: BTreeSet<String>,
+}
+
+/// `cargo xtask check`'s recab contract step: every command and global flag in
+/// `tools/recab/REQUIREMENTS.md` §2 exists in the clap definitions, nothing exists only in
+/// code, and `tools/recab/src` reads only the allowlisted environment variables
+/// (docs/production-readiness-designs/24-recab-contract-and-testing-hooks.md, D1).
+fn recab_contract(root: &Path) -> Result<()> {
+    let main = root.join("tools/recab/src/main.rs");
+    let source = std::fs::read_to_string(&main).with_context(|| format!("reading {}", main.display()))?;
+    let requirements_path = root.join("tools/recab/REQUIREMENTS.md");
+    let requirements = std::fs::read_to_string(&requirements_path)
+        .with_context(|| format!("reading {}", requirements_path.display()))?;
+    let code = clap_surface(&source)?;
+    let documented = documented_surface(&requirements)?;
+    let mut problems = Vec::new();
+    for command in &code.commands {
+        if !documented.commands.contains(command) {
+            problems.push(format!(
+                "tools/recab/src/main.rs declares 'recab {command}', which tools/recab/REQUIREMENTS.md §2 does not \
+                 list. Add it to §2 in the same commit (a row, and the requirement it follows), or set \
+                 {RECAB_CONTRACT_SKIP}=1 with the reason."
+            ));
+        }
+    }
+    for command in &documented.commands {
+        if !code.commands.contains(command) {
+            problems.push(format!(
+                "tools/recab/REQUIREMENTS.md §2 lists 'recab {command}', which tools/recab/src/main.rs does not \
+                 declare. Remove the row, or declare the command; every command in the contract exists."
+            ));
+        }
+    }
+    for flag in &code.global_flags {
+        if !documented.global_flags.contains(flag) {
+            problems.push(format!(
+                "tools/recab/src/main.rs declares the global flag '--{flag}', which tools/recab/REQUIREMENTS.md \
+                 §2's global flags table does not list. Add it there, or set {RECAB_CONTRACT_SKIP}=1 with the reason."
+            ));
+        }
+    }
+    for flag in &documented.global_flags {
+        if !code.global_flags.contains(flag) {
+            problems.push(format!(
+                "tools/recab/REQUIREMENTS.md §2 lists the global flag '--{flag}', which tools/recab/src/main.rs \
+                 does not declare. Remove the row, or declare the flag; every flag in the contract exists."
+            ));
+        }
+    }
+    problems.extend(recab_environment_reads(root)?);
+    ensure!(problems.is_empty(), "{}", problems.join("\n"));
+    Ok(())
+}
+
+/// `name` in kebab-case, as clap derives it: `OtherCheck` and `machine_events` become
+/// `other-check` and `machine-events`.
+fn kebab(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars() {
+        if c == '_' {
+            out.push('-');
+        } else if c.is_ascii_uppercase() {
+            if !out.is_empty() {
+                out.push('-');
+            }
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// The lines of a `struct X {` or `enum X {` definition, without its braces: from the header
+/// to the first line that is only `}`.
+fn definition<'a>(lines: &'a [&'a str], header: &str) -> Option<&'a [&'a str]> {
+    let start = lines.iter().position(|line| line.trim_start().starts_with(header))?;
+    let end = lines[start + 1..].iter().position(|line| line.trim() == "}")? + start + 1;
+    Some(&lines[start + 1..end])
+}
+
+/// The commands and global flags `main.rs` declares (`struct Cli`, recursively into the
+/// nested subcommand enums).
+fn clap_surface(source: &str) -> Result<ClapSurface> {
+    let lines: Vec<&str> = source.lines().collect();
+    let mut surface = ClapSurface::default();
+    let cli = definition(&lines, "struct Cli {").context("tools/recab/src/main.rs has no `struct Cli {`")?;
+    let mut global = false;
+    for line in cli {
+        let text = line.trim();
+        if text.starts_with("//") || text.is_empty() {
+            continue;
+        }
+        if text.starts_with("#[") {
+            global = text.contains("global");
+            continue;
+        }
+        let Some((name, _)) = text.split_once(':') else { continue };
+        let name = name.trim();
+        if global && !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            surface.global_flags.insert(kebab(name));
+        }
+        global = false;
+    }
+    commands_in(&lines, "Command", "", &mut surface)?;
+    Ok(surface)
+}
+
+/// The variants of `enum {enum_name}` as commands under `prefix`, recursing into the field a
+/// `#[command(subcommand)]` attribute marks.
+fn commands_in(lines: &[&str], enum_name: &str, prefix: &str, surface: &mut ClapSurface) -> Result<()> {
+    let header = format!("enum {enum_name} {{");
+    let Some(block) = definition(lines, &header) else {
+        bail!("tools/recab/src/main.rs has no `{header}`");
+    };
+    let mut index = 0;
+    while index < block.len() {
+        let text = block[index].trim_start();
+        index += 1;
+        if text.starts_with("//") || text.starts_with("#[") || text.starts_with('}') {
+            continue;
+        }
+        let Some(word) = text
+            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .find(|word| !word.is_empty())
+        else {
+            continue;
+        };
+        if !word.starts_with(|c: char| c.is_ascii_uppercase()) {
+            continue;
+        }
+        let name = if prefix.is_empty() {
+            kebab(word)
+        } else {
+            format!("{prefix} {}", kebab(word))
+        };
+        // A variant with fields: find the one a #[command(subcommand)] marks.
+        let mut field = None;
+        if text.contains('{') {
+            let mut pending = false;
+            while index < block.len() {
+                let inner = block[index].trim_start();
+                index += 1;
+                if inner.starts_with('}') {
+                    break;
+                }
+                if inner.is_empty() || inner.starts_with("//") {
+                    continue;
+                }
+                if inner.starts_with("#[") {
+                    pending = inner.contains("subcommand");
+                    continue;
+                }
+                if pending {
+                    pending = false;
+                    field = inner
+                        .split_once(':')
+                        .map(|(_, ty)| ty.trim().trim_end_matches(',').trim().to_owned());
+                }
+            }
+        }
+        match field {
+            // A group of subcommands, as `settings`: the commands are below it.
+            Some(field) => commands_in(lines, &field, &name, surface)?,
+            None => {
+                surface.commands.insert(name);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The commands and global flags `REQUIREMENTS.md` §2 lists. A command row reads
+/// `| \`recab <command> [flags]\` | … |`; a global flag row is `| \`--<flag>\` | … |`.
+fn documented_surface(requirements: &str) -> Result<DocumentedSurface> {
+    let mut section = Vec::new();
+    let mut inside = false;
+    for (number, line) in requirements.lines().enumerate() {
+        if line.starts_with("## ") {
+            if inside {
+                break;
+            }
+            inside = line.starts_with("## 2.");
+            continue;
+        }
+        if inside {
+            section.push((number + 1, line));
+        }
+    }
+    ensure!(!section.is_empty(), "tools/recab/REQUIREMENTS.md has no `## 2. Commands` section");
+    let mut documented = DocumentedSurface::default();
+    for (number, line) in section {
+        let text = line.trim();
+        if !text.starts_with('|') {
+            continue;
+        }
+        let Some(cell) = text.trim_start_matches('|').split('|').next() else { continue };
+        let cell = cell.trim().trim_matches('`').trim();
+        // Table headers and separators sit beside the documented rows; everything else in §2
+        // must be a command or a flag row, so a malformed row cannot escape the doc check.
+        if cell.is_empty()
+            || cell == "Command"
+            || cell == "Flag"
+            || cell.chars().all(|c| c == '-' || c == ':')
+        {
+            continue;
+        }
+        if let Some(flag) = cell.strip_prefix("--") {
+            let name = flag
+                .split(|c: char| c.is_whitespace() || c == '=' || c == '[')
+                .next()
+                .unwrap_or_default();
+            if name.starts_with(|c: char| c.is_ascii_alphanumeric()) {
+                documented.global_flags.insert(name.to_owned());
+            } else {
+                bail!(
+                    "tools/recab/REQUIREMENTS.md:{number} §2 has the row `| {cell} |`, whose flag cannot be read; \
+                     write it as `--<flag>`"
+                );
+            }
+            continue;
+        }
+        let Some(rest) = cell.strip_prefix("recab ") else {
+            bail!(
+                "tools/recab/REQUIREMENTS.md:{number} §2 has the row `| {cell} |`, which is neither a `recab \
+                 <command>` nor a `--<flag>`; write it as `recab <command> [flags]` or `--<flag>`"
+            );
+        };
+        let mut words = Vec::new();
+        for word in rest.split_whitespace() {
+            let first = word.chars().next().unwrap_or(' ');
+            if first == '[' || first == '"' || first.is_ascii_uppercase() {
+                break;
+            }
+            if word.contains('<') || word.contains('>') || word.contains("..") {
+                break;
+            }
+            words.push(word);
+        }
+        ensure!(
+            !words.is_empty(),
+            "tools/recab/REQUIREMENTS.md §2 has the row `| {cell} |`, whose command cannot be read; write it as \
+             `recab <command> [flags]`"
+        );
+        documented.commands.insert(words.join(" "));
+    }
+    Ok(documented)
+}
+
+/// The environment-read call forms recab may not use outside the allowlist.
+const ENV_READ_CALLS: &[&str] =
+    &["env::var_os", "env::var", "env::vars_os", "env::vars", "var_os", "var", "vars_os", "vars"];
+
+/// Every environment read in `tools/recab/src` that is not on [`RECAB_ENV_ALLOWLIST`], as
+/// problems naming the file, line, function and variable.
+fn recab_environment_reads(root: &Path) -> Result<Vec<String>> {
+    let dir = root.join("tools/recab/src");
+    let mut files = Vec::new();
+    rust_files(&dir, &mut files)?;
+    files.sort();
+    let mut problems = Vec::new();
+    for path in files {
+        let text = std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+        let relative = path.strip_prefix(root).unwrap_or(&path).display().to_string();
+        let constants = string_constants(&text);
+        let mut function = String::from("<outside a function>");
+        for (index, line) in text.lines().enumerate() {
+            if line.trim_start().starts_with("//") {
+                continue;
+            }
+            if let Some(name) = function_named(line) {
+                function = name;
+            }
+            for (call, variable) in environment_reads(line, &constants) {
+                let allowed = RECAB_ENV_ALLOWLIST
+                    .iter()
+                    .any(|(file, allowed_function, allowed_variable)| {
+                        *file == relative && *allowed_function == function && *allowed_variable == variable
+                    });
+                if !allowed {
+                    problems.push(format!(
+                        "{relative}:{} reads the environment variable {variable} in {function}() with {call}; \
+                         recab may read only PATH (find_on_path), RECUPDATE_CACHE_DIR (fetch) and \
+                         RECAB_LOCK_FD (inherited_lock). Take the value from an argument or a file instead, or \
+                         add (file, function, variable) to RECAB_ENV_ALLOWLIST in xtask/src/tasks/check.rs, or \
+                         set {RECAB_CONTRACT_SKIP}=1 with the reason.",
+                        index + 1
+                    ));
+                }
+            }
+        }
+    }
+    Ok(problems)
+}
+
+/// The `fn` a line declares, if it declares one.
+fn function_named(line: &str) -> Option<String> {
+    let start = line.find("fn ")? + 3;
+    let name: String = line[start..]
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .collect();
+    if name.is_empty() {
+        None
+    } else {
+        Some(name)
+    }
+}
+
+/// The environment reads of one line: (call form, variable or `<not a literal>`). A constant
+/// argument is resolved through `constants`, as `env::var(LOCK_FD_ENV)`.
+fn environment_reads(line: &str, constants: &std::collections::BTreeMap<String, String>) -> Vec<(String, String)> {
+    let mut reads = Vec::new();
+    for call in ENV_READ_CALLS {
+        let needle = format!("{call}(");
+        let mut at = 0;
+        while let Some(found) = line[at..].find(&needle) {
+            let start = at + found;
+            let open = start + needle.len();
+            at = open;
+            // A bare form also occurs inside a qualified one (`env::var(` contains `var(`), and
+            // inside an unrelated name; count only a real bare call, once, as the longer form.
+            if !call.contains("::") {
+                let before = line[..start].chars().next_back();
+                if before.is_some_and(|c| c == ':' || c == '_' || c.is_ascii_alphanumeric()) {
+                    continue;
+                }
+            }
+            let argument: String = line[open..].chars().take_while(|c| *c != ')' && *c != ',').collect();
+            let argument = argument.trim();
+            let variable = if let Some(literal) = argument.strip_prefix('"') {
+                literal.split('"').next().unwrap_or_default().to_owned()
+            } else {
+                constants.get(argument).cloned().unwrap_or_else(|| argument.to_owned())
+            };
+            reads.push((format!("std::{call}"), variable));
+        }
+    }
+    reads
+}
+
+/// The `const NAME: &str = "value";` definitions of one file, for resolving an environment
+/// variable named by a constant.
+fn string_constants(text: &str) -> std::collections::BTreeMap<String, String> {
+    let mut values = std::collections::BTreeMap::new();
+    for line in text.lines() {
+        let Some(at) = line.find("const ") else { continue };
+        let rest = line[at + 6..].trim_start();
+        let name: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        if name.is_empty() {
+            continue;
+        }
+        let Some(equals) = line.find('=') else { continue };
+        let Some(open) = line[equals..].find('"') else { continue };
+        let after = &line[equals + open + 1..];
+        let Some(close) = after.find('"') else { continue };
+        values.insert(name, after[..close].to_owned());
+    }
+    values
+}
+
+/// Every `.rs` file under `dir`.
+fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
+    for entry in std::fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))? {
+        let path = entry?.path();
+        if path.is_dir() {
+            rust_files(&path, out)?;
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------
+// The connections the system makes by itself (25, D12)
+
+/// `cargo xtask check`'s privacy-host step: the release channel's host and both variants'
+/// `home_url` host appear in the website's privacy page, which lists what the system
+/// connects to by itself (docs/production-readiness-designs/25-docs-website-truth.md, D12).
+fn privacy_hosts(root: &Path) -> Result<()> {
+    let page = root.join("docs/website/src/components/pages/PrivacyPage.astro");
+    let text = std::fs::read_to_string(&page)
+        .with_context(|| format!("reading {}; run git submodule update --init docs/website", page.display()))?;
+    let release = root.join("tools/recupdate/src/release.rs");
+    let source = std::fs::read_to_string(&release).with_context(|| format!("reading {}", release.display()))?;
+    let channel = url_in_function(&source, "fn channel_url(").context(
+        "tools/recupdate/src/release.rs has no URL inside channel_url(); the privacy-host check reads the \
+         channel the daily release check contacts there",
+    )?;
+    let mut hosts = vec![(host_of(&channel), "tools/recupdate/src/release.rs".to_owned(), channel)];
+    for distro in distro_contract::distro_ids(root) {
+        let path = root.join("distro/variants").join(&distro).join("distro.toml");
+        let variant = std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+        let url = toml_string(&variant, "home_url").with_context(|| {
+            format!("{} has no home_url; the privacy page lists the page the desktop opens by itself", path.display())
+        })?;
+        // An empty home_url opens no page by itself, so there is nothing to disclose.
+        if !url.trim().is_empty() {
+            hosts.push((host_of(&url), path.display().to_string(), url));
+        }
+    }
+    let mut problems = Vec::new();
+    for (host, file, url) in hosts {
+        if !text.contains(host.as_str()) {
+            problems.push(format!(
+                "the system now contacts {host} by itself ({file}: {url}); add it to the privacy page's \
+                 connections table in docs/website/src/components/pages/PrivacyPage.astro, or set \
+                 {PRIVACY_HOST_SKIP}=1 with the reason."
+            ));
+        }
+    }
+    ensure!(problems.is_empty(), "{}", problems.join("\n"));
+    Ok(())
+}
+
+/// The first URL literal in the body of the function `header` starts.
+fn url_in_function(source: &str, header: &str) -> Option<String> {
+    let lines: Vec<&str> = source.lines().collect();
+    let start = lines.iter().position(|line| line.contains(header))?;
+    for line in &lines[start + 1..] {
+        if line.starts_with('}') {
+            break;
+        }
+        let Some(at) = line.find("\"http") else { continue };
+        let rest = &line[at + 1..];
+        let end = rest[1..].find('"')?;
+        return Some(rest[..=end].to_owned());
+    }
+    None
+}
+
+/// The host of a URL, without scheme, port or path.
+fn host_of(url: &str) -> String {
+    let rest = url.split_once("://").map(|(_, rest)| rest).unwrap_or(url);
+    rest.split(['/', ':']).next().unwrap_or(rest).to_owned()
+}
+
+/// The string value of `key = "…"` in a TOML text, outside comments.
+fn toml_string(text: &str, key: &str) -> Option<String> {
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with('#') {
+            continue;
+        }
+        let Some(rest) = line.strip_prefix(key) else { continue };
+        let Some(rest) = rest.trim_start().strip_prefix('=') else { continue };
+        let Some(rest) = rest.trim().strip_prefix('"') else { continue };
+        if let Some(end) = rest.find('"') {
+            return Some(rest[..end].to_owned());
+        }
+    }
+    None
 }
 
 /// The guest scripts: files under `distro/builder/guest/` with a `#!/bin/sh` shebang.

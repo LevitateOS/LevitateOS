@@ -41,6 +41,13 @@ pub const SOURCES_JSON: &str = "sources.json";
 const MIRROR_LIST: &str = "SOURCES-MIRROR.txt";
 /// The unsigned third-party notice `--backfill` adds to an old release.
 const NOTICE: &str = distro_builder::notices::NOTICE_FILE;
+/// The first words of the line `--promote-without-sources` writes into the GitHub release body,
+/// so a later `--notes-only` keeps it.
+pub(super) const BODY_PREFIX: &str = "Source gap:";
+/// The first words of the line `--backfill` writes into the body for `MIRROR_LIST`.
+pub(super) const MIRROR_BODY_PREFIX: &str = "Source mirror:";
+/// The first words of the line `--backfill` writes into the body for `NOTICE`.
+pub(super) const NOTICE_BODY_PREFIX: &str = "Third-party notices:";
 
 fn os_of(distro: &str) -> Result<&'static str> {
     match distro {
@@ -892,18 +899,18 @@ fn backfill_steps(
             let mut changed = false;
             if !body.contains(MIRROR_LIST) {
                 body.push_str(&format!(
-                    "\n\nSource mirror: [{MIRROR_LIST}]({download}/{MIRROR_LIST}) lists a copy of every source in \
-                     SOURCES.txt, with its SHA-256, in https://github.com/{REPO}. The build config of the busybox binary \
-                     in this release's initramfs (busybox.net's prebuilt 1.35.0) is not held; its 1.35.0 source tarball \
-                     is mirrored."
+                    "\n\n{MIRROR_BODY_PREFIX} [{MIRROR_LIST}]({download}/{MIRROR_LIST}) lists a copy of every source \
+                     in SOURCES.txt, with its SHA-256, in https://github.com/{REPO}. The build config of the busybox \
+                     binary in this release's initramfs (busybox.net's prebuilt 1.35.0) is not held; its 1.35.0 source \
+                     tarball is mirrored."
                 ));
                 changed = true;
             }
             if !body.contains(NOTICE) {
                 body.push_str(&format!(
-                    "\n\nThird-party notices: [{NOTICE}]({download}/{NOTICE}) holds the licences of the crates, Rust's \
-                     standard library and musl linked into this release's tools and Ginux, generated from the source \
-                     commit {commit} after the release."
+                    "\n\n{NOTICE_BODY_PREFIX} [{NOTICE}]({download}/{NOTICE}) holds the licences of the crates, \
+                     Rust's standard library and musl linked into this release's tools and Ginux, generated from the \
+                     source commit {commit} after the release."
                 ));
                 changed = true;
             }
@@ -1320,6 +1327,6 @@ impl Gate {
 
     /// The line `--promote-without-sources` puts into the GitHub release body.
     pub fn body_line(reason: &str) -> String {
-        format!("Source gap: this release was promoted without its complete source mirrored or licence files complete. Reason: {reason}")
+        format!("{BODY_PREFIX} this release was promoted without its complete source mirrored or licence files complete. Reason: {reason}")
     }
 }

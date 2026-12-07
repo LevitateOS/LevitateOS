@@ -40,8 +40,10 @@ desktop inputs since the commit the published channel's `verification` names; ot
 run is full and says why (--force-kind REASON keeps relock, recorded in the report).
 --scheduled (the timers) runs only in the gate worktree ~/Projects/LevitateOS-gate: with the
 gate lock held it fetches, checks out origin's default branch detached and updates the
-submodules, then runs the gate of that commit; it skips a night whose commit equals the last
-report's and runs first the distro the time limit cut last time. A report whose worktree
+submodules, then runs the gate of that commit; the gate it starts takes that lock through the
+descriptor it is passed (LEVITATE_GATE_LOCK_FD), never by taking it again, and a descriptor
+that is not this machine's gate lock file is refused. It skips a night whose commit equals the
+last report's and runs first the distro the time limit cut last time. A report whose worktree
 changed during the run (HEAD or `git status`) is failed. The report: report.json and report.md in
 ~/.local/state/levitate-gate/reports/<UTC time>-<commit>/, logs beside them; the newest 14 are
 kept, and any a ledger entry (testing/verification/gate/) names.
@@ -102,8 +104,12 @@ const RECIPE_ENV_OPTIONAL: &[&str] = &["RECIPE_GINUX_STATE_ROOT", "RECIPE_GINUX_
 /// skipped or failed step stops a publish.
 const ALLOWED_SKIPS: &[&str] = &["host checks", "desktop-apps stories"];
 /// Set by a `--scheduled` run for the gate it starts after updating the worktree: that
-/// parent holds the lock.
-const LOCK_HELD_ENV: &str = "LEVITATE_GATE_LOCK_HELD";
+/// parent holds the lock, and passes it as descriptor [`PASSED_LOCK_FD`]; this variable names
+/// the number. The variable alone is no evidence (see [`inherited_lock`]).
+const LOCK_FD_ENV: &str = "LEVITATE_GATE_LOCK_FD";
+/// The descriptor number a `--scheduled` run passes the gate lock on as.
+const PASSED_LOCK_FD: libc::c_int = 9;
+
 /// Report statuses that count as passed.
 const PASSED: &[&str] = &["pass", "cached"];
 
@@ -309,7 +315,38 @@ fn scenario_named(name: &str) -> Option<ScenarioId> {
 fn load_matrix(root: &Path) -> Result<Matrix> {
     let path = root.join(MATRIX);
     let text = fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
-    let file: MatrixFile = toml::from_str(&text).with_context(|| format!("parsing {MATRIX}"))?;
+    parse_matrix(root, &text)
+}
+
+/// The matrix as the report's `commit` had it: what that run actually built and ran. Reading
+/// the publishing checkout's copy would compare a report with a matrix it never saw.
+fn load_matrix_at(root: &Path, commit: &str) -> Result<Matrix> {
+    // The report names a full object name; anything else (`-x`, a branch, `?`) is not a commit
+    // this function can safely hand to git.
+    ensure!(
+        commit.len() == 40 && commit.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
+        "the report names '{commit}' as its commit, which is not a 40-character lowercase hex object name; a gate \
+         report carries the full commit"
+    );
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["show", "--end-of-options", &format!("{commit}:{MATRIX}")])
+        .stderr(Stdio::piped())
+        .output()
+        .with_context(|| format!("running git show {commit}:{MATRIX}"))?;
+    ensure!(
+        output.status.success(),
+        "reading {MATRIX} at the report's commit {commit} failed: {}; if this checkout does not have that commit, \
+         run git fetch",
+        String::from_utf8_lossy(&output.stderr).trim()
+    );
+    let text = String::from_utf8_lossy(&output.stdout);
+    parse_matrix(root, &text)
+}
+
+fn parse_matrix(root: &Path, text: &str) -> Result<Matrix> {
+    let file: MatrixFile = toml::from_str(text).with_context(|| format!("parsing {MATRIX}"))?;
     let distros = distro_contract::distro_ids(root);
     ensure!(
         file.hardware.full == "required",
@@ -357,7 +394,7 @@ fn load_matrix(root: &Path) -> Result<Matrix> {
                 }
             }
             for spanned in &level_file.cells {
-                let line = line_of(&text, spanned.span().start);
+                let line = line_of(text, spanned.span().start);
                 let cell = spanned.get_ref();
                 let at = |what: String| format!("{MATRIX} line {line}: {what}");
                 let scenario = scenario_named(&cell.scenario).with_context(|| {
@@ -600,16 +637,30 @@ impl Report {
 }
 
 /// The lock every gate run holds, so a second one is refused (dropped: released).
-struct Lock(#[allow(dead_code)] fs::File);
+struct Lock(fs::File);
+
+impl Lock {
+    /// The descriptor of the held lock, to pass to the run that replaces this one.
+    fn descriptor(&self) -> std::os::fd::RawFd {
+        use std::os::fd::AsRawFd;
+        self.0.as_raw_fd()
+    }
+}
+
+/// The gate's lock file: `$XDG_RUNTIME_DIR/levitate-gate.lock`, else in the temporary
+/// directory.
+fn lock_path() -> PathBuf {
+    let dir = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    dir.join("levitate-gate.lock")
+}
 
 /// The gate lock: exclusive for a run, shared for a reader (publish) that must not read a
 /// report while a run writes one. Refused, never waited for, when held the other way.
 fn lock(exclusive: bool) -> Result<Lock> {
     use std::os::fd::AsRawFd;
-    let dir = std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir);
-    let path = dir.join("levitate-gate.lock");
+    let path = lock_path();
     let file = fs::OpenOptions::new()
         .create(true)
         .truncate(false)
@@ -629,6 +680,66 @@ fn lock(exclusive: bool) -> Result<Lock> {
         path.display()
     );
     Ok(Lock(file))
+}
+
+/// The evidence a `--updated` run needs in place of taking the lock: the descriptor
+/// [`LOCK_FD_ENV`] names is this machine's gate lock file (same device and inode) and holds
+/// the lock. A variable that only says "the parent holds it" would let any process run a
+/// second gate over the same reports. This is the descriptor rule of
+/// docs/production-readiness-designs/14-ab-rollback-robustness.md, section 4, applied to this
+/// tool's lock: recab applies it to `/run/lock/recab.lock`, the gate to its own
+/// `levitate-gate.lock`.
+fn inherited_lock() -> Result<()> {
+    use std::os::fd::RawFd;
+    use std::os::unix::fs::MetadataExt;
+    let path = lock_path();
+    let value = std::env::var(LOCK_FD_ENV).with_context(|| {
+        format!(
+            "--updated runs the gate a --scheduled run started, and must not take the lock it holds; it needs \
+             {LOCK_FD_ENV} naming the descriptor that run passed. Run `cargo xtask gate run` without --updated here."
+        )
+    })?;
+    let fd: RawFd = value.trim().parse().with_context(|| {
+        format!("{LOCK_FD_ENV}='{value}' is not a descriptor number; the --scheduled run that holds the lock sets it")
+    })?;
+    let mut stat: libc::stat = unsafe { std::mem::zeroed() };
+    // SAFETY: fstat writes only into `stat`.
+    ensure!(
+        unsafe { libc::fstat(fd, &mut stat) } == 0,
+        "the descriptor {fd} named by {LOCK_FD_ENV} is not open ({}): the run that passed it has ended; run \
+         `cargo xtask gate run` without --updated here",
+        std::io::Error::last_os_error()
+    );
+    let file = fs::metadata(&path).with_context(|| format!("reading {}", path.display()))?;
+    ensure!(
+        (stat.st_mode & libc::S_IFMT) == libc::S_IFREG
+            && stat.st_dev == file.dev()
+            && stat.st_ino == file.ino(),
+        "the descriptor {fd} named by {LOCK_FD_ENV} is not this machine's gate lock {} (the descriptor is \
+         device {} inode {}, the file device {} inode {}): another process may be holding the gate; run \
+         `cargo xtask gate run` without --updated here, or wait for that run to end",
+        path.display(),
+        stat.st_dev,
+        stat.st_ino,
+        file.dev(),
+        file.ino()
+    );
+    // SAFETY: flock on a descriptor checked to be open.
+    ensure!(
+        unsafe { libc::flock(fd, libc::LOCK_EX | libc::LOCK_NB) } == 0,
+        "the descriptor {fd} named by {LOCK_FD_ENV} is the gate lock but does not hold it, so this run would \
+         share the reports with another; run `cargo xtask gate run` without --updated here"
+    );
+    // The child's own children (quick checks, builds, scenarios) must not inherit it.
+    // SAFETY: fcntl on a descriptor checked to be open.
+    let flags = unsafe { libc::fcntl(fd, libc::F_GETFD) };
+    ensure!(
+        flags >= 0 && unsafe { libc::fcntl(fd, libc::F_SETFD, flags | libc::FD_CLOEXEC) } >= 0,
+        "cannot keep the inherited gate lock descriptor {fd} out of this run's children ({}); run `cargo xtask \
+         gate run` without --updated here",
+        std::io::Error::last_os_error()
+    );
+    Ok(())
 }
 
 fn utc_now() -> String {
@@ -721,12 +832,17 @@ fn gate_run(args: &[String]) -> Result<()> {
     )?;
     let root = crate::util::repo::repo_root()?;
     // `--updated` is the run a `--scheduled` run starts after updating the worktree; it holds
-    // the lock for it.
-    let updated =
-        options.contains_key("--updated") && std::env::var(LOCK_HELD_ENV).as_deref() == Ok("1");
-    let _lock = if updated { None } else { Some(lock(true)?) };
+    // the lock by descriptor, and says so only through that descriptor.
+    let updated = options.contains_key("--updated");
+    let held = if updated {
+        inherited_lock()?;
+        None
+    } else {
+        Some(lock(true)?)
+    };
     if options.contains_key("--scheduled") && !updated {
-        return scheduled_update(&root, args);
+        let parent = held.as_ref().expect("the parent run holds the lock");
+        return scheduled_update(&root, args, parent);
     }
     let all = distro_contract::distro_ids(&root);
     for d in &positional {
@@ -1713,7 +1829,14 @@ pub fn publish_check(
             "Report {id} cannot be published: {why}. Run `{rerun}` again {override_hint}."
         )
     };
-    report_passed(root, distro, &report).map_err(|e| refuse(format!("{e:#}")))?;
+    // The matrix at the report's commit, not this checkout's: that is what the run built and
+    // ran, and its cell lines are the ones the report records.
+    let commit = report["commit"]
+        .as_str()
+        .context("the report names no commit")?
+        .to_owned();
+    let matrix = load_matrix_at(root, &commit).map_err(|e| refuse(format!("{e:#}")))?;
+    report_passed(distro, &report, &matrix).map_err(|e| refuse(format!("{e:#}")))?;
 
     let product = release_product(&report, distro).expect("report_passed checked it");
     let release_dir = match dir {
@@ -1757,8 +1880,8 @@ pub fn publish_check(
         .context("release.json has no version")?
         .to_owned();
     let kind = report["kind"].as_str().unwrap_or("full").to_owned();
-    // testing/gate.toml [hardware] (load_matrix accepts only the rules hardware_check knows).
-    load_matrix(root)?;
+    // The matrix at the report's commit carries the [hardware] rule, validated by
+    // load_matrix_at.
     hardware_check(root, distro, &version, &kind)?;
 
     let verification =
@@ -1767,7 +1890,8 @@ pub fn publish_check(
 }
 
 /// Whether a report passed everything the release level asks of `distro`: why not, if not.
-fn report_passed(root: &Path, distro: &str, report: &Value) -> Result<()> {
+/// `matrix` is `testing/gate.toml` at the report's commit.
+fn report_passed(distro: &str, report: &Value, matrix: &Matrix) -> Result<()> {
     ensure!(
         !report["finished"].is_null(),
         "it is not finished (the run is going on, or stopped before its end)"
@@ -1790,7 +1914,6 @@ fn report_passed(root: &Path, distro: &str, report: &Value) -> Result<()> {
             first_line(step["detail"].as_str().unwrap_or("no detail"))
         );
     }
-    let matrix = load_matrix(root)?;
     let level = matrix.level("release")?;
     let products: Vec<&Value> = report["products"]
         .as_array()
@@ -1854,7 +1977,7 @@ fn report_passed(root: &Path, distro: &str, report: &Value) -> Result<()> {
         let missing: Vec<&String> = expected.iter().filter(|e| !actual.contains(e)).collect();
         let extra: Vec<&String> = actual.iter().filter(|a| !expected.contains(a)).collect();
         bail!(
-            "its cells of {distro} are not the release level of {MATRIX} as it stands; not run: [{}]; not in the \
+            "its cells of {distro} are not the release level of {MATRIX} at the report's commit; not run: [{}]; not in the \
              matrix: [{}]",
             missing
                 .iter()
@@ -2292,8 +2415,8 @@ fn default_branch(root: &Path) -> Result<String> {
 
 /// `--scheduled`, with the lock held: bring the gate worktree to origin's default branch and
 /// run the gate of that commit (`cargo run`, so its own gate code runs), which takes over the
-/// held lock.
-fn scheduled_update(root: &Path, args: &[String]) -> Result<()> {
+/// held lock through its descriptor.
+fn scheduled_update(root: &Path, args: &[String], lock: &Lock) -> Result<()> {
     let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
     let gate_tree = home.join(GATE_WORKTREE);
     let same = fs::canonicalize(root).ok() == fs::canonicalize(&gate_tree).ok();
@@ -2312,12 +2435,38 @@ fn scheduled_update(root: &Path, args: &[String]) -> Result<()> {
         "[info] the gate worktree is at {branch} ({})",
         git(root, &["rev-parse", "HEAD"])?
     );
-    let status = Command::new("cargo")
+    let mut command = Command::new("cargo");
+    command
         .current_dir(root)
         .args(["run", "-q", "-p", "levitate-xtask", "--", "gate", "run"])
         .args(args)
         .arg("--updated")
-        .env(LOCK_HELD_ENV, "1")
+        .env(LOCK_FD_ENV, PASSED_LOCK_FD.to_string());
+    // The child must hold this run's lock without taking it again. Its own descriptor keeps
+    // FD_CLOEXEC (Rust's default); copy it to the fixed number, which dup2 leaves open across
+    // exec, and name that number (docs/production-readiness-designs/
+    // 14-ab-rollback-robustness.md, section 4). The fixed number is un-CLOEXEC across the
+    // `cargo run` hop by design, so any long-lived descendant of that run could keep the lock
+    // description open; the parent's description keeps the lock correct either way.
+    let fd = lock.descriptor();
+    use std::os::unix::process::CommandExt;
+    // SAFETY: between fork and exec the closure only touches descriptors, and dup2/fcntl
+    // report their failure through the error they return.
+    unsafe {
+        command.pre_exec(move || {
+            if fd != PASSED_LOCK_FD && libc::dup2(fd, PASSED_LOCK_FD) < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            // dup2 leaves the copy open across exec; when the lock already is descriptor 9 its
+            // close-on-exec flag is cleared here instead (dup2(9, 9) is a no-op).
+            let flags = libc::fcntl(PASSED_LOCK_FD, libc::F_GETFD);
+            if flags < 0 || libc::fcntl(PASSED_LOCK_FD, libc::F_SETFD, flags & !libc::FD_CLOEXEC) < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
+    let status = command
         .status()
         .context("starting cargo run -p levitate-xtask")?;
     ensure!(

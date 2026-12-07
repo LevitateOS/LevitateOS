@@ -31,8 +31,12 @@ Edit `distro/variants/<distro>/distro.toml`, `[identity]`:
 - `release_notes`: the notes page of that version,
   `https://levitateos.org/releases/<os>/<version>`.
 
-Write the notes stub `docs/website/src/releases/<os>-<version>.ts`: what
-changed, as facts (package, old and new version, CVE identifiers).
+Write the notes file `docs/website/src/releases/<os>-<version>.json`: what
+changed, as facts (package, old and new version, CVE identifiers), and the
+limits by id (`limits.json` holds their text). Step 8 writes `tested` and
+`tested_source`; `(cd docs/website && bun run check:truth)` fails while `tested`
+is empty, so write the file when the release's runs exist, or record them in
+the same commit.
 
 Time: minutes.
 
@@ -149,15 +153,34 @@ Time: *not measured*. `test update` makes one install and one update per
 from-release and mode, so it takes about twice the `install` scenario per
 from-release.
 
-## 8. Publish
+## 8. Site data and publish
 
 ```sh
 cargo xtask gate run --level release <distro>   # on a clean tree; see 21-testing-and-ci.md
 cargo xtask gate check <distro>                  # what publish's gate step will say
+cargo xtask release site <distro> --dir <release_dir printed by gate check> [--tested-from FILE]
 cargo xtask release publish <distro>
 ```
 
-Its first step, `gate`, publishes only what the local gate passed. Without
+`release site` writes `tested` and `tested_source` into
+`docs/website/src/releases/<os>-<version>.json` from the release build's
+scenario run manifests: a successful run counts when its `inputs` lead back to
+that build by run id, directly or through another successful run. It also
+replaces the distro's entry in `docs/website/src/data/releases.json`, which
+step 9 deploys, and leaves the rest of each file alone. It needs only the build
+folder, so it runs before `publish`: the release body and `check:truth` need
+`tested`. Pass it the same release folder `publish` will use (the gate report's
+`release_dir`, as `--dir`): without `--dir` it takes the newest release folder,
+which is not that one if another build landed meanwhile, and reads the runs from
+this checkout's `.artifacts/out/<distro>`. With `--dir` it reads them from that
+folder's own tree, `<checkout>/.artifacts/out/<distro>/scenarios/`, so the runs
+of a build made in a worktree are found where that worktree made them; a folder
+outside such a tree is refused. When no run leads back to the build it refuses
+as well: run the scenarios (`cargo xtask test all <distro>`), or pass
+`--tested-from FILE` with a list you checked by hand, which it records with
+`"tested_source": "hand-checked"`.
+
+Publish's first step, `gate`, publishes only what the local gate passed. Without
 `--dir` it takes the newest release-level gate report that ran the distro
 (under `~/.local/state/levitate-gate/reports/`) and publishes that report's
 release folder after checking the ISO's sha256 again; with `--dir` the ISO must
@@ -212,17 +235,41 @@ The publish token must be able to write the releases and contents of both
 With the offline machine, use `--prepare DIR` and `--signatures DIR` as
 `docs/release-keys.md` says; the trust path runs in the `--signatures` run.
 
+It renders the GitHub release body from the notes file, the text of its limit
+ids, the runs `release site` recorded, the ISO's SHA-512 and the notes page, and
+creates the release with it or edits the body of one that exists, so a rerun
+refreshes it. `--notes-file FILE` names another notes file (its os and version
+must be this release's). It refuses while private vulnerability reporting is
+off on LevitateOS/LevitateOS (turn it on with `gh api -X PUT
+repos/LevitateOS/LevitateOS/private-vulnerability-reporting`) or
+`docs/website/public/.well-known/security.txt` has no `Contact` line or expires
+within 30 days; `--no-security-contact-check "<reason>"` publishes anyway and
+writes the reason into the body.
+
+To replace the body of a release that is already published, with no build, no
+signature and no upload:
+
+```sh
+cargo xtask release publish <distro> --notes-only --serial <serial> \
+  [--notes-file FILE] [--dir DIR] [--dry-run]
+```
+
+It takes the ISO's SHA-512 from the release folder `--dir` names, else from
+`docs/website/src/data/releases.json` while that holds this version, and the
+release from `--serial` (default: the channel's serial). It always reads that
+release's own `release.json`: the notes file defaults to the version it names
+(the variant's version is the next release and differs during a cycle), the
+notes' version must match it, and `--dir` must hold that version's release
+folder.
+
 Time: signing a few minutes; uploads depend on the line (the ISO is about 1.3
 to 1.7 GiB plus the parts).
 
-## 9. Website
+## 9. Website deploy
 
-```sh
-cargo xtask release site <distro>
-```
-
-Then deploy the website (docs/website). The notes page from step 1 goes live
-with it. Time: minutes.
+Deploy the website (`docs/website`). Step 8 already wrote the release's entry
+in `docs/website/src/data/releases.json` and its `tested` runs; the notes page
+from step 1 goes live with it. Time: minutes.
 
 ## 10. Afterwards
 

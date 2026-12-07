@@ -2,7 +2,7 @@
 
 ## What stands between 2026-11-18 and a public release of both ISOs
 
-State: superproject `6df2b7fb` passed every scenario on both distros (build, desktop boot, A/B and mutable installs; the 1.0 to 1.1 update through a local signed channel was run by hand on LevitateOS only, no scenario repeats it yet). The public key is committed (`distro/keys/release/2026-11.pub`), `LevitateOS/releases` exists (public, empty: no release, no channel file, no `SECURITY.md`), and `release keygen|sign|publish` exist. Kinds: **W** = work Claude does, **D** = decision only the owner can make, **O** = owner action (signing, uploads, publishing).
+State: superproject `6df2b7fb` passed every scenario on both distros (build, desktop boot, A/B and mutable installs; the 1.0 to 1.1 update through a local signed channel was run by hand on LevitateOS only, no scenario repeats it yet). The public key is committed (`distro/keys/release/2026-11.pub`), `LevitateOS/releases` exists (public, holding both 1.0 releases and their channel files; its `SECURITY.md` is still the old text), and `release publish` exists (with refresh, resign, revoke, site, sources, sources-check and withdraw). Kinds: **W** = work Claude does, **D** = decision only the owner can make, **O** = owner action (signing, uploads, publishing).
 
 1. **D** One batch of decisions (asked and answered 2026-11-18: 1.0 labelled preview, VM-tested; category parts; written offer plus source manifest; all defaults below accepted): the first release's label and what it may lack (real laptops, disk encryption, Secure Boot, codecs); where an ISO over 2 GiB is hosted (answered: category parts, section 11 of release-engineering.md); how GPL source is provided; and the small defaults below.
 2. **W** ISO over 2 GiB: owner decision 2026-11-18, `release-engineering.md` section 11. The package cache leaves the ISO and is cut by category into parts of under 1.5 GiB; `release publish` uploads them as assets of the same GitHub release, listed in the signed manifest; the installer downloads and verifies the parts it needs (`recupdate fetch-parts`). Both ISOs end up around 1.1 GiB.
@@ -17,19 +17,19 @@ State: superproject `6df2b7fb` passed every scenario on both distros (build, des
 11. **O** (optional, may follow the release) Two real laptops, one Intel and one AMD, per `daily-driver-audit.md` stage 2. The owner has named the two test laptops (before 2026-12-07). Decision 1 says whether testing on them gates the release.
 12. **O** The publish step, only after an explicit yes: `cargo xtask release publish levitate` and `acorn` (signs, uploads, writes `channels/<os>/stable.json`), the website deploy, and retiring the old "Boot to shell" `v.0.1.0-alpha` release (done: the owner handled the old alpha release before 2026-12-07).
 
-Status 2026-11-18 evening: items 2 to 7 are written and committed, unbuilt and unrun: category parts (builder, `recupdate fetch-parts`, recsetup, `release publish` and `release site`, install scenarios serving the parts from the host), Fedora branding out of the LevitateOS lock (`desktop.exclude`, Breeze instead of Fedora's theme), `SOURCES.txt` and `LICENSES.txt`, the website (reads `docs/website/src/data/releases.json`, notes at `/releases/<os>/1.0`, `/licenses`), `SECURITY.md` (private vulnerability reporting is enabled by the owner, done before 2026-12-07; the releases repository's copy waits in `docs/releases-repo/`). Known gaps carried into the notes: `SOURCES.txt` lists SRPM and APK source hashes as `unknown` (mirroring the sources comes before any stable promotion), and AcornOS has 35 licence identifiers with no text in `MISSING.txt`. Item 8, the one verification, is next.
+Status 2026-11-18 evening: items 2 to 7 are written and committed, unbuilt and unrun: category parts (builder, `recupdate fetch-parts`, recsetup, `release publish` and `release site`, install scenarios serving the parts from the host), Fedora branding out of the LevitateOS lock (`desktop.exclude`, Breeze instead of Fedora's theme), `SOURCES.txt` and `LICENSES.txt`, the website (reads `docs/website/src/data/releases.json`, notes at `/releases/<os>/1.0`, `/licenses`), `SECURITY.md` (the releases repository's copy waits in `docs/releases-repo/`; private vulnerability reporting is not enabled: it is off as of 2026-12-07, see runbook step 1). Known gaps carried into the notes: `SOURCES.txt` lists SRPM and APK source hashes as `unknown` (mirroring the sources comes before any stable promotion), and AcornOS has 35 licence identifiers with no text in `MISSING.txt`. Item 8, the one verification, is next.
 
 Verification 2026-11-18 (pushed `05e8e754`): `build release` of both distros, `desktop-boot`, and on both `install`, `test-installed-boot`, `automated-login`, `runtime`, `login` in A/B and mutable, `other-root` in A/B all passed; the LevitateOS 1.0 to 1.1 update passed through a local signed channel, run by hand (`recupdate apply` on mutable, `recab update` on A/B), not by a scenario; AcornOS was not updated. The `update` scenario (topic 03) now repeats it on both OSes from published releases and has not run yet. The install scenario fetched the category parts from a local signed channel; its negative check (a folder without parts must fail with "Parts still to fetch") passed. Sizes: LevitateOS ISO 1.63 GiB, parts 0.48/0.09/0.05/0.11/0.00 GiB; AcornOS ISO 1.3 GiB, parts 0.33/0.10/0.07/0.11/0.00 GiB. Only lint-level edits (clippy casts and type aliases in `tools/recipe`, `distro/builder`, `testing/install-tests`) were made after the build. The ISOs were not re-verified for them.
 
 Release folders ready (unsigned, nothing uploaded): `.artifacts/out/levitate/releases/release/A1dxUUdTNMkuVDDA/` and `.artifacts/out/acorn/releases/release/A1e8E8G9C6alXhDL/`, each with the ISO, its `.sha512`, `base`/`boot`/`recipes` archives, five `parts-*.tar.zst`, `SOURCES.txt` and `release.json` (version 1.0, serial 1). The website's release notes are in `docs/website/src/releases/`.
 
-Published 2026-11-18 (owner's yes): LevitateOS 1.0 and AcornOS 1.0 (serial 1) are releases `levitateos-1` and `acornos-1` in LevitateOS/releases, with the signed channel files `channels/<os>/stable.json` (+ `.sig`); both signatures verify against `distro/keys/release/2026-11.pub`. Runbook steps 1, 2 and 5 are done (the owner did 1 and 5 before 2026-12-07); 3 and 4 each need their own yes.
+Published 2026-11-18 (owner's yes): LevitateOS 1.0 and AcornOS 1.0 (serial 1) are releases `levitateos-1` and `acornos-1` in LevitateOS/releases, with the signed channel files `channels/<os>/stable.json` (+ `.sig`); both signatures verify against `distro/keys/release/2026-11.pub`. Runbook steps 2 and 5 are done (the owner did 5 before 2026-12-07; step 1's key backup is done, but its private vulnerability reporting half is still off as of 2026-12-07). Step 3 is open: the releases repository's `SECURITY.md` is the old text, with no e-mail address and no channel or bridge section; the new copy waits in `docs/releases-repo/`. Step 4's releases data is committed; the website deploy is not confirmed.
 
 Publish runbook (owner, in this order; each step needs the owner's yes):
-1. Back up `~/.config/levitate/release.key` offline; enable private vulnerability reporting on LevitateOS/LevitateOS. Done by the owner before 2026-12-07.
+1. Back up `~/.config/levitate/release.key` offline (done by the owner before 2026-12-07); enable private vulnerability reporting on LevitateOS/LevitateOS (still open: `gh api repos/LevitateOS/LevitateOS/private-vulnerability-reporting` reports `{"enabled":false}` as of 2026-12-07; enable it with `gh api -X PUT repos/LevitateOS/LevitateOS/private-vulnerability-reporting -F enabled=true` before publish).
 2. `cargo xtask release publish levitate --dir .artifacts/out/levitate/releases/release/A1dxUUdTNMkuVDDA` and the same for `acorn --dir .artifacts/out/acorn/releases/release/A1e8E8G9C6alXhDL` (fills and signs `release.json`, uploads every asset to GitHub release `<os>-1` in LevitateOS/releases, writes `channels/<os>/stable.json`).
-3. Copy `docs/releases-repo/SECURITY.md` to the root of LevitateOS/releases.
-4. `cargo xtask release site levitate --dir ...` and `acorn`, commit `docs/website/src/data/releases.json`, then deploy the website.
+3. Copy `docs/releases-repo/SECURITY.md` over the old one at the root of LevitateOS/releases.
+4. `cargo xtask release site levitate --dir ...` and `acorn`, commit `docs/website/src/data/releases.json`, then deploy the website. The releases data is committed; the deploy needs its own yes and is not confirmed yet.
 5. Retire the old "Boot to shell" `v.0.1.0-alpha` release of LevitateOS/LevitateOS. Done: the owner handled it before 2026-12-07.
 
 From the release after 1.0 on, `release publish` publishes only what the local gate passed (`docs/production-readiness-designs/21-testing-and-ci.md`, parts 2 and 4). The procedure:
@@ -227,9 +227,13 @@ Neither the repository nor its docs mention any of this:
   `install-tui-todo.md`, recab's REQUIREMENTS header, `docs/desktop.md`,
   `recipe-sources.md`).
 - Reporting a vulnerability privately: `SECURITY.md` was written 2026-11-18;
-  the owner enabled private vulnerability reporting and set up the
-  security@ mailbox (before 2026-12-07). GitHub Discussions is off; decide where users
-  ask for help (issues alone is a valid answer).
+  the owner backed up the release key and set up the security@ mailbox (before
+  2026-12-07). Private vulnerability reporting is still off as of 2026-12-07
+  (`gh api repos/LevitateOS/LevitateOS/private-vulnerability-reporting` reports
+  `{"enabled":false}`); it has to be enabled with
+  `gh api -X PUT repos/LevitateOS/LevitateOS/private-vulnerability-reporting -F enabled=true`
+  before publish. GitHub Discussions is off; decide where users ask for help
+  (issues alone is a valid answer).
 - Release notes per release: what is in it, the known limits (UEFI only,
   Secure Boot off, no encryption, x86_64 only), how to report problems.
 - Close or rewrite the stale issues #19–#31; #28/#29 should point at this

@@ -12,6 +12,17 @@ use super::signer::{self, Signing};
 use super::sources;
 use super::{Ctx, SIGNING_FLAGS, SIGNING_VALUED, flag, option, options_all, step};
 
+/// `--notes-only`: replace the body of an existing release and nothing else.
+const NOTES_ONLY: &str = "--notes-only";
+/// The override that records why security reporting is not ready.
+const NO_SECURITY_CHECK: &str = "--no-security-contact-check";
+/// `SECURITY.md` sends reporters here for both OSes.
+const SECURITY_REPO: &str = "LevitateOS/LevitateOS";
+/// The site's RFC 9116 file, which the release body's reporters rely on.
+const SECURITY_TXT: &str = "docs/website/public/.well-known/security.txt";
+/// The security gate refuses a `security.txt` that expires sooner than this.
+const SECURITY_TXT_MIN_DAYS: i64 = 30;
+
 /// The channel the OS's systems see now.
 pub struct Current {
     pub bytes: Vec<u8>,
@@ -117,8 +128,17 @@ pub fn check_signature(
 }
 
 pub fn run(args: &[String]) -> Result<()> {
-    let mut valued =
-        vec!["--dir", "--prepare", "--signatures", "--break-trust-of", "--promote-without-sources", "--allow-unverified"];
+    let mut valued = vec![
+        "--dir",
+        "--prepare",
+        "--signatures",
+        "--break-trust-of",
+        "--promote-without-sources",
+        "--allow-unverified",
+        "--notes-file",
+        "--serial",
+        NO_SECURITY_CHECK,
+    ];
     valued.extend(SIGNING_VALUED);
     let mut flags = vec![
         "--dry-run",
@@ -126,12 +146,17 @@ pub fn run(args: &[String]) -> Result<()> {
         "--allow-unpushed",
         "--allow-serial-gap",
         "--skip-mirror-check",
+        NOTES_ONLY,
         distro_builder::release_media::ALLOW_FLAG,
     ];
     flags.extend(SIGNING_FLAGS);
     let (positional, options) = super::parse(args, &valued, &flags)?;
     ensure!(positional.len() == 1, "{}", super::USAGE);
     let distro = positional[0].clone();
+    let root = crate::util::repo::repo_root()?;
+    if flag(&options, NOTES_ONLY) {
+        return notes_only(&root, &distro, &options);
+    }
     let prepare = option(&options, "--prepare").map(PathBuf::from);
     let signatures = option(&options, "--signatures").map(PathBuf::from);
     let dry_run = flag(&options, "--dry-run");
@@ -140,7 +165,10 @@ pub fn run(args: &[String]) -> Result<()> {
         "--prepare and --signatures are two separate runs: prepare, sign offline, then --signatures"
     );
     ensure!(!(dry_run && prepare.is_some()), "--prepare sends nothing anyway; drop --dry-run");
-    let root = crate::util::repo::repo_root()?;
+    ensure!(
+        option(&options, "--serial").is_none(),
+        "--serial names the release --notes-only edits; without it publish takes the release folder's own serial"
+    );
 
     // The gate (docs/production-readiness-designs/21-testing-and-ci.md, part 4): only a folder a
     // clean release-level gate report built and passed, with its hardware records.
@@ -248,6 +276,9 @@ pub fn run(args: &[String]) -> Result<()> {
         })(),
     );
 
+    let security_override = step("security", security_gate(&root, &options));
+    let release_body = step("notes", body(&root, &distro, &options, &ctx, &manifest, security_override.as_deref()));
+
     let release_bytes = super::manifest_bytes(&manifest)?;
     let release = ctx.dir.join("release.json");
     let stable = ctx.dir.join("stable.json");
@@ -340,6 +371,7 @@ pub fn run(args: &[String]) -> Result<()> {
         if let Some(reason) = &source_gap {
             println!("  add to the notes of {}: {}", ctx.tag, sources::Gate::body_line(reason));
         }
+        println!("  set the body of {} to:\n---\n{release_body}---", ctx.tag);
         println!("  push {} and its .sig ({})", channel_path(&ctx.os), stable.display());
         println!("  read back {}", remote::raw_url(&channel_path(&ctx.os)));
         return Ok(());
@@ -347,7 +379,7 @@ pub fn run(args: &[String]) -> Result<()> {
 
     step("token", signer::use_publish_token(&options, signing.as_ref()));
     step("sources upload", source_gate.upload());
-    step("upload", upload(&ctx, &files, current.as_ref().map(Current::serial)));
+    step("upload", upload(&ctx, &files, current.as_ref().map(Current::serial), &release_body));
     step("check assets", check_assets(&ctx, &files));
     if let Some(reason) = &source_gap {
         step("release notes", (|| {
@@ -434,11 +466,12 @@ fn provenance(root: &Path, manifest: &Value, allow_dirty: bool, allow_unpushed: 
     let commit = source["commit"].as_str().filter(|c| !c.is_empty()).context("source.commit is empty")?;
     let mut missing = Vec::new();
     let slug = github_slug(&git_url(root, None)?)?;
-    let status = remote::exec("gh", &["api", &format!("repos/{slug}/compare/{commit}...master"), "--jq", ".status"], None, 60);
+    let branch = remote::default_branch(&slug)?;
+    let status = remote::exec("gh", &["api", &format!("repos/{slug}/compare/{commit}...{branch}"), "--jq", ".status"], None, 60);
     match status.as_deref().map(str::trim) {
         Ok("ahead" | "identical") => {}
-        Ok(other) => missing.push(format!("the superproject commit {commit} is not on master of {slug} ({other})")),
-        Err(error) => missing.push(format!("the superproject commit {commit} is not on {slug}: {}", first_line(error))),
+        Ok(other) => missing.push(format!("the superproject commit {commit} is not on {branch} of {slug} ({other})")),
+        Err(error) => missing.push(format!("the superproject commit {commit} is not on {branch} of {slug}: {}", first_line(error))),
     }
     for (path, sha) in source["submodules"].as_object().into_iter().flatten() {
         let sha = sha.as_str().unwrap_or("");
@@ -506,8 +539,8 @@ fn github_slug(url: &str) -> Result<String> {
 }
 
 /// Step 6: upload what GitHub does not hold byte for byte (by its SHA-256 digest). A release
-/// the channel already shows is frozen.
-fn upload(ctx: &Ctx, files: &[PathBuf], channel_serial: Option<u64>) -> Result<()> {
+/// the channel already shows is frozen. The release's body is this release's notes.
+fn upload(ctx: &Ctx, files: &[PathBuf], channel_serial: Option<u64>, body: &str) -> Result<()> {
     let serial: u64 = ctx.tag.rsplit('-').next().and_then(|s| s.parse().ok()).unwrap_or(0);
     ensure!(
         channel_serial != Some(serial),
@@ -516,9 +549,12 @@ fn upload(ctx: &Ctx, files: &[PathBuf], channel_serial: Option<u64>) -> Result<(
         ctx.tag
     );
     let assets = match remote::assets(&ctx.tag)? {
-        Some(assets) => assets,
+        Some(assets) => {
+            remote::set_release_body(remote::REPO, &ctx.tag, body)?;
+            assets
+        }
         None => {
-            remote::create_release(&ctx.tag)?;
+            remote::create_release(&ctx.tag, body)?;
             Vec::new()
         }
     };
@@ -608,4 +644,435 @@ pub fn read_back(root: &Path, os: &str, expected: &[u8]) -> Result<()> {
         }
         std::thread::sleep(std::time::Duration::from_secs(15));
     }
+}
+
+// ---------------------------------------------------------------- the release body
+
+/// The notes file of a release: `docs/website/src/releases/<os>-<version>.json`.
+fn notes_path(root: &Path, os: &str, version: &str) -> PathBuf {
+    root.join(super::SITE_NOTES).join(format!("{os}-{version}.json"))
+}
+
+/// The version a published release's own `release.json` names, read from the release's assets.
+fn published_version(tag: &str) -> Result<String> {
+    let scratch = tempfile::tempdir().context("creating a temporary folder for release.json")?;
+    remote::download(tag, &["release.json"], scratch.path(), 60)
+        .with_context(|| format!("reading {tag}'s release.json from {}", remote::REPO))?;
+    let text = fs::read_to_string(scratch.path().join("release.json"))
+        .with_context(|| format!("{tag} has no release.json asset in {}", remote::REPO))?;
+    let manifest: Value = serde_json::from_str(&text).with_context(|| format!("{tag}'s release.json is not JSON"))?;
+    Ok(manifest["version"]
+        .as_str()
+        .filter(|value| !value.is_empty())
+        .with_context(|| format!("{tag}'s release.json has no version"))?
+        .to_owned())
+}
+
+/// The version a local release folder's own `release.json` names.
+fn release_folder_version(dir: &Path) -> Result<String> {
+    let path = dir.join("release.json");
+    let manifest: Value = serde_json::from_str(
+        &fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?,
+    )
+    .with_context(|| format!("{} is not JSON", path.display()))?;
+    Ok(manifest["version"]
+        .as_str()
+        .filter(|value| !value.is_empty())
+        .with_context(|| format!("{} has no version", path.display()))?
+        .to_owned())
+}
+
+/// `--notes-only`: replace the body of an existing release from its notes file. No build, no
+/// signature, no upload.
+fn notes_only(root: &Path, distro: &str, options: &super::Options) -> Result<()> {
+    ensure!(
+        option(options, "--prepare").is_none() && option(options, "--signatures").is_none(),
+        "--notes-only replaces the release body only; drop --prepare and --signatures"
+    );
+    let variant = distro_contract::load(root, distro)?;
+    let os = variant.contract.identity.os_id.clone();
+    let serial = match option(options, "--serial") {
+        Some(text) => text
+            .parse::<u64>()
+            .with_context(|| format!("--serial {text}: give the release's serial number"))?,
+        None => current_channel(&os)?
+            .with_context(|| {
+                format!(
+                    "{os} has no channel in {}, so there is no release whose body to edit; pass --serial N",
+                    remote::REPO
+                )
+            })?
+            .serial(),
+    };
+    let tag = format!("{os}-{serial}");
+    ensure!(
+        remote::assets(&tag)?.is_some(),
+        "the release {tag} does not exist in {}; check --serial",
+        remote::REPO
+    );
+    // The tag names the release, and its own release.json names the version its systems get. The
+    // variant's os_version is the next release being prepared and differs during a cycle, so take
+    // the version from the tag: never render one release's notes (or take its ISO hash) for another.
+    let tag_version = published_version(&tag)?;
+    let path =
+        option(options, "--notes-file").map(PathBuf::from).unwrap_or_else(|| notes_path(root, &os, &tag_version));
+    let (notes_os, version, notes) = load_notes(&path, distro)?;
+    ensure!(
+        notes_os == os,
+        "--notes-only edits {os}'s releases, and {} is for {notes_os}; give {os}'s notes",
+        path.display()
+    );
+    ensure!(
+        version == tag_version,
+        "{tag} is {os} {tag_version}, but {} is the notes of {os} {version}; give {tag}'s notes with \
+         --notes-file {}",
+        path.display(),
+        notes_path(root, &os, &tag_version).display()
+    );
+    let existing = remote::release_body(remote::REPO, &tag)?;
+    let (top_markers, mut bottom_markers) = preserved_body_markers(&existing);
+    let sha512 = match option(options, "--dir") {
+        Some(dir) => {
+            let dir = Path::new(dir);
+            let folder_version = release_folder_version(dir)?;
+            ensure!(
+                folder_version == tag_version,
+                "{} holds {os} {folder_version}, but {tag} is {os} {tag_version}; pass --dir with {tag}'s release \
+                 folder",
+                dir.display()
+            );
+            super::sha512_file(&super::release_iso(dir)?)?
+        }
+        None => site_iso_sha512(root, &os, &version, &path)?,
+    };
+    let limits = load_limits(root)?;
+    let security_override = security_gate(root, options)?;
+    let mut body = render_body(&notes, &variant.contract.identity.os_name, &limits, &sha512)?;
+    if let Some(line) = &security_override {
+        bottom_markers.push(line.clone());
+    }
+    if !top_markers.is_empty() {
+        body = format!("{}\n\n{body}", top_markers.join("\n"));
+    }
+    if !bottom_markers.is_empty() {
+        body.push_str(&format!("\n{}\n", bottom_markers.join("\n\n")));
+    }
+    if flag(options, "--dry-run") {
+        println!("{body}");
+        println!("---\ndry run: nothing left this machine. This would replace the body of {tag} in {}.", remote::REPO);
+        return Ok(());
+    }
+    step("token", signer::use_publish_token(options, None));
+    step("body", remote::set_release_body(remote::REPO, &tag, &body));
+    println!("replaced the body of {tag} in {} from {}", remote::REPO, path.display());
+    Ok(())
+}
+
+/// The lines other commands write into a release body, which a re-render keeps: `withdraw`'s
+/// pointer stays at the top, the source gap and `sources --backfill`'s pointers at the end.
+fn preserved_body_markers(body: &str) -> (Vec<String>, Vec<String>) {
+    let mut top = Vec::new();
+    let mut bottom = Vec::new();
+    for line in body.lines().map(str::trim_end).filter(|line| !line.is_empty()) {
+        if line.starts_with(super::withdraw::WITHDRAWN) || line.starts_with(super::withdraw::KEPT) {
+            top.push(line.to_owned());
+        } else if line.starts_with(sources::BODY_PREFIX)
+            || line.starts_with(sources::MIRROR_BODY_PREFIX)
+            || line.starts_with(sources::NOTICE_BODY_PREFIX)
+        {
+            bottom.push(line.to_owned());
+        }
+    }
+    (top, bottom)
+}
+
+/// The GitHub release body of the release being published, from its notes file.
+fn body(
+    root: &Path,
+    distro: &str,
+    options: &[(String, String)],
+    ctx: &Ctx,
+    manifest: &Value,
+    security_override: Option<&str>,
+) -> Result<String> {
+    let version = manifest["version"].as_str().context("release.json has no version")?;
+    let path = match option(options, "--notes-file") {
+        Some(file) => PathBuf::from(file),
+        None => notes_path(root, &ctx.os, version),
+    };
+    let (os, notes_version, notes) = load_notes(&path, distro)?;
+    ensure!(
+        os == ctx.os && notes_version == version,
+        "{} is the notes of {os} {notes_version}, not the release being published ({} {version}); write this \
+         release's notes, or pass --notes-file FILE",
+        path.display(),
+        ctx.os
+    );
+    let limits = load_limits(root)?;
+    let sha512 = super::sha512_file(&super::release_iso(&ctx.dir)?)?;
+    let os_name = distro_contract::load(root, distro)?.contract.identity.os_name;
+    let mut text = render_body(&notes, &os_name, &limits, &sha512)?;
+    if let Some(line) = security_override {
+        text.push_str(&format!("\n{line}\n"));
+    }
+    Ok(text)
+}
+
+/// Read a release notes file and check the shape the body and the website need. Returns its os
+/// and version.
+fn load_notes(path: &Path, distro: &str) -> Result<(String, String, Value)> {
+    let notes: Value = serde_json::from_str(
+        &fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?,
+    )
+    .with_context(|| format!("{} is not JSON", path.display()))?;
+    ensure!(notes.is_object(), "{} is not a JSON object", path.display());
+    let text = |name: &str| -> Result<String> {
+        notes[name]
+            .as_str()
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+            .with_context(|| format!("{} has no {name}", path.display()))
+    };
+    let os = text("os")?;
+    let version = text("version")?;
+    for name in ["what", "contents", "install", "limits"] {
+        ensure!(
+            notes[name].as_array().is_some_and(|list| list.iter().all(Value::is_string)),
+            "{}: \"{name}\" must be a list of strings",
+            path.display()
+        );
+    }
+    ensure!(
+        notes["tested"].as_array().is_some_and(|list| !list.is_empty()),
+        "{}: \"tested\" is empty, so the release body would claim no tests. Run `cargo xtask release site {distro}` \
+         against the build's run manifests (or pass it --tested-from FILE) and publish again",
+        path.display()
+    );
+    ensure!(
+        matches!(notes["tested_source"].as_str(), Some("runs" | "hand-checked")),
+        "{}: \"tested_source\" must be \"runs\" or \"hand-checked\"; `cargo xtask release site {distro}` writes it \
+         with \"tested\"",
+        path.display()
+    );
+    Ok((os, version, notes))
+}
+
+/// `docs/website/src/releases/limits.json`.
+fn load_limits(root: &Path) -> Result<Value> {
+    let path = root.join(super::SITE_NOTES).join("limits.json");
+    serde_json::from_str(&fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?)
+        .with_context(|| format!("{} is not JSON", path.display()))
+}
+
+/// The text of one limit id for one OS.
+fn limit_text(limits: &Value, id: &str, os: &str) -> Result<String> {
+    let limit = limits.get(id).with_context(|| {
+        format!("the limit \"{id}\" is not in docs/website/src/releases/limits.json; add its text there")
+    })?;
+    let applies = limit["os"].as_array().is_some_and(|list| list.iter().any(|value| value.as_str() == Some(os)));
+    let text = match &limit["text"] {
+        Value::String(text) => text.clone(),
+        Value::Object(texts) => texts.get(os).and_then(Value::as_str).unwrap_or_default().to_owned(),
+        _ => String::new(),
+    };
+    ensure!(
+        applies && !text.is_empty(),
+        "the limit \"{id}\" has no text for {os} in docs/website/src/releases/limits.json; add it, or drop the id \
+         from the notes"
+    );
+    Ok(text)
+}
+
+/// The Markdown body of the GitHub release: the notes file's what, contents and install, every
+/// limit's text, the tested runs, the ISO's SHA-512 and the notes page.
+fn render_body(notes: &Value, os_name: &str, limits: &Value, iso_sha512: &str) -> Result<String> {
+    let os = notes["os"].as_str().unwrap_or_default();
+    let version = notes["version"].as_str().unwrap_or_default();
+    let list = |name: &str| -> Vec<&str> {
+        notes[name]
+            .as_array()
+            .map(|values| values.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default()
+    };
+
+    let mut out = format!("## {os_name} {version}\n\n");
+    for paragraph in list("what") {
+        out.push_str(paragraph);
+        out.push_str("\n\n");
+    }
+    out.push_str("### What is in the ISO\n\n");
+    for item in list("contents") {
+        out.push_str(&format!("- {item}\n"));
+    }
+    out.push_str("\n### Install\n\n");
+    for (index, item) in list("install").into_iter().enumerate() {
+        out.push_str(&format!("{}. {item}\n", index + 1));
+    }
+    out.push_str("\n### Known limits\n\n");
+    for id in list("limits") {
+        out.push_str(&format!("- {}\n", limit_text(limits, id, os)?));
+    }
+    if let Some(fixes) = notes["security"].as_array().filter(|values| !values.is_empty()) {
+        out.push_str("\n### Security fixes\n\n");
+        for fix in fixes {
+            let ids = fix["ids"]
+                .as_array()
+                .map(|ids| ids.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "))
+                .unwrap_or_default();
+            out.push_str(&format!(
+                "- {} {} to {} ({ids})\n",
+                fix["name"].as_str().unwrap_or_default(),
+                fix["from"].as_str().unwrap_or_default(),
+                fix["to"].as_str().unwrap_or_default()
+            ));
+        }
+    }
+    out.push_str("\n### Tested\n\n");
+    for row in notes["tested"].as_array().into_iter().flatten() {
+        let mut label = row["scenario"].as_str().unwrap_or_default().to_owned();
+        let mut facts = Vec::new();
+        if let Some(mode) = row["mode"].as_str() {
+            facts.push(if mode == "ab" { "A/B".to_owned() } else { mode.to_owned() });
+        }
+        if let Some(flavour) = row["flavour"].as_str() {
+            facts.push(flavour.to_owned());
+        }
+        if !facts.is_empty() {
+            label.push_str(&format!(" ({})", facts.join(", ")));
+        }
+        out.push_str(&format!(
+            "- {label}: run {}, finished {}\n",
+            row["run"].as_str().unwrap_or_default(),
+            row["finished"].as_str().unwrap_or_default()
+        ));
+    }
+    if notes["tested_source"].as_str() == Some("hand-checked") {
+        out.push_str("\nChecked by hand from the run logs.\n");
+    }
+    out.push_str(&format!("\n**ISO SHA-512:** `{iso_sha512}`\n\n"));
+    out.push_str(&format!("Release notes: https://levitateos.org/releases/{os}/{version}\n"));
+    Ok(out)
+}
+
+/// The ISO's SHA-512 as `release site` recorded it in the website's data file.
+fn site_iso_sha512(root: &Path, os: &str, version: &str, notes: &Path) -> Result<String> {
+    let path = root.join(super::SITE_DATA);
+    let data: Value = serde_json::from_str(
+        &fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?,
+    )
+    .with_context(|| format!("{} is not JSON", path.display()))?;
+    let entry = &data[os];
+    ensure!(
+        entry["version"] == json!(version),
+        "{} holds the {os} release {}, not {version} ({}) so it has no SHA-512 for this release; pass --dir with the \
+         release folder that holds its ISO",
+        path.display(),
+        entry["version"].as_str().unwrap_or("(none)"),
+        notes.display()
+    );
+    entry["iso"]["sha512"]
+        .as_str()
+        .filter(|sha| !sha.is_empty())
+        .map(str::to_owned)
+        .with_context(|| {
+            format!(
+                "{} has no iso.sha512 for {os} {version}; run `cargo xtask release site` again, or pass --dir with the \
+                 release folder",
+                path.display()
+            )
+        })
+}
+
+/// The security contact gate: `SECURITY.md` sends reporters to private vulnerability reporting and
+/// the site publishes `security.txt`, so both must work before a release body points at them.
+/// Returns the line `--no-security-contact-check REASON` adds to the body.
+fn security_gate(root: &Path, options: &[(String, String)]) -> Result<Option<String>> {
+    let provided = option(options, NO_SECURITY_CHECK);
+    if let Some(text) = provided {
+        ensure!(!text.trim().is_empty(), "{NO_SECURITY_CHECK} needs a reason; it is published");
+    }
+    let mut problems = Vec::new();
+    let endpoint = format!("repos/{SECURITY_REPO}/private-vulnerability-reporting");
+    match remote::exec("gh", &["api", &endpoint, "--jq", ".enabled"], None, 60) {
+        Ok(text) if text.trim() == "true" => {}
+        Ok(text) => problems.push(format!(
+            "private vulnerability reporting is off on {SECURITY_REPO} ({endpoint} answers enabled = {}), so \
+             SECURITY.md sends reporters to a button that does not exist. Turn it on: gh api -X PUT {endpoint}",
+            text.trim()
+        )),
+        Err(error) => problems.push(format!(
+            "cannot read private vulnerability reporting on {SECURITY_REPO} ({}). Check it with gh api {endpoint}, and \
+             turn it on with gh api -X PUT {endpoint}",
+            first_line(&error)
+        )),
+    }
+    let path = root.join(SECURITY_TXT);
+    match fs::read_to_string(&path) {
+        Err(error) => problems.push(format!(
+            "{} is missing or unreadable ({error}), so reporters have no published security contact. Write it \
+             (docs/production-readiness-designs/25-docs-website-truth.md, section 5)",
+            path.display()
+        )),
+        Ok(text) => {
+            let mut contact = false;
+            let mut expires = None;
+            for line in text.lines() {
+                let line = line.trim();
+                if line.is_empty() || line.starts_with('#') {
+                    continue;
+                }
+                let Some((name, value)) = line.split_once(':') else {
+                    continue;
+                };
+                match name.trim().to_ascii_lowercase().as_str() {
+                    "contact" if !value.trim().is_empty() => contact = true,
+                    "expires" => expires = Some(value.trim().to_owned()),
+                    _ => {}
+                }
+            }
+            if !contact {
+                problems.push(format!(
+                    "{} has no Contact line, so reporters have no address. Add a Contact: line (RFC 9116)",
+                    path.display()
+                ));
+            }
+            match expires {
+                None => problems.push(format!(
+                    "{} has no Expires line; add one a year ahead (RFC 9116)",
+                    path.display()
+                )),
+                Some(expires) => match super::time::parse(&expires) {
+                    None => problems.push(format!(
+                        "{}: Expires {expires} is not a date; write it as YYYY-MM-DDTHH:MM:SSZ",
+                        path.display()
+                    )),
+                    Some(seconds) => {
+                        let days = (seconds - super::time::now()).div_euclid(super::time::DAY);
+                        if days < SECURITY_TXT_MIN_DAYS {
+                            problems.push(format!(
+                                "{} expires on {expires} ({days} days left); move Expires forward a year",
+                                path.display()
+                            ));
+                        }
+                    }
+                },
+            }
+        }
+    }
+    if problems.is_empty() {
+        return Ok(None);
+    }
+    let reason = provided.map(str::trim).unwrap_or_default();
+    if reason.is_empty() {
+        bail!(
+            "security reporting is not ready, so a release body would point reporters at it:\n  - {}\nPass \
+             {NO_SECURITY_CHECK} \"<reason>\" to publish anyway; the reason goes into the release body",
+            problems.join("\n  - ")
+        );
+    }
+    eprintln!(
+        "[warn] publishing with security reporting not ready because of {NO_SECURITY_CHECK} {reason}:\n  - {}",
+        problems.join("\n  - ")
+    );
+    Ok(Some(format!("> Security contact check overridden ({NO_SECURITY_CHECK}): {reason}")))
 }

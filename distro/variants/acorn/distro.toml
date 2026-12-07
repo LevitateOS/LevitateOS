@@ -16,6 +16,8 @@ os_version = "1.0"
 release_serial = 1
 release_notes = "https://levitateos.org/releases/acornos/1.0"
 home_url = "https://levitateos.org/acorn/"
+bug_report_url = "https://github.com/LevitateOS/LevitateOS/issues"
+support_url = "https://levitateos.org/acorn/docs/troubleshooting/"
 
 # The base facts this variant differs in (`distro_profile::Profile`). The
 # builder writes them into the image's /etc/os-release as REC_* fields, which

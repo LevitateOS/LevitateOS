@@ -16,8 +16,8 @@ use super::{flag, option, parse, step};
 /// What `--assets` may name, and the manifest member of each.
 const KINDS: [(&str, &str); 2] = [("iso", "iso"), ("boot", "boot")];
 /// The first words of the pointer line, so a second run finds it.
-const WITHDRAWN: &str = "**Withdrawn:**";
-const KEPT: &str = "**Assets kept:**";
+pub(super) const WITHDRAWN: &str = "**Withdrawn:**";
+pub(super) const KEPT: &str = "**Assets kept:**";
 
 pub fn run(args: &[String]) -> Result<()> {
     let (positional, options) = parse(args, &["--assets", "--keep-assets", "--token", "--signer"], &["--dry-run"])?;

@@ -10,7 +10,8 @@
 //! reads it back. xtask never reads a private key: the installed `levitate-release-key` signs
 //! (`signer`). `refresh` re-signs the channels before they expire, `status` shows them,
 //! `resign` adds a signature line to a published release, `revoke` publishes the root-signed
-//! list of withdrawn keys. `site` records a prepared release in the website's data file.
+//! list of withdrawn keys. `site` records a prepared release in the website's data file and the
+//! runs that proved it in its notes file.
 //! `sources` mirrors a release's source into `LevitateOS/sources` (also the first upload step of
 //! `publish`), `sources-check` HEAD-checks a published release's source list, `withdraw` deletes
 //! an old release's ISO and boot part once the channel names a newer one.
@@ -27,6 +28,7 @@ mod time;
 mod withdraw;
 
 use anyhow::{Context, Result, bail, ensure};
+use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256, Sha512};
 use std::fs;
@@ -45,6 +47,8 @@ const MAX_ASSET_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const SOURCES: &str = "SOURCES.txt";
 /// The website's data file of the released ISOs (`docs/website/src/data/releases.json`).
 const SITE_DATA: &str = "docs/website/src/data/releases.json";
+/// The website's release notes, one `<os>-<version>.json` per release.
+const SITE_NOTES: &str = "docs/website/src/releases";
 /// The archives the build writes next to the ISO, and the manifest field of each.
 const ARCHIVES: [(&str, &str); 3] = [
     ("base", "base.tar.zst"),
@@ -62,14 +66,17 @@ const OSES: [&str; 2] = ["levitateos", "acornos"];
 pub const USAGE: &str = "usage:
   cargo xtask release publish DISTRO [--dir DIR] [--allow-unverified REASON] [SIGNING] [--token FILE] [--dry-run]
         [--allow-dirty] [--allow-unpushed] [--allow-serial-gap] [--skip-mirror-check] [--break-trust-of N]...
-        [--allow-test-hooks] [--prepare DIR | --signatures DIR]
+        [--allow-test-hooks] [--notes-file FILE] [--no-security-contact-check REASON]
+        [--prepare DIR | --signatures DIR]
+  cargo xtask release publish DISTRO --notes-only [--serial N] [--dir DIR] [--notes-file FILE] [--token FILE]
+        [--dry-run] [--no-security-contact-check REASON]
   cargo xtask release refresh OS|all [SIGNING] [--token FILE] [--prepare DIR | --signatures DIR]
   cargo xtask release status [OS|all]
   cargo xtask release resign TAG [SIGNING] [--token FILE] [--replace NAME [--bridge]]
         [--prepare DIR | --signatures DIR]
   cargo xtask release revoke --add NAME [--reason TEXT] [--public KEY] [--leave-unsigned TAG]...
   cargo xtask release revoke --publish FILE [--token FILE] [--allow-unreached TAG]...
-  cargo xtask release site DISTRO [--iso-url URL] [--dir DIR]
+  cargo xtask release site DISTRO [--iso-url URL] [--dir DIR] [--tested-from FILE]
   cargo xtask release sources DISTRO [--dir DIR] [--token FILE] [--signer PATH]
   cargo xtask release sources DISTRO --plan
   cargo xtask release sources --add FILE
@@ -121,6 +128,21 @@ release sources acorn, or pass --promote-without-sources \"<reason>\"`. With --p
 REASON every refusal becomes a warning, and the reason goes into the signed manifest as
 \"source_gap\": REASON and into the GitHub release notes. Give the same flag to --prepare and to
 --signatures: the signed bytes include it.
+The GitHub release body is rendered from the notes file docs/website/src/releases/<os>-<version>.json
+(--notes-file FILE names another, and its os and version must be this release's): `what`, `contents`
+and `install`, the text of every limit id from docs/website/src/releases/limits.json, the tested
+runs, the ISO's SHA-512 and the notes page. Uploading creates the release with that body and
+replaces the body of one that exists, so a rerun refreshes it. The security gate refuses while
+private vulnerability reporting is off on LevitateOS/LevitateOS (gh api -X PUT
+repos/LevitateOS/LevitateOS/private-vulnerability-reporting turns it on) or
+docs/website/public/.well-known/security.txt is missing, has no Contact line, or expires within 30
+days; --no-security-contact-check REASON publishes anyway and writes the reason into the body.
+--notes-only replaces only the body of an existing release (gh release edit): no build, no
+signature, no upload. It takes the release from --serial (default: the channel's serial), always
+reads that tag's release.json, and defaults the notes file to its version (--notes-file names
+another, whose version must be the tag's), so one release's notes never replace another's. The
+ISO's SHA-512 comes from the release folder --dir names, which must hold that tag's version, else
+from the website's data file when that holds this version.
 refresh re-signs the channel of an OS (or both, one passphrase) with new issued and expires dates,
 everything else unchanged, then pushes and reads it back. status prints each channel's serial,
 signer, issued, expires and days left (exit 1 below 10 days), and the bridge URL for 1.0 systems
@@ -138,7 +160,17 @@ into distro/keys/release/ for the next base, and reads them back.
 site merges this release into the website's docs/website/src/data/releases.json (created when
 absent): version, serial, date and notes from release.json, the ISO's SHA-512 and size, and each
 part's name and size, from the same folder as publish. The ISO's download address is --iso-url,
-default the asset of the GitHub release <os>-<serial> in LevitateOS/releases.
+default the asset of the GitHub release <os>-<serial> in LevitateOS/releases. It also writes the
+release's `tested` and `tested_source` into docs/website/src/releases/<os>-<version>.json and
+leaves the rest of that file alone: every successful scenario run of the distro whose `inputs`
+lead back to this release's build run id, directly or through another successful run (never by
+release_input), sorted by scenario, with tested_source \"runs\". The runs are read from this checkout's
+.artifacts/out/<distro>, or, with --dir, from that release folder's own tree
+(<checkout>/.artifacts/out/<distro>/scenarios), and a --dir outside such a tree is refused: run site
+where the gate ran. --tested-from FILE copies a
+hand-checked list of the same shape instead and sets tested_source \"hand-checked\". It refuses a
+list with no runs: run the scenarios against this build (cargo xtask test all <distro>) or pass a
+checked list.
 sources mirrors a built release's source (sources.json of the run folder, --dir as publish): every
 mirror URL SOURCES.txt names must be an asset of LevitateOS/sources. An asset its bucket lacks is
 uploaded there from .artifacts/store/sha256 (even when the same bytes sit in another bucket; the
@@ -340,9 +372,10 @@ fn sha512_file(path: &Path) -> Result<String> {
 }
 
 /// Merge this release's entry into the website's `releases.json` (`levitateos` and `acornos`,
-/// each null until released), keeping everything else in the file.
+/// each null until released), and record the runs that proved it in its notes file, keeping
+/// everything else in both files.
 fn site(args: &[String]) -> Result<()> {
-    let (positional, options) = parse(args, &["--iso-url", "--dir"], &[])?;
+    let (positional, options) = parse(args, &["--iso-url", "--dir", "--tested-from"], &[])?;
     ensure!(positional.len() == 1, "{USAGE}");
     let distro = &positional[0];
     let root = crate::util::repo::repo_root()?;
@@ -360,6 +393,20 @@ fn site(args: &[String]) -> Result<()> {
         matches!(os, "levitateos" | "acornos"),
         "release.json names the system {os:?}; the website lists levitateos and acornos"
     );
+    let variant = distro_contract::load(&root, distro)?;
+    ensure!(
+        os == variant.contract.identity.os_id.as_str(),
+        "{}'s release.json is for {os}, but {distro} is {}; run site with the distro that built this release folder, \
+         or pass --dir with that distro's release folder",
+        path.display(),
+        variant.contract.identity.os_id
+    );
+    // A `--dir` build may have been made in another worktree (the runbook builds in a clean
+    // one), and the runs that tested it are recorded beside it, in that worktree's tree.
+    let runs_out = match option(&options, "--dir") {
+        Some(_) => runs_tree(&dir, distro)?,
+        None => distro_contract::runs::distro_output_dir(&root, distro),
+    };
     let serial = manifest["serial"].as_u64().context("release.json has no serial")?;
     let field = |name: &str| -> Result<String> {
         manifest[name]
@@ -368,14 +415,8 @@ fn site(args: &[String]) -> Result<()> {
             .map(str::to_owned)
             .with_context(|| format!("release.json has no {name}"))
     };
-    let mut iso = None;
-    for entry in fs::read_dir(&dir)?.flatten() {
-        if entry.path().extension().is_some_and(|e| e == "iso") {
-            ensure!(iso.is_none(), "more than one .iso in {}", dir.display());
-            iso = Some(entry.path());
-        }
-    }
-    let iso = iso.with_context(|| format!("no .iso in {}", dir.display()))?;
+    let version = field("version")?;
+    let iso = release_iso(&dir)?;
     let iso_name = iso.file_name().unwrap().to_string_lossy().into_owned();
     let iso_url = match option(&options, "--iso-url") {
         Some(url) => url.to_owned(),
@@ -391,13 +432,54 @@ fn site(args: &[String]) -> Result<()> {
         parts.push(json!({ "name": name, "size": size }));
     }
     let entry = json!({
-        "version": field("version")?,
+        "version": version,
         "serial": serial,
         "date": field("date")?,
         "iso": { "url": iso_url, "sha512": sha512_file(&iso)?, "size": fs::metadata(&iso)?.len() },
         "notes": field("notes")?,
         "parts": parts,
     });
+
+    // The evidence: every successful scenario run whose inputs lead back to this build.
+    let notes_path = root.join(SITE_NOTES).join(format!("{os}-{version}.json"));
+    ensure!(
+        notes_path.is_file(),
+        "no release notes at {}; write them first (docs/release-runbook.md step 1), then run site again",
+        notes_path.display()
+    );
+    let notes: Value = serde_json::from_str(
+        &fs::read_to_string(&notes_path).with_context(|| format!("reading {}", notes_path.display()))?,
+    )
+    .with_context(|| format!("{} is not JSON", notes_path.display()))?;
+    ensure!(notes.is_object(), "{} is not a JSON object", notes_path.display());
+    ensure!(
+        notes["os"] == json!(os),
+        "{} is for {}, not {os}; the release notes must be this release's",
+        notes_path.display(),
+        notes["os"]
+    );
+    ensure!(
+        notes["version"] == json!(version),
+        "{} is for version {}, not {version}; the release notes must be this release's",
+        notes_path.display(),
+        notes["version"]
+    );
+    let (tested, tested_source) = match option(&options, "--tested-from") {
+        Some(file) => (checked_testing(Path::new(file), distro)?, "hand-checked"),
+        None => {
+            let run = release_run_id(&dir);
+            let tested = tested_from_runs(&runs_out, &run)?;
+            ensure!(
+                !tested.is_empty(),
+                "no successful scenario run of {distro} leads back to the release build {run} ({}); the notes would \
+                 claim no tests. Run the scenarios against this build (cargo xtask test all {distro}), or pass \
+                 --tested-from FILE with a list you checked by hand",
+                dir.display()
+            );
+            (tested, "runs")
+        }
+    };
+    let tested_count = tested.len();
 
     let data = root.join(SITE_DATA);
     let mut all: Value = match fs::read_to_string(&data) {
@@ -416,8 +498,376 @@ fn site(args: &[String]) -> Result<()> {
     let mut text = serde_json::to_string_pretty(&all)?;
     text.push('\n');
     fs::write(&data, text).with_context(|| format!("writing {}", data.display()))?;
-    println!("recorded {os} {} (serial {serial}) in {}", field("version")?, data.display());
+    write_notes(&notes_path, &tested, tested_source)?;
+    println!("recorded {os} {version} (serial {serial}) in {}", data.display());
+    println!("recorded {tested_count} tested run(s) as \"{tested_source}\" in {}", notes_path.display());
     Ok(())
+}
+
+/// One recorded run of the notes file's `tested` list (`docs/website/src/releases/types.ts`).
+#[derive(Serialize)]
+struct TestedRow {
+    scenario: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mode: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    flavour: Option<String>,
+    run: String,
+    finished: String,
+}
+
+impl TestedRow {
+    /// The order `tested` is kept in.
+    fn key(&self) -> (&str, Option<&str>, Option<&str>, &str) {
+        (&self.scenario, self.mode.as_deref(), self.flavour.as_deref(), &self.run)
+    }
+}
+
+/// The run id of the release build in a release folder: its own manifest's, or its folder name.
+fn release_run_id(dir: &Path) -> String {
+    match distro_contract::runs::read(dir) {
+        Ok(manifest) => manifest.run_id,
+        Err(_) => dir.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(),
+    }
+}
+
+/// The `.artifacts/out/<distro>` tree a `--dir` release folder was built in. A release folder is
+/// `<checkout>/.artifacts/out/<distro>/releases/<product>/<run>`, and its scenario runs are the
+/// sibling `scenarios/` runs of that tree; a build made in another worktree must be read from
+/// that worktree's tree, not from this checkout's.
+fn runs_tree(dir: &Path, distro: &str) -> Result<PathBuf> {
+    let folder = dir.canonicalize().with_context(|| format!("reading {}", dir.display()))?;
+    for ancestor in folder.ancestors() {
+        if !ancestor.ends_with(".artifacts/out") {
+            continue;
+        }
+        let tree = ancestor.join(distro);
+        ensure!(
+            folder.starts_with(&tree),
+            "{} is under {} but not under .artifacts/out/{distro}; expected a release folder at \
+             <checkout>/.artifacts/out/<distro>/releases/<product>/<run>",
+            folder.display(),
+            ancestor.display()
+        );
+        return Ok(tree);
+    }
+    bail!(
+        "{} is not under a .artifacts/out/<distro> tree (expected \
+         <checkout>/.artifacts/out/<distro>/releases/<product>/<run>), so no scenario runs can be read beside it. Run \
+         site where the gate ran, in the checkout whose .artifacts holds the release build and its scenario runs, or \
+         pass --dir with a release folder under that tree",
+        folder.display()
+    );
+}
+
+/// The successful scenario runs of a variant whose `inputs` lead back to the release build
+/// `release_run`: directly, or through another successful run. Never by `release_input`, which a
+/// hand-made run also sets. `out` is the variant's `.artifacts/out/<distro>` tree.
+fn tested_from_runs(out: &Path, release_run: &str) -> Result<Vec<TestedRow>> {
+    use distro_contract::runs::{RunKind, RunManifest, RunStatus};
+    use std::collections::HashMap;
+
+    // Every run of the variant, by id: the scenarios and the release products.
+    let mut runs: HashMap<String, RunManifest> = HashMap::new();
+    for group in ["scenarios", "releases"] {
+        let Ok(targets) = fs::read_dir(out.join(group)) else {
+            continue;
+        };
+        for target in targets.flatten() {
+            let Ok(entries) = fs::read_dir(target.path()) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                if let Ok(manifest) = distro_contract::runs::read(&entry.path()) {
+                    runs.insert(manifest.run_id.clone(), manifest);
+                }
+            }
+        }
+    }
+
+    /// Whether `id` reaches the release build through the runs it names as inputs.
+    fn reaches(id: &str, release_run: &str, runs: &HashMap<String, RunManifest>, memo: &mut HashMap<String, bool>) -> bool {
+        if let Some(known) = memo.get(id) {
+            return *known;
+        }
+        if id == release_run {
+            memo.insert(id.to_owned(), true);
+            return true;
+        }
+        let Some(manifest) = runs.get(id) else {
+            memo.insert(id.to_owned(), false);
+            return false;
+        };
+        // A cycle cannot reach the release; the provisional false ends it.
+        memo.insert(id.to_owned(), false);
+        let reached = manifest.status == RunStatus::Success
+            && manifest
+                .inputs
+                .iter()
+                .any(|input| reaches(&input.run_id, release_run, runs, memo));
+        memo.insert(id.to_owned(), reached);
+        reached
+    }
+
+    let mut memo = HashMap::new();
+    let mut tested = Vec::new();
+    for manifest in runs.values() {
+        if manifest.target_kind != RunKind::Scenario
+            || !reaches(&manifest.run_id, release_run, &runs, &mut memo)
+        {
+            continue;
+        }
+        tested.push(TestedRow {
+            scenario: manifest.target_name.clone(),
+            mode: manifest.install_mode.clone(),
+            flavour: manifest.flavour.map(|flavour| flavour.to_string()),
+            run: manifest.run_id.clone(),
+            finished: manifest
+                .finished_at_utc
+                .clone()
+                .unwrap_or_else(|| manifest.created_at_utc.clone()),
+        });
+    }
+    tested.sort_by(|a, b| a.key().cmp(&b.key()));
+    Ok(tested)
+}
+
+/// The rows of `--tested-from FILE`: a JSON list of the notes file's `tested` objects.
+fn checked_testing(file: &Path, distro: &str) -> Result<Vec<TestedRow>> {
+    let text = fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?;
+    let list: Vec<Value> = serde_json::from_str(&text).with_context(|| {
+        format!(
+            "{} is not a JSON list of tested runs; use the \"tested\" list's shape (docs/website/src/releases/types.ts)",
+            file.display()
+        )
+    })?;
+    let mut tested = Vec::new();
+    for (index, entry) in list.iter().enumerate() {
+        ensure!(entry.is_object(), "{}: tested[{index}] is not an object", file.display());
+        let required = |name: &str| -> Result<String> {
+            entry[name]
+                .as_str()
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned)
+                .with_context(|| format!("{}: tested[{index}] has no {name}", file.display()))
+        };
+        let optional = |name: &str| -> Result<Option<String>> {
+            match entry.get(name) {
+                None | Some(Value::Null) => Ok(None),
+                Some(value) => value
+                    .as_str()
+                    .filter(|text| !text.is_empty())
+                    .map(|text| Some(text.to_owned()))
+                    .with_context(|| format!("{}: tested[{index}].{name} is not a string", file.display())),
+            }
+        };
+        tested.push(TestedRow {
+            scenario: required("scenario")?,
+            mode: optional("mode")?,
+            flavour: optional("flavour")?,
+            run: required("run")?,
+            finished: required("finished")?,
+        });
+    }
+    tested.sort_by(|a, b| a.key().cmp(&b.key()));
+    ensure!(
+        !tested.is_empty(),
+        "{} lists no runs, so the notes would claim no tests. Copy the runs you checked by hand, or run the \
+         scenarios against the build (cargo xtask test all {distro}) and record them with cargo xtask release site \
+         {distro}",
+        file.display()
+    );
+    Ok(tested)
+}
+
+/// Write a notes file: `tested` and `tested_source` replaced in place, every other byte kept.
+fn write_notes(path: &Path, tested: &[TestedRow], tested_source: &str) -> Result<()> {
+    let text = fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    let (members, object_start) = top_member_values(&text)?;
+    let tested_text = notes_value_at_object_level(tested)?;
+    let tested_source_text = serde_json::to_string(tested_source)?;
+    let mut edits: Vec<(std::ops::Range<usize>, String)> = Vec::new();
+    let mut have_tested = false;
+    let mut have_source = false;
+    for (key, range) in &members {
+        match key.as_str() {
+            "tested" => {
+                have_tested = true;
+                edits.push((range.clone(), tested_text.clone()));
+            }
+            "tested_source" => {
+                have_source = true;
+                edits.push((range.clone(), tested_source_text.clone()));
+            }
+            _ => {}
+        }
+    }
+    // A notes file that has not recorded tests yet gets the missing keys after the last member.
+    let mut additions = String::new();
+    let mut first = true;
+    if !have_tested {
+        additions.push_str(&format!("\n\t\"tested\": {tested_text}"));
+        first = false;
+    }
+    if !have_source {
+        if !first {
+            additions.push(',');
+        }
+        additions.push_str(&format!("\n\t\"tested_source\": {tested_source_text}"));
+    }
+    if !additions.is_empty() {
+        // The comma belongs to what was added, never to a file that already had both keys.
+        if !members.is_empty() {
+            additions.insert(0, ',');
+        }
+        let insertion = members.last().map(|(_, range)| range.end).unwrap_or(object_start + 1);
+        edits.push((insertion..insertion, additions));
+    }
+    let mut out = text;
+    // Apply from the end so earlier byte ranges keep their positions.
+    edits.sort_by_key(|(range, _)| std::cmp::Reverse(range.start));
+    for (range, replacement) in edits {
+        out.replace_range(range, &replacement);
+    }
+    fs::write(path, out).with_context(|| format!("writing {}", path.display()))
+}
+
+/// A member of a notes file's root object: its key and the byte range of its value.
+type Member = (String, std::ops::Range<usize>);
+
+/// The keys and value ranges of a notes file's root object, and the position of its `{`.
+fn top_member_values(text: &str) -> Result<(Vec<Member>, usize)> {
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+        i += 1;
+    }
+    ensure!(bytes.get(i) == Some(&b'{'), "the notes file is not a JSON object");
+    let object_start = i;
+    i += 1;
+    let mut members = Vec::new();
+    loop {
+        while i < bytes.len() && (bytes[i].is_ascii_whitespace() || bytes[i] == b',') {
+            i += 1;
+        }
+        match bytes.get(i) {
+            Some(b'}') => return Ok((members, object_start)),
+            Some(b'"') => {}
+            _ => bail!("the notes file is not a JSON object"),
+        }
+        let key_start = i;
+        i += 1;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'\\' => i += 2,
+                b'"' => {
+                    i += 1;
+                    break;
+                }
+                _ => i += 1,
+            }
+        }
+        let key: String = serde_json::from_str(&text[key_start..i.min(text.len())])
+            .context("a notes key is not a JSON string")?;
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        ensure!(bytes.get(i) == Some(&b':'), "the notes file is not a JSON object");
+        i += 1;
+        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        let start = i;
+        let end = scan_json_value(bytes, start)?;
+        members.push((key, start..end));
+        i = end;
+    }
+}
+
+/// The end (exclusive) of the JSON value that starts at `start`.
+fn scan_json_value(bytes: &[u8], start: usize) -> Result<usize> {
+    let mut i = start;
+    match bytes.get(i) {
+        Some(b'"') => {
+            i += 1;
+            while i < bytes.len() {
+                match bytes[i] {
+                    b'\\' => i += 2,
+                    b'"' => return Ok(i + 1),
+                    _ => i += 1,
+                }
+            }
+            bail!("a notes string does not end")
+        }
+        Some(b'{') | Some(b'[') => {
+            let mut depth = 0usize;
+            let mut in_string = false;
+            let mut escaped = false;
+            while i < bytes.len() {
+                let byte = bytes[i];
+                if in_string {
+                    if escaped {
+                        escaped = false;
+                    } else if byte == b'\\' {
+                        escaped = true;
+                    } else if byte == b'"' {
+                        in_string = false;
+                    }
+                } else {
+                    match byte {
+                        b'"' => in_string = true,
+                        b'{' | b'[' => depth += 1,
+                        b'}' | b']' => {
+                            depth -= 1;
+                            if depth == 0 {
+                                return Ok(i + 1);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                i += 1;
+            }
+            bail!("a notes value does not end")
+        }
+        Some(_) => {
+            while i < bytes.len() && bytes[i] != b',' && bytes[i] != b'}' {
+                i += 1;
+            }
+            while i > start && bytes[i - 1].is_ascii_whitespace() {
+                i -= 1;
+            }
+            Ok(i)
+        }
+        None => bail!("a notes value is missing"),
+    }
+}
+
+/// Serialize a value as a top-level notes key's value: tabs, with the object level's extra indent.
+fn notes_value_at_object_level<T: Serialize + ?Sized>(value: &T) -> Result<String> {
+    let mut bytes = Vec::new();
+    let formatter = serde_json::ser::PrettyFormatter::with_indent(b"\t");
+    let mut serializer = serde_json::Serializer::with_formatter(&mut bytes, formatter);
+    value.serialize(&mut serializer)?;
+    let text = String::from_utf8(bytes).context("a notes value is not UTF-8")?;
+    Ok(text
+        .lines()
+        .enumerate()
+        .map(|(index, line)| if index == 0 { line.to_owned() } else { format!("\t{line}") })
+        .collect::<Vec<_>>()
+        .join("\n"))
+}
+
+/// The single `.iso` in a release folder.
+fn release_iso(dir: &Path) -> Result<PathBuf> {
+    let mut iso = None;
+    for entry in fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))?.flatten() {
+        if entry.path().extension().is_some_and(|extension| extension == "iso") {
+            ensure!(iso.is_none(), "more than one .iso in {}", dir.display());
+            iso = Some(entry.path());
+        }
+    }
+    iso.with_context(|| format!("no .iso in {}", dir.display()))
 }
 
 /// The newest folder under `.artifacts/out/<distro>/releases/release/` holding a release.json.
@@ -490,14 +940,7 @@ fn fill_manifest(dir: &Path) -> Result<(Ctx, Value, Vec<PathBuf>)> {
         .context("release.json has no serial")?;
     let tag = format!("{os}-{serial}");
 
-    let mut iso = None;
-    for entry in fs::read_dir(dir)?.flatten() {
-        if entry.path().extension().is_some_and(|e| e == "iso") {
-            ensure!(iso.is_none(), "more than one .iso in {}", dir.display());
-            iso = Some(entry.path());
-        }
-    }
-    let iso = iso.with_context(|| format!("no .iso in {}", dir.display()))?;
+    let iso = release_iso(dir)?;
     let mut members: Vec<(String, Option<usize>, PathBuf)> = ARCHIVES
         .iter()
         .map(|(field, name)| (field.to_string(), None, dir.join(name)))

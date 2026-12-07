@@ -303,7 +303,7 @@ os-release `ID`, and its `serial` is not lower than the installed one.
 
 `recupdate` (test overrides: `RECUPDATE_CHANNEL_URL`, `RECUPDATE_KEYS_DIR`,
 `RECUPDATE_RELEASE_FILE`, `RECUPDATE_CACHE_DIR`, `RECUPDATE_STATE_DIR`,
-`RECUPDATE_REVOCATION_URL`). Gates and their overrides, on every command:
+`RECUPDATE_CONFIG`, `RECUPDATE_REVOCATION_URL`). Gates and their overrides, on every command:
 `--skip-revocation-check` / `RECUPDATE_SKIP_REVOCATION_CHECK=1` (`apply` and
 `fetch` refuse when the published list of withdrawn keys cannot be checked;
 this goes on with the lists the system has), and `--trust-revoked-key NAME` /
@@ -316,34 +316,48 @@ it; `fetch-parts --from` and a resumed `apply` use only the lists on disk. A
   `{"schema":1,"os":"levitateos","installed":{"version":"1.0","serial":3},
   "available":null | {"version":"1.1","serial":4,"date":"2026-12-01","notes":"<url>","download_bytes":123},
   "interrupted":null | {"version":"1.1","serial":4},
+  "automatic":true | false,
   "checked_at":"<RFC 3339>",
   "channel":{"issued":"<RFC 3339>","expires":"<RFC 3339>","signer":"2026-11",
   "stale":null | {"reason":"<text>","since":"<RFC 3339>"|null,"message":"<text for the user>"}},
   "revocations":"checked" | "unchecked",
   "revocation_list":{"date":"<date of the newest list known>","notes":["<ignored list or entry>"]}}`. `interrupted` names a release whose `apply`
-  on a mutable install did not finish; running `apply` again finishes it.
+  on a mutable install did not finish; running `apply` again finishes it. `automatic` is
+  false while `/etc/recupdate.conf` says `check = off` (`RECUPDATE_CONFIG` names another
+  file for tests); the field says whether the daily check runs, not whether this run was
+  automatic. A settings file that `check` cannot read counts as on (it runs
+  unprivileged); `notice` reports the fault.
   Exit 0 whether or not something is available;
   non-zero with the reason on stderr when the check itself failed.
 - `recupdate fetch [--json]`: root. Downloads and verifies into the cache
   folder; resumes partial files. With `--json`, JSON lines (below).
 - `recupdate notice`: root, run once a day by a timer (systemd) or a periodic
-  job (OpenRC): runs the check and writes `available.json`. Nothing else. When
-  the channel is refused (bad signature, withdrawn key, wrong serial), it
+  job (OpenRC): runs the check and writes `available.json`. It reads
+  `/etc/recupdate.conf` first (mode 0644, so the unprivileged `check` can read it too):
+  `check = off` prints one line on stderr, touches no network and exits 0, writing no report
+  when there is none and rewriting an existing `available.json` with `"automatic": false`.
+  When the channel is refused (bad signature, withdrawn key, wrong serial), it
   writes a report with `"channel":{"error":"<text>"}`; when the network or the
-  server is down, it keeps the last report and adds `"attempted_at"`.
+  server is down, it keeps the last report, sets its `automatic` again and adds
+  `"attempted_at"`.
 - `recupdate notify-user`: run at session start for each user: reads
   `available.json` and sends one desktop notification per new serial, and one
   per new channel error or stale reason.
 - `recupdate apply [--json]`: root, mutable installs only (refuses on A/B and
   names `recab update`): fetch if needed, then Recipe applies the release to
   `/`, then the new kernel becomes the default boot entry and the previous one
-  stays as the second entry.
+  stays as the second entry. It finds `recipe` on `PATH` before it writes
+  anything and runs it by the path found; a resume with only the boot step left does not
+  need it. It takes no program override.
 
 `recab update [--json]`: root, A/B only: `recupdate fetch`, `recab copy`,
 Recipe applies the release to the other root, boot files for the other root's
 entry, `recab boot-other`. It finds `recupdate` and `recipe` on `PATH` before
 anything starts, runs them by the paths found and takes no program overrides
-(tools/recab REQ-7).
+(tools/recab REQ-7). The two root tools resolve programs the same way: a test
+that wants other copies puts a folder first on `PATH`
+(`sudo env PATH=/tmp/stand-ins:/usr/sbin:/usr/bin recupdate apply`), and nothing
+in either tool reads a variable that names a program.
 
 Recipe: `recipe --system [--root DIR] apply-release <fetched release folder>`.
 It replaces the entry `base` from `base.tar.zst`, installs the release's
