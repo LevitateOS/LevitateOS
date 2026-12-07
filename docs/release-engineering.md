@@ -49,13 +49,24 @@ Each release has one small file, `release.json`:
 
 - `serial` is a whole number that only goes up. Systems compare serials, never
   version text. A system refuses a manifest whose serial is lower than its own.
-- `release.json.sig` is an Ed25519 signature over the file. Everything else is
-  trusted only through the SHA-256 values inside the signed file.
-- The public key ships in the base (`/usr/share/levitate/release-keys/`). The
+- `release.json.sig` holds Ed25519 signatures over the file, one per line;
+  one line that verifies with a trusted key that is not withdrawn is enough.
+  Everything else is trusted only through the SHA-256 values inside the signed
+  file.
+- The public keys ship in the base (`/usr/share/levitate/release-keys/`). The
   folder may hold more than one key, so a key can be replaced: a release signed
-  by the old key brings the new one.
-- The private key is on the owner's machine only. It is never in CI and never
-  in a repository.
+  by the old key brings the new one. `<name>.pub` is a release key;
+  `<name>.root.pub` is a root key, kept offline, that signs the list of
+  withdrawn keys (`revoked.json`, section 4) and a release only to recover.
+- The manifest also records `keys` (the public keys its base trusts, by name)
+  and `source` (`commit`, `dirty`, `submodules`: the tree it was built from;
+  the release build refuses a tree with changes unless `--allow-dirty`).
+- The private keys are never in CI and never in a repository. Release 1.1 is
+  signed with today's key `2026-11`, a plain file on the owner's machine, and
+  carries no root key and no list of withdrawn keys. After 1.1 the keys are
+  encrypted with a passphrase and opened only by the signer
+  `levitate-release-key`. How they are made, kept and used:
+  `docs/release-keys.md`.
 
 ## 3. Built
 
@@ -67,8 +78,16 @@ step that writes the base archive, the boot files and an unsigned
 cargo xtask release publish <distro>
 ```
 
-It signs with the owner's key, uploads the files, and moves the channel
-pointer (section 4) last. It is resumable, like `kernel publish`. Releases are
+It checks the release's provenance and serial, signs with the owner's key
+through the installed signer (one passphrase for the whole run), verifies the
+signatures, uploads the files, moves the channel pointer (section 4) last and
+reads it back as systems will. It is resumable, like `kernel publish`, and
+never changes a release the channel already shows. `--dry-run` sends nothing;
+`--prepare DIR` / `--signatures DIR` sign on an offline machine. The other
+commands: `release refresh` (re-sign the channels before they expire),
+`release status`, `release resign` (add a signature to a published release)
+and `release revoke` (the list of withdrawn keys). Details:
+`docs/release-keys.md`. Releases are
 built locally, as all products are; CI keeps to quick checks.
 
 ## 4. Published and found
@@ -81,6 +100,22 @@ built locally, as all products are; CI keeps to quick checks.
   `release.json`. An installed system reads only this file to learn whether
   something newer exists. Recipe reads its index the same way today.
 - One channel, `stable`. More channels are not built until they are needed.
+- `stable.json` carries `"channel": {"name": "stable", "issued": "<RFC 3339>",
+  "expires": "<RFC 3339>"}`, 45 days apart, inside the signed bytes. The owner
+  re-signs it monthly (`cargo xtask release refresh all`). A system warns, and
+  never refuses, when the channel is expired, older than one it saw before,
+  dated after its own clock, or has no dates: someone may be hiding newer
+  releases from it. `release.json` itself has no `channel` object.
+- Withdrawn keys: `channels/revoked.json` (+ `.sig`), `{"schema": 1,
+  "serial": N, "date": "YYYY-MM-DD", "revoked": [{"name", "key", "reason"}]}`,
+  signed by a root key. Systems join three lists: the floor in their base
+  (`/usr/share/levitate/release-keys/revoked.json`), the newest list they
+  verified before (`/var/lib/recupdate/revoked.json`), and the published one.
+  A list with a lower serial than one already known, or not signed by a root
+  key, is ignored and reported; an entry naming a root key is ignored.
+- A release may carry `bridge.json` + `.sig`: a byte copy of its
+  `release.json` signed by an old key alone, for 1.0 systems after that key's
+  lines were replaced (`release resign --replace NAME --bridge`).
 
 An installed system records what it runs in `/usr/lib/levitate/release.json`
 (the manifest it was built from).
@@ -151,9 +186,20 @@ mutable system has no second root to fall back to. That is what choosing
 mutable means, and the app says so before the first update. The previous
 kernel entry is the only fallback it has.
 
-The mutable updater is its own small app (`tools/gui`), installed only on
-mutable installs, the mirror image of how the recab app reaches only A/B
-installs.
+The mutable updater is its own small app (`tools/gui`). Its program, like
+the recab app's and recab itself, is in the base of every system, so every
+update replaces it; only its launcher is installed on mutable installs, the
+mirror image of how the recab app's launcher reaches only A/B installs.
+Whether a system is A/B is read from its root marker
+(`/usr/lib/recab/immutable`), recab's installation record or the kernel option
+`recab.immutable`, never from whether `/usr/bin/recab` exists.
+
+After an update, the new base checks itself at its first boot: `recupdate
+after-update` runs `recipe --system check-libraries` once per serial and
+lists every installed program that needs a library the new base no longer
+has, with Recipe's way forward; the user session shows one notice per entry.
+This matters most after a base move (AcornOS from one Alpine branch to the
+next).
 
 ### (c) The apps themselves
 
@@ -226,31 +272,51 @@ Manifest additions to section 2: `"schema": 1`, and `recipes` is an archive
 like the others: `{ "url", "sha256", "size", "revision" }`. It holds the group
 recipes of this release.
 
-Signatures: Ed25519 over the exact bytes of the file. A `.sig` file is the
-64-byte signature in base64 and a newline. A `.pub` file is the 32-byte public
-key in base64 and a newline. The private key file is the 32-byte seed in
-base64; `cargo xtask release` reads its path from `--key` or
-`LEVITATE_RELEASE_KEY`. A manifest is accepted when any key in the keys folder
-verifies it, its `os` is this system's os-release `ID`, and its `serial` is
-not lower than the installed one.
+Signatures: Ed25519 over the exact bytes of the file. A `.sig` file is one or
+more lines, each a 64-byte signature in base64. 1.0 systems read only the
+first line, so publish and refresh keep one line until the cut-off in
+`distro/keys/release/README.md` is set. A `.pub` file is the 32-byte public key
+in base64 and a newline. The private key file is an `age`-encrypted seed,
+opened only by `levitate-release-key`; `cargo xtask release` names it with
+`--key` or `LEVITATE_RELEASE_KEY` (default: the one `*.age` in
+`~/.config/levitate/release-keys/`) and never reads it (`docs/release-keys.md`).
+A manifest is accepted when a line of its `.sig` verifies with a key in the
+keys folder that no list of withdrawn keys names, its `os` is this system's
+os-release `ID`, and its `serial` is not lower than the installed one.
 
 `recupdate` (test overrides: `RECUPDATE_CHANNEL_URL`, `RECUPDATE_KEYS_DIR`,
-`RECUPDATE_RELEASE_FILE`, `RECUPDATE_CACHE_DIR`, `RECUPDATE_STATE_DIR`):
+`RECUPDATE_RELEASE_FILE`, `RECUPDATE_CACHE_DIR`, `RECUPDATE_STATE_DIR`,
+`RECUPDATE_REVOCATION_URL`). Gates and their overrides, on every command:
+`--skip-revocation-check` / `RECUPDATE_SKIP_REVOCATION_CHECK=1` (`apply` and
+`fetch` refuse when the published list of withdrawn keys cannot be checked;
+this goes on with the lists the system has), and `--trust-revoked-key NAME` /
+`RECUPDATE_TRUST_REVOKED_KEY=NAME` (accepts one withdrawn key, with a warning
+each time). `check`, `notice` and `fetch-parts` try the list and go on without
+it; `fetch-parts --from` and a resumed `apply` use only the lists on disk. A
+404 for the list counts as checked only when the system knows no list yet.
 
 - `recupdate check [--json]`: no privileges. JSON:
   `{"schema":1,"os":"levitateos","installed":{"version":"1.0","serial":3},
   "available":null | {"version":"1.1","serial":4,"date":"2026-12-01","notes":"<url>","download_bytes":123},
   "interrupted":null | {"version":"1.1","serial":4},
-  "checked_at":"<RFC 3339>"}`. `interrupted` names a release whose `apply`
+  "checked_at":"<RFC 3339>",
+  "channel":{"issued":"<RFC 3339>","expires":"<RFC 3339>","signer":"2026-11",
+  "stale":null | {"reason":"<text>","since":"<RFC 3339>"|null,"message":"<text for the user>"}},
+  "revocations":"checked" | "unchecked",
+  "revocation_list":{"date":"<date of the newest list known>","notes":["<ignored list or entry>"]}}`. `interrupted` names a release whose `apply`
   on a mutable install did not finish; running `apply` again finishes it.
   Exit 0 whether or not something is available;
   non-zero with the reason on stderr when the check itself failed.
 - `recupdate fetch [--json]`: root. Downloads and verifies into the cache
   folder; resumes partial files. With `--json`, JSON lines (below).
 - `recupdate notice`: root, run once a day by a timer (systemd) or a periodic
-  job (OpenRC): runs the check and writes `available.json`. Nothing else.
+  job (OpenRC): runs the check and writes `available.json`. Nothing else. When
+  the channel is refused (bad signature, withdrawn key, wrong serial), it
+  writes a report with `"channel":{"error":"<text>"}`; when the network or the
+  server is down, it keeps the last report and adds `"attempted_at"`.
 - `recupdate notify-user`: run at session start for each user: reads
-  `available.json` and sends one desktop notification per new serial.
+  `available.json` and sends one desktop notification per new serial, and one
+  per new channel error or stale reason.
 - `recupdate apply [--json]`: root, mutable installs only (refuses on A/B and
   names `recab update`): fetch if needed, then Recipe applies the release to
   `/`, then the new kernel becomes the default boot entry and the previous one
@@ -325,3 +391,15 @@ SHA-256 of Fedora's source RPMs and Alpine's origins), never for a guess. Mirror
 release comes before promoting a release to stable. The image carries the offer as
 `/usr/share/doc/levitate/LICENSES.txt`, and AcornOS's licence texts under `/usr/share/licenses/<SPDX-id>/` with the
 identifiers that have no text in `/usr/share/licenses/MISSING.txt` (add `LICENSES/<SPDX-id>.txt` to close one).
+
+## 13. The mirror: pinned files stay available
+
+Every download the builder and Recipe make is pinned by SHA-256. The pin keeps the bytes honest, not available: Alpine deletes superseded builds from a branch, Rocky moves a minor release to its vault, Fedora moves a release to the archive. The LevitateOS mirror keeps a copy of every pinned file the project may redistribute. Design: `docs/production-readiness-designs/05-durable-pinned-inputs.md`.
+
+- **Where.** GitHub release assets in the public repository `LevitateOS/mirror`: 256 releases `sha256-00` to `sha256-ff`, one asset per file, named by its SHA-256. A file is at `https://github.com/LevitateOS/mirror/releases/download/sha256-<first two hex digits>/<hex>`. Nothing is ever replaced or deleted.
+- **What.** Every file whose digest appears in a builder lock (`distro/builder/os-recipes/sources/*-lock.rhai`) or a group's pins (`recipes/*.pins`, every section), plus the `url` SOURCES of the recipes `distro/mirror.toml` allows (gxx and the free CLI tools). Never codecs, steam, antigravity, muse or the AI tools: their terms or patents do not let the project redistribute them.
+- **Who reads it.** Recipe, after the pinned URL failed in a way that means the file moved (offline cache, then URL, then mirror; `tools/recipe/README.md`, "Mirror"). The builder's recipes use the same `download()`, so builds fall over to it too. `RECIPE_MIRRORS` replaces the built-in mirror; empty turns it off. The bytes are checked against the pin, so the mirror adds no trust.
+- **Keeping it complete.** `cargo xtask mirror check [--upstream]` asks for every file (`--upstream` also reports the pinned URLs that are gone); `cargo xtask mirror sync` uploads what is missing, from the builder store, then upstream, then the parts of the published releases, with `gh` and a token that may write the releases of `LevitateOS/mirror`; `cargo xtask mirror fetch --repo <worktree>` fills a worktree's builder store from the mirror, so an old release builds after its upstream URLs are gone. `base lock`, `base groups` and `base kernel-deps` end by saying how many new files the mirror lacks.
+- **The publish gate.** `release publish` refuses while the mirror lacks a file the tree being released pins, and says to run `cargo xtask mirror sync`. `--skip-mirror-check` publishes anyway, with a warning that users may later be unable to reinstall groups.
+- **The daily check.** `.github/workflows/mirror.yml` runs `cargo xtask mirror check --upstream` every day (never on push). A red run means a pinned file is in neither place: run `mirror sync` locally; a file no source has needs a relock.
+- **Signatures of trust-on-first-use pins.** Before a release, next to `mirror check`, run `python3 -I recipes/generators/check-upstream-signatures.py`: it checks the upstream signature chains of the codecs and steam pins (antigravity has none to check).

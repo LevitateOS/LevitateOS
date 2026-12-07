@@ -11,12 +11,70 @@ pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// The current time as RFC 3339 in UTC, to the second.
-pub fn now_rfc3339() -> String {
-    let secs = SystemTime::now()
+/// Seconds since 1970-01-01 UTC.
+pub fn now_secs() -> i64 {
+    SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
-        .unwrap_or(0) as i64;
+        .unwrap_or(0) as i64
+}
+
+/// The current time as RFC 3339 in UTC, to the second.
+pub fn now_rfc3339() -> String {
+    rfc3339(now_secs())
+}
+
+/// Days since 1970-01-01 of a civil date (Howard Hinnant's algorithm).
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// Seconds since 1970 of `YYYY-MM-DDTHH:MM:SSZ` (or a bare `YYYY-MM-DD`, at midnight UTC).
+pub fn parse_rfc3339(text: &str) -> Option<i64> {
+    let text = text.trim();
+    let (date, time) = match text.split_once('T') {
+        Some((date, time)) => (date, Some(time.strip_suffix('Z')?)),
+        None => (text, None),
+    };
+    let mut d = date.split('-');
+    let (y, m, day): (i64, i64, i64) = (d.next()?.parse().ok()?, d.next()?.parse().ok()?, d.next()?.parse().ok()?);
+    if d.next().is_some() || !(1..=12).contains(&m) || !(1..=31).contains(&day) {
+        return None;
+    }
+    let mut secs = days_from_civil(y, m, day) * 86400;
+    if let Some(time) = time {
+        let time = time.split('.').next()?;
+        let mut t = time.split(':');
+        let (h, min, s): (i64, i64, i64) = (t.next()?.parse().ok()?, t.next()?.parse().ok()?, t.next()?.parse().ok()?);
+        if t.next().is_some() || h > 23 || min > 59 || s > 60 {
+            return None;
+        }
+        secs += h * 3600 + min * 60 + s;
+    }
+    Some(secs)
+}
+
+/// `20 December 2026` for a time given as seconds since 1970.
+pub fn human_date(secs: i64) -> String {
+    const MONTHS: [&str; 12] = [
+        "January", "February", "March", "April", "May", "June", "July", "August", "September",
+        "October", "November", "December",
+    ];
+    let text = rfc3339(secs);
+    let y = &text[0..4];
+    let m: usize = text[5..7].parse().unwrap_or(1);
+    let d: u32 = text[8..10].parse().unwrap_or(1);
+    format!("{d} {} {y}", MONTHS[m.saturating_sub(1).min(11)])
+}
+
+/// RFC 3339 in UTC, to the second, of a time given as seconds since 1970.
+pub fn rfc3339(secs: i64) -> String {
     let days = secs.div_euclid(86400);
     let rem = secs.rem_euclid(86400);
     // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).

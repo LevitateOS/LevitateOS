@@ -14,16 +14,17 @@ pub fn state_dir() -> PathBuf {
 pub fn report() -> Result<Value> {
     let os = crate::release::os_release()?;
     let installed = crate::release::installed()?;
-    let channel = crate::release::load_channel()?;
-    Ok(build_report(&os, &installed, &channel.manifest))
+    let channel = crate::release::load_channel(crate::trust::Need::BestEffort)?;
+    Ok(build_report(&os, &installed, &channel))
 }
 
 /// The report of section 10 from the three things a check reads.
 fn build_report(
     os: &crate::release::OsRelease,
     installed: &crate::release::Installed,
-    m: &crate::release::Manifest,
+    channel: &crate::release::Verified,
 ) -> Value {
+    let m = &channel.manifest;
     let available = if m.serial > installed.serial {
         json!({
             "version": m.version,
@@ -49,7 +50,35 @@ fn build_report(
         "available": available,
         "interrupted": interrupted,
         "checked_at": crate::util::now_rfc3339(),
+        "channel": channel.freshness.as_ref().map(|f| f.to_json()),
+        "revocations": channel.revocations,
+        "revocation_list": { "date": channel.list_date, "notes": channel.revocation_notes },
     })
+}
+
+/// The report of a channel that downloaded and was refused: no `available`, and the one-line
+/// reason in `channel.error`.
+fn rejected_report(
+    os: &crate::release::OsRelease,
+    installed: &crate::release::Installed,
+    error: &anyhow::Error,
+) -> Value {
+    let line = format!("{error:#}").replace('\n', " ");
+    json!({
+        "schema": 1,
+        "os": os.id,
+        "installed": { "version": installed.version, "serial": installed.serial },
+        "available": null,
+        "interrupted": null,
+        "checked_at": crate::util::now_rfc3339(),
+        "channel": { "error": line },
+        "revocations": "unchecked",
+    })
+}
+
+/// The stale warning's text in a report, if any.
+pub fn stale_message(report: &Value) -> Option<&str> {
+    report["channel"]["stale"]["message"].as_str()
 }
 
 pub fn check(json: bool) -> Result<()> {
@@ -57,6 +86,18 @@ pub fn check(json: bool) -> Result<()> {
     if json {
         println!("{}", serde_json::to_string(&report)?);
     } else {
+        if let Some(message) = stale_message(&report) {
+            println!("{message}");
+        }
+        if report["revocations"] == "unchecked" {
+            println!(
+                "The list of withdrawn release keys could not be checked online; the list this computer knows ({}) was used.",
+                report["revocation_list"]["date"].as_str().unwrap_or("")
+            );
+        }
+        for note in report["revocation_list"]["notes"].as_array().into_iter().flatten() {
+            eprintln!("recupdate: {}", note.as_str().unwrap_or(""));
+        }
         let installed = &report["installed"];
         if let Some(i) = report["interrupted"].as_object() {
             println!(
@@ -86,11 +127,14 @@ pub fn check(json: bool) -> Result<()> {
 /// Run the check and write `available.json`; the background job of the daily timer.
 ///
 /// A check that could not be made is a normal outcome for a background job: the machine is
-/// offline, the channel does not exist yet (404), the channel's files do not verify, the
-/// system has no release record or no release key. It prints one line to stderr, leaves the
-/// old `available.json` as it is and exits 0, so the timer's unit does not count as failed.
-/// A fault of this machine still exits 1: unreadable `/etc/os-release`, a release record that
-/// exists but is damaged, a damaged release key file, a state folder that cannot be written.
+/// offline, the channel does not exist yet (404), the system has no release record or no
+/// release key. It prints one line to stderr, keeps the old `available.json` (recording the
+/// time of the attempt in its `attempted_at`) and exits 0, so the timer's unit does not count
+/// as failed. A channel that downloads and is refused (signature, withdrawn key, schema, OS,
+/// serial) is not that: `available.json` then carries `"channel": {"error": "<one line>"}`,
+/// which `notify-user` turns into a notification, and the job still exits 0. A fault of this
+/// machine exits 1: unreadable `/etc/os-release`, a release record that exists but is
+/// damaged, a damaged release key file, a state folder that cannot be written.
 pub fn notice() -> Result<()> {
     use crate::release::{self, KeyFileFault};
     let os = release::os_release()?;
@@ -108,18 +152,34 @@ pub fn notice() -> Result<()> {
             return Err(error);
         }
     };
-    let channel = match release::load_channel() {
-        Ok(channel) => channel,
+    let path = state_dir().join("available.json");
+    let report = match release::load_channel(crate::trust::Need::BestEffort) {
+        Ok(channel) => build_report(&os, &installed, &channel),
         Err(error) => {
             if error.downcast_ref::<KeyFileFault>().is_some() {
                 return Err(error);
             }
-            eprintln!("recupdate: could not check for an update: {error:#}");
-            return Ok(());
+            if release::is_rejected(&error) {
+                eprintln!("recupdate: the update channel was refused: {error:#}");
+                rejected_report(&os, &installed, &error)
+            } else {
+                eprintln!("recupdate: could not check for an update: {error:#}");
+                // Offline or no channel yet: the old report stays; only the attempt is noted.
+                if let Some(mut old) = std::fs::read(&path)
+                    .ok()
+                    .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+                    .filter(Value::is_object)
+                {
+                    old["attempted_at"] = json!(crate::util::now_rfc3339());
+                    let mut text = serde_json::to_string(&old)?;
+                    text.push('\n');
+                    crate::util::write_atomic(&path, text.as_bytes(), 0o644)?;
+                }
+                return Ok(());
+            }
         }
     };
-    let report = build_report(&os, &installed, &channel.manifest);
     let mut text = serde_json::to_string(&report)?;
     text.push('\n');
-    crate::util::write_atomic(&state_dir().join("available.json"), text.as_bytes(), 0o644)
+    crate::util::write_atomic(&path, text.as_bytes(), 0o644)
 }

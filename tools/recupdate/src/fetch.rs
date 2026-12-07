@@ -51,7 +51,15 @@ fn fetch(json: bool) -> Result<()> {
         }
     };
     step(1, "Checking the release channel");
-    let channel = crate::release::load_channel()?;
+    let channel = crate::release::load_channel(crate::trust::Need::Required)?;
+    if let Some(stale) = channel.freshness.as_ref().and_then(|f| f.stale.as_ref()) {
+        // A plain line: recab passes it on in both of its modes.
+        if json {
+            println!("{}", stale.message);
+        } else {
+            eprintln!("{}", stale.message);
+        }
+    }
     let report = Report {
         step: &|n, text| step(n + 1, text),
         progress: &progress,

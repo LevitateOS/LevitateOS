@@ -6,8 +6,10 @@
 //! `loader/entries/<ID>.conf` loading `/<ID>/vmlinuz` and `/<ID>/initramfs.img` with
 //! `options root=PARTUUID=<root> ro rootwait panic=10 <extra>`, `loader.conf`'s `default`
 //! and the firmware's `LoaderEntryDefault` naming it. `<ID>` is the os-release `ID`. Nothing
-//! A/B is put into the system: no recab, no `/var/lib/recab/installation.json`, no
-//! `/usr/lib/recab/immutable`, and no `recab.immutable` on the kernel command line.
+//! A/B is put into the system: no `/var/lib/recab/installation.json`, no
+//! `/usr/lib/recab/immutable`, no `recab-started` service and no `recab.immutable` on the
+//! kernel command line. The recab program is in every system's base, so whether it exists
+//! says nothing about the kind of installation ([`ab_fact`]).
 //!
 //! An update adds an entry in exactly that format, `loader/entries/<ID>-<serial>.conf` loading
 //! `/<ID>-<serial>/vmlinuz` and `/<ID>-<serial>/initramfs.img`, with the kernel options of the
@@ -47,14 +49,15 @@ const VAR_ATTRIBUTES: u32 = 0x7;
 const EFIVARFS_MAGIC: i64 = 0xde5e81e4;
 const FS_IMMUTABLE_FL: libc::c_int = 0x10;
 
-/// Refuse an A/B installation, naming `recab update`. The facts are the ones recab and its
-/// initramfs use: the installation record on `/var`, the slot marker in each root, and the
-/// kernel option of an A/B entry.
-pub fn require_mutable() -> Result<()> {
+/// What shows this is an A/B installation, or `None` on a mutable one. The facts are the
+/// ones recab and its initramfs use: the kernel option of an A/B entry, the installation
+/// record on `/var` and the slot marker in each root. Never whether `/usr/bin/recab` exists:
+/// every system's base carries it.
+pub fn ab_fact() -> Result<Option<String>> {
     let cmdline = fs::read_to_string(CMDLINE).with_context(|| format!("reading {CMDLINE}"))?;
     let record = PathBuf::from(format!("{STATE_MOUNT}/lib/recab/installation.json"));
     let marker = Path::new("/").join(IMMUTABLE_CONFIG);
-    let fact = if cmdline.split_whitespace().any(|w| w == IMMUTABLE_OPTION) {
+    Ok(if cmdline.split_whitespace().any(|w| w == IMMUTABLE_OPTION) {
         Some(format!(
             "the kernel command line carries {IMMUTABLE_OPTION}"
         ))
@@ -64,8 +67,12 @@ pub fn require_mutable() -> Result<()> {
         Some(format!("{} exists", marker.display()))
     } else {
         None
-    };
-    if let Some(fact) = fact {
+    })
+}
+
+/// Refuse an A/B installation, naming `recab update` ([`ab_fact`]).
+pub fn require_mutable() -> Result<()> {
+    if let Some(fact) = ab_fact()? {
         bail!(
             "this is an A/B installation ({fact}); update it with `recab update`, which installs \
 the release into the other root and starts it at the next boot"

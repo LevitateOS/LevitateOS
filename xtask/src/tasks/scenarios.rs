@@ -44,6 +44,23 @@ fn run_options(boot: &BootArgs, force: bool) -> Result<RunOptions> {
     })
 }
 
+/// The serial of `--from-release <os>-<serial>`, after checking the os is `distro_id`'s.
+fn from_release(name: &str, distro_id: &str) -> Result<u64> {
+    let root = crate::util::repo::repo_root()?;
+    let os_id = distro_contract::load(&root, distro_id)?.contract.identity.os_id;
+    let (os, serial) = name
+        .rsplit_once('-')
+        .ok_or_else(|| usage(format!("--from-release {name}: give <os>-<serial>, e.g. {os_id}-1")))?;
+    if os != os_id {
+        return Err(usage(format!(
+            "--from-release {name} names a release of {os}; {distro_id}'s published releases are {os_id}-<serial>"
+        )));
+    }
+    serial
+        .parse()
+        .map_err(|_| usage(format!("--from-release {name}: '{serial}' is not a serial number, e.g. {os_id}-1")))
+}
+
 pub fn run(args: RunArgs) -> Result<()> {
     let root = crate::util::repo::repo_root()?;
     let distro = &args.distro;
@@ -122,11 +139,17 @@ pub fn test(args: TestArgs) -> Result<()> {
             .collect(),
         TestSelection::One(scenario) => vec![scenario],
     };
+    let from_release = args
+        .from_release
+        .as_deref()
+        .map(|name| from_release(name, distro.id()))
+        .transpose()?;
     let options = RunOptions {
         install_mode: args.mode,
         flavour: args.artifacts.flavour,
         release_run: args.artifacts.release_run.clone(),
         install_run: args.artifacts.install_run.clone(),
+        from_release,
         ..run_options(&args.boot, args.force)?
     };
     let outcomes = install_tests::scenarios::run(&root, distro.id(), &scenarios, &options)?;

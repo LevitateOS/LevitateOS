@@ -1,0 +1,206 @@
+//! GitHub: the release assets and the channel files of `LevitateOS/releases`, through `gh`,
+//! `git` and `curl`. Every call has a timeout. With a publish token (`set_token`), every `gh`
+//! and `git` call uses it as `GH_TOKEN`, and git pushes over https through `gh`'s credential
+//! helper.
+
+use anyhow::{Context, Result, bail};
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::OnceLock;
+
+pub const REPO: &str = "LevitateOS/releases";
+const RAW: &str = "https://raw.githubusercontent.com/LevitateOS/releases/main";
+
+static TOKEN: OnceLock<String> = OnceLock::new();
+
+pub fn set_token(token: String) {
+    let _ = TOKEN.set(token);
+}
+
+fn token() -> Option<&'static str> {
+    TOKEN.get().map(String::as_str)
+}
+
+/// Run `program` under `timeout`, failing with its output on a nonzero exit.
+pub fn exec(program: &str, args: &[&str], cwd: Option<&Path>, seconds: u64) -> Result<String> {
+    let mut cmd = Command::new("timeout");
+    cmd.arg(seconds.to_string()).arg(program);
+    if program == "git" && token().is_some() {
+        cmd.args(["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"]);
+    }
+    cmd.args(args);
+    if let Some(token) = token() {
+        cmd.env("GH_TOKEN", token);
+    }
+    if let Some(cwd) = cwd {
+        cmd.current_dir(cwd);
+    }
+    let output = cmd.output().with_context(|| format!("running {program}"))?;
+    if !output.status.success() {
+        bail!(
+            "{program} {} failed ({}){}\n{}",
+            args.first().copied().unwrap_or(""),
+            output.status,
+            if output.status.code() == Some(124) { ": timed out" } else { "" },
+            String::from_utf8_lossy(&output.stderr).trim_end()
+        );
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+fn is_404(error: &anyhow::Error) -> bool {
+    let text = format!("{error:#}");
+    text.contains("HTTP 404") || text.contains("Not Found")
+}
+
+/// A file of the releases repository's `main` branch through the API (no CDN cache), or
+/// `None` when it does not exist.
+pub fn repo_file(path: &str) -> Result<Option<Vec<u8>>> {
+    let endpoint = format!("repos/{REPO}/contents/{path}?ref=main");
+    match exec("gh", &["api", "-H", "Accept: application/vnd.github.raw", &endpoint], None, 60) {
+        Ok(text) => Ok(Some(text.into_bytes())),
+        Err(error) if is_404(&error) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// The raw URL installed systems read for a file of the releases repository.
+pub fn raw_url(path: &str) -> String {
+    format!("{RAW}/{path}")
+}
+
+/// A URL's bytes as an installed system sees them (`curl`), or `None` on HTTP 404.
+pub fn fetch_url(url: &str) -> Result<Option<Vec<u8>>> {
+    let output = Command::new("timeout")
+        .args(["60", "curl", "-sS", "-L", "-w", "\n%{http_code}", url])
+        .output()
+        .context("running curl")?;
+    if !output.status.success() {
+        bail!("curl {url} failed ({}): {}", output.status, String::from_utf8_lossy(&output.stderr).trim());
+    }
+    let mut body = output.stdout;
+    let split = body.iter().rposition(|b| *b == b'\n').context("curl printed no status")?;
+    let code = String::from_utf8_lossy(&body[split + 1..]).trim().to_owned();
+    body.truncate(split);
+    match code.as_str() {
+        "200" => Ok(Some(body)),
+        "404" => Ok(None),
+        other => bail!("{url} answered HTTP status {other}"),
+    }
+}
+
+/// One asset of a GitHub release.
+pub struct Asset {
+    pub name: String,
+    pub size: u64,
+    /// `sha256:<hex>` as GitHub reports it, when it does.
+    pub digest: Option<String>,
+}
+
+impl Asset {
+    pub fn sha256(&self) -> Option<&str> {
+        self.digest.as_deref().and_then(|d| d.strip_prefix("sha256:"))
+    }
+}
+
+/// The assets of release `tag`, or `None` when the release does not exist.
+pub fn assets(tag: &str) -> Result<Option<Vec<Asset>>> {
+    let endpoint = format!("repos/{REPO}/releases/tags/{tag}");
+    let text = match exec("gh", &["api", &endpoint], None, 60) {
+        Ok(text) => text,
+        Err(error) if is_404(&error) => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let value: Value = serde_json::from_str(&text).context("gh api printed no JSON")?;
+    Ok(Some(
+        value["assets"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|a| {
+                Some(Asset {
+                    name: a["name"].as_str()?.to_owned(),
+                    size: a["size"].as_u64()?,
+                    digest: a["digest"].as_str().map(str::to_owned),
+                })
+            })
+            .collect(),
+    ))
+}
+
+/// Every release tag of the repository.
+pub fn tags() -> Result<Vec<String>> {
+    let endpoint = format!("repos/{REPO}/releases?per_page=100");
+    let text = exec("gh", &["api", "--paginate", "--jq", ".[].tag_name", &endpoint], None, 120)?;
+    Ok(text.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect())
+}
+
+pub fn create_release(tag: &str) -> Result<()> {
+    eprintln!("[info] creating release {tag} in {REPO}");
+    exec(
+        "gh",
+        &["release", "create", tag, "-R", REPO, "--title", tag, "--notes", &format!("Release {tag}")],
+        None,
+        60,
+    )?;
+    Ok(())
+}
+
+pub fn upload(tag: &str, file: &Path) -> Result<()> {
+    let size = fs::metadata(file)?.len();
+    // 10 minutes plus a floor speed of 500 kB/s.
+    let seconds = 600 + size / 500_000;
+    exec("gh", &["release", "upload", tag, "--clobber", "-R", REPO, &file.to_string_lossy()], None, seconds)?;
+    Ok(())
+}
+
+/// Download assets `names` of release `tag` into `dir`.
+pub fn download(tag: &str, names: &[&str], dir: &Path, seconds: u64) -> Result<()> {
+    let mut args = vec!["release", "download", tag, "-R", REPO, "--clobber", "-D"];
+    let dir_text = dir.to_string_lossy().into_owned();
+    args.push(&dir_text);
+    for name in names {
+        args.push("-p");
+        args.push(name);
+    }
+    exec("gh", &args, None, seconds)?;
+    Ok(())
+}
+
+/// A shallow clone of the releases repository's `main` in a new temporary folder.
+pub struct Clone {
+    _scratch: tempfile::TempDir,
+    pub dir: PathBuf,
+}
+
+pub fn clone() -> Result<Clone> {
+    let scratch = tempfile::tempdir()?;
+    let dir = scratch.path().join("releases");
+    if token().is_some() {
+        exec(
+            "git",
+            &["clone", "--depth", "1", &format!("https://github.com/{REPO}.git"), &dir.to_string_lossy()],
+            None,
+            120,
+        )?;
+    } else {
+        exec("gh", &["repo", "clone", REPO, &dir.to_string_lossy(), "--", "--depth", "1"], None, 120)?;
+    }
+    Ok(Clone { _scratch: scratch, dir })
+}
+
+impl Clone {
+    /// Commit everything under `paths` and push it to `main`; false when nothing changed.
+    pub fn commit_and_push(&self, paths: &[&str], message: &str) -> Result<bool> {
+        let status = exec("git", &["status", "--porcelain", "--"].iter().chain(paths).copied().collect::<Vec<_>>(), Some(&self.dir), 30)?;
+        if status.trim().is_empty() {
+            return Ok(false);
+        }
+        exec("git", &["add", "--"].iter().chain(paths).copied().collect::<Vec<_>>(), Some(&self.dir), 30)?;
+        exec("git", &["commit", "-s", "-m", message], Some(&self.dir), 30)?;
+        exec("git", &["push", "origin", "HEAD:main"], Some(&self.dir), 120)?;
+        Ok(true)
+    }
+}

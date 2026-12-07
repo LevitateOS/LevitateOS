@@ -1,25 +1,35 @@
-//! `release keygen`, `release sign` and `release publish`: signing and publishing a release.
+//! Signing and publishing system releases, and keeping their channels fresh and trusted.
 //!
-//! Design: docs/release-engineering.md (sections 2 to 4 and 10). The build writes an unsigned
-//! `release.json` next to the ISO; `publish` fills the download facts, signs, uploads the files
-//! to a GitHub release `<os>-<serial>` in `LevitateOS/releases` (resumable: assets already
-//! uploaded with the same size are skipped) and moves the channel pointer last. The release's
-//! category parts (`parts-<category>.tar.zst`, section 11) are assets of the same release, listed
-//! in the manifest's `parts`. `site` records a prepared release in the website's data file.
+//! Design: docs/release-engineering.md (sections 2 to 4 and 10), docs/release-keys.md and
+//! docs/production-readiness-designs/02-release-key-and-channel-trust.md. The build writes an
+//! unsigned `release.json` (with its `source` block) next to the ISO; `publish` fills the
+//! download facts and the trusted `keys`, checks the source, the serial and the signature,
+//! uploads the files to a GitHub release `<os>-<serial>` in `LevitateOS/releases` (resumable:
+//! an asset whose SHA-256 digest matches is skipped), moves the channel pointer
+//! (`channels/<os>/stable.json`, the manifest plus a `channel` object with its expiry) and
+//! reads it back. xtask never reads a private key: the installed `levitate-release-key` signs
+//! (`signer`). `refresh` re-signs the channels before they expire, `status` shows them,
+//! `resign` adds a signature line to a published release, `revoke` publishes the root-signed
+//! list of withdrawn keys. `site` records a prepared release in the website's data file.
+
+mod keys;
+mod publish;
+mod remote;
+mod resign;
+mod revoke;
+mod signer;
+mod status;
+mod time;
+
 use anyhow::{Context, Result, bail, ensure};
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use ed25519_dalek::{Signer, SigningKey};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256, Sha512};
 use std::fs;
 use std::io::Read;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
-const REPO: &str = "LevitateOS/releases";
-const KEY_ENV: &str = "LEVITATE_RELEASE_KEY";
+use remote::REPO;
+
 /// GitHub release assets stop at 2 GiB: nothing larger is uploaded.
 const MAX_ASSET_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 /// The source list next to the ISO (`distro_builder`'s `source_offer`), and the manifest field of it.
@@ -32,22 +42,66 @@ const ARCHIVES: [(&str, &str); 3] = [
     ("boot", "boot.tar.zst"),
     ("recipes", "recipes.tar.zst"),
 ];
+/// How long a signed channel counts as fresh (D4): issued + 45 days.
+const CHANNEL_LIFETIME_DAYS: i64 = 45;
+/// `status` fails when fewer days are left.
+const STATUS_MIN_DAYS: i64 = 10;
+/// `--signatures` refuses a `--prepare` folder whose `issued` is older than this.
+const PREPARED_MAX_AGE_DAYS: i64 = 7;
+const OSES: [&str; 2] = ["levitateos", "acornos"];
 
 pub const USAGE: &str = "usage:
-  cargo xtask release keygen --out FILE
-  cargo xtask release sign RELEASE.JSON [--key FILE]
-  cargo xtask release publish DISTRO [--key FILE] [--dir DIR]
+  cargo xtask release publish DISTRO [--dir DIR] [SIGNING] [--token FILE] [--dry-run]
+        [--allow-dirty] [--allow-unpushed] [--allow-serial-gap] [--skip-mirror-check] [--break-trust-of N]...
+        [--prepare DIR | --signatures DIR]
+  cargo xtask release refresh OS|all [SIGNING] [--token FILE] [--prepare DIR | --signatures DIR]
+  cargo xtask release status [OS|all]
+  cargo xtask release resign TAG [SIGNING] [--token FILE] [--replace NAME [--bridge]]
+        [--prepare DIR | --signatures DIR]
+  cargo xtask release revoke --add NAME [--reason TEXT] [--public KEY] [--leave-unsigned TAG]...
+  cargo xtask release revoke --publish FILE [--token FILE] [--allow-unreached TAG]...
   cargo xtask release site DISTRO [--iso-url URL] [--dir DIR]
 
-keygen writes the private seed (base64, mode 0600) and prints the public key line for
-/usr/share/levitate/release-keys/. The key path comes from --key or LEVITATE_RELEASE_KEY.
+SIGNING is [--key FILE] [--signer PATH] [--allow-plain-key]. Signing runs the installed signer
+/usr/local/bin/levitate-release-key (root-owned, built from a reviewed commit; --signer PATH
+names another), which asks for the passphrase on the terminal. The key file is --key, else
+LEVITATE_RELEASE_KEY, else the one *.age in ~/.config/levitate/release-keys/, else the plain
+~/.config/levitate/release.key, which the signer opens only with --allow-plain-key. GitHub
+writes use the publish token --token FILE (else LEVITATE_RELEASE_TOKEN, else
+~/.config/levitate/release-keys/gh-token.age), decrypted by the signer, as GH_TOKEN.
+
 publish reads the unsigned release.json and base.tar.zst, boot.tar.zst, recipes.tar.zst, every
-parts-<category>.tar.zst the manifest's `parts` names, SOURCES.txt (the source list; an asset of the
-release, recorded in the manifest's `sources`, when the build wrote it) and the .iso next to it (--dir, default:
-the newest .artifacts/out/<distro>/releases/release/* folder with a release.json), fills url,
-sha256 and size, signs, uploads to LevitateOS/releases as release <os>-<serial> and last commits
-channels/<os>/stable.json (+ .sig). A rerun resumes (assets already uploaded with the same size
-are skipped). No file over 2 GiB is uploaded: the check runs before anything is hashed or sent.
+parts-<category>.tar.zst the manifest's `parts` names, SOURCES.txt and the .iso next to it (--dir,
+default: the newest .artifacts/out/<distro>/releases/release/* folder with a release.json). Steps,
+each printed [ok] or [fail]: manifest (url, sha256, size, and `keys`: the public keys the base
+trusts), provenance (`source` committed, pushed and clean; --allow-dirty, --allow-unpushed), mirror
+(every file the tree pins is in the LevitateOS mirror; --skip-mirror-check), serial
+(exactly the channel's serial + 1; --allow-serial-gap allows more), sign (release.json and the
+channel copy stable.json with `channel` {issued, expires = issued + 45 days}, one signer run),
+verify (both signatures with a key of this release's `keys` and with a key systems on the current
+release trust, none withdrawn), trust path (both signatures verify with the keys the bases of
+serial 1 and of the current channel serial carry, one signature line for serial 1; --break-trust-of
+N, repeatable, accepts that serial N's systems lose the update path), upload (an asset is skipped only when GitHub's SHA-256 digest
+matches; a release the channel already shows is never changed), check assets, channel (commit and
+push channels/<os>/stable.json + .sig), read back (from the raw URL, as recupdate reads it), tag
+(the superproject commit `source` names, as <os>-<serial>, pushed).
+--dry-run runs the steps up to trust path and sends nothing. --prepare DIR runs the steps up to serial
+and writes the bytes to sign into DIR (with SHA256SUMS) for an offline signer; --signatures DIR
+takes the .sig files made there, checks the bytes, and goes on at verify.
+refresh re-signs the channel of an OS (or both, one passphrase) with new issued and expires dates,
+everything else unchanged, then pushes and reads it back. status prints each channel's serial,
+signer, issued, expires and days left (exit 1 below 10 days), and the bridge URL for 1.0 systems
+once a cut-off is set in distro/keys/release/README.md.
+resign adds one signature line to a published release's release.json.sig (the bytes of release.json
+never change); --replace NAME drops the lines of key NAME instead of keeping them, and --bridge
+then also uploads bridge.json + bridge.json.sig signed by NAME alone, for systems that trust only
+that key.
+revoke --add writes the next unsigned revoked.json into the current folder and prints the offline
+signing command; it refuses while a release on offer has no signature by another key
+(--leave-unsigned TAG for a release whose base trusts only NAME). revoke --publish verifies FILE.sig
+with a committed root key, refuses while a release on offer names no root key in its `keys` that
+verifies the list (--allow-unreached TAG), pushes channels/revoked.json (+ .sig), copies both
+into distro/keys/release/ for the next base, and reads them back.
 site merges this release into the website's docs/website/src/data/releases.json (created when
 absent): version, serial, date and notes from release.json, the ISO's SHA-512 and size, and each
 part's name and size, from the same folder as publish. The ISO's download address is --iso-url,
@@ -55,27 +109,31 @@ default the asset of the GitHub release <os>-<serial> in LevitateOS/releases.";
 
 pub fn run(args: &[String]) -> Result<()> {
     match args.first().map(String::as_str) {
-        Some("keygen") => keygen(&args[1..]),
-        Some("sign") => sign(&args[1..]),
-        Some("publish") => publish(&args[1..]),
+        Some("publish") => publish::run(&args[1..]),
+        Some("refresh") => status::refresh(&args[1..]),
+        Some("status") => status::status(&args[1..]),
+        Some("resign") => resign::run(&args[1..]),
+        Some("revoke") => revoke::run(&args[1..]),
         Some("site") => site(&args[1..]),
         _ => bail!("{USAGE}"),
     }
 }
 
-/// Split `args` into positionals and `--name value` options.
+/// Positionals and `--name value` options; a flag is an option with an empty value.
 type Options = Vec<(String, String)>;
 
-fn parse(args: &[String], names: &[&str]) -> Result<(Vec<String>, Options)> {
+fn parse(args: &[String], valued: &[&str], flags: &[&str]) -> Result<(Vec<String>, Options)> {
     let mut positional = Vec::new();
     let mut options = Vec::new();
     let mut it = args.iter();
     while let Some(arg) = it.next() {
-        if names.contains(&arg.as_str()) {
+        if valued.contains(&arg.as_str()) {
             let value = it
                 .next()
                 .with_context(|| format!("{arg} needs a value\n\n{USAGE}"))?;
             options.push((arg.clone(), value.clone()));
+        } else if flags.contains(&arg.as_str()) {
+            options.push((arg.clone(), String::new()));
         } else if arg.starts_with("--") {
             bail!("unknown option {arg}\n\n{USAGE}");
         } else {
@@ -92,150 +150,107 @@ fn option<'a>(options: &'a [(String, String)], name: &str) -> Option<&'a str> {
         .map(|(_, v)| v.as_str())
 }
 
-fn signing_key(path: Option<&str>) -> Result<SigningKey> {
-    let path = match path {
-        Some(p) => PathBuf::from(p),
-        None => std::env::var_os(KEY_ENV)
-            .map(PathBuf::from)
-            .with_context(|| format!("no signing key: pass --key FILE or set {KEY_ENV}"))?,
-    };
-    let text =
-        fs::read_to_string(&path).with_context(|| format!("reading the key {}", path.display()))?;
-    let seed = STANDARD
-        .decode(text.trim())
-        .with_context(|| format!("{} is not base64", path.display()))?;
-    let seed: [u8; 32] = seed
-        .try_into()
-        .map_err(|_| anyhow::anyhow!("{} is not a 32-byte seed", path.display()))?;
-    Ok(SigningKey::from_bytes(&seed))
+fn options_all<'a>(options: &'a [(String, String)], name: &str) -> Vec<&'a str> {
+    options.iter().filter(|(n, _)| n == name).map(|(_, v)| v.as_str()).collect()
 }
 
-// ---------------------------------------------------------------- keygen and sign
+fn flag(options: &[(String, String)], name: &str) -> bool {
+    options.iter().any(|(n, _)| n == name)
+}
 
-fn keygen(args: &[String]) -> Result<()> {
-    let (positional, options) = parse(args, &["--out"])?;
-    ensure!(positional.is_empty(), "{USAGE}");
-    let out = PathBuf::from(
-        option(&options, "--out").with_context(|| format!("keygen needs --out FILE\n\n{USAGE}"))?,
-    );
-    let mut seed = [0u8; 32];
-    fs::File::open("/dev/urandom")?.read_exact(&mut seed)?;
-    let key = SigningKey::from_bytes(&seed);
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&out)
-        .with_context(|| format!("creating {} (it must not exist)", out.display()))?;
-    std::io::Write::write_all(&mut file, format!("{}\n", STANDARD.encode(seed)).as_bytes())?;
-    eprintln!(
-        "wrote the private key {} (0600); keep it on this machine only",
-        out.display()
-    );
-    eprintln!("the public key line, for /usr/share/levitate/release-keys/<name>.pub:");
-    println!("{}", STANDARD.encode(key.verifying_key().to_bytes()));
+/// The options every signing command takes.
+const SIGNING_VALUED: [&str; 3] = ["--key", "--signer", "--token"];
+const SIGNING_FLAGS: [&str; 1] = ["--allow-plain-key"];
+
+/// Run the named steps of a command, printing `[ok] name` or `[fail] name: reason` (and
+/// exiting 1 at the first failure).
+fn step<T>(name: &str, result: Result<T>) -> T {
+    match result {
+        Ok(value) => {
+            eprintln!("[ok] {name}");
+            value
+        }
+        Err(error) => {
+            let text = format!("{error:#}");
+            let first = text.lines().next().unwrap_or("failed").to_owned();
+            for line in text.lines().skip(1) {
+                eprintln!("{line}");
+            }
+            eprintln!("[fail] {name}: {first}");
+            std::process::exit(1);
+        }
+    }
+}
+
+/// The manifest bytes as published: pretty JSON and a newline.
+fn manifest_bytes(manifest: &Value) -> Result<Vec<u8>> {
+    let mut text = serde_json::to_string_pretty(manifest)?;
+    text.push('\n');
+    Ok(text.into_bytes())
+}
+
+/// The channel copy of a manifest: the manifest plus its `channel` object.
+fn channel_copy(manifest: &Value, channel: &Value) -> Result<Value> {
+    let mut copy = manifest.clone();
+    copy.as_object_mut()
+        .context("the manifest is not a JSON object")?
+        .insert("channel".into(), channel.clone());
+    Ok(copy)
+}
+
+/// A new `channel` object: issued now, expiring after the channel lifetime.
+fn new_channel_object() -> Value {
+    let now = time::now();
+    json!({
+        "name": "stable",
+        "issued": time::format(now),
+        "expires": time::format(now + CHANNEL_LIFETIME_DAYS * time::DAY),
+    })
+}
+
+/// `SHA256SUMS` of files in `dir` (the offline-signing folder).
+fn write_sums(dir: &Path, names: &[&str]) -> Result<()> {
+    let mut text = String::new();
+    for name in names {
+        text.push_str(&format!("{}  {name}\n", sha256_file(&dir.join(name))?));
+    }
+    fs::write(dir.join("SHA256SUMS"), text)?;
     Ok(())
 }
 
-/// The `.sig` text for `bytes`: the base64 signature and a newline.
-fn signature_line(key: &SigningKey, bytes: &[u8]) -> String {
-    format!("{}\n", STANDARD.encode(key.sign(bytes).to_bytes()))
-}
-
-fn sign(args: &[String]) -> Result<()> {
-    let (positional, options) = parse(args, &["--key"])?;
-    ensure!(positional.len() == 1, "{USAGE}");
-    let file = PathBuf::from(&positional[0]);
-    let key = signing_key(option(&options, "--key"))?;
-    let bytes = fs::read(&file).with_context(|| format!("reading {}", file.display()))?;
-    let sig = PathBuf::from(format!("{}.sig", file.display()));
-    fs::write(&sig, signature_line(&key, &bytes))?;
-    println!("wrote {}", sig.display());
+/// Check `dir/SHA256SUMS` against the files it names.
+fn check_sums(dir: &Path) -> Result<()> {
+    let path = dir.join("SHA256SUMS");
+    let text = fs::read_to_string(&path).with_context(|| format!("reading {} (made by --prepare)", path.display()))?;
+    for line in text.lines().filter(|l| !l.trim().is_empty()) {
+        let (sha, name) = line.split_once("  ").with_context(|| format!("{}: bad line {line:?}", path.display()))?;
+        let got = sha256_file(&dir.join(name))?;
+        ensure!(
+            got == sha,
+            "{} changed since --prepare (SHA-256 {got}, SHA256SUMS says {sha}); prepare again",
+            dir.join(name).display()
+        );
+    }
     Ok(())
 }
 
-// ---------------------------------------------------------------- publish
+/// Write `bytes` to `dir/name` and return the path.
+fn write_file(dir: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf> {
+    fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+    let path = dir.join(name);
+    fs::write(&path, bytes).with_context(|| format!("writing {}", path.display()))?;
+    Ok(path)
+}
 
+fn sig_path(file: &Path) -> PathBuf {
+    PathBuf::from(format!("{}.sig", file.display()))
+}
+
+/// A release being published: its folder, OS and tag (`<os>-<serial>`).
 struct Ctx {
     dir: PathBuf,
     os: String,
     tag: String,
-}
-
-fn publish(args: &[String]) -> Result<()> {
-    let (positional, options) = parse(args, &["--key", "--dir"])?;
-    ensure!(positional.len() == 1, "{USAGE}");
-    let distro = positional[0].clone();
-    let step = |name: &'static str, result: Result<()>| -> Result<()> {
-        match result {
-            Ok(()) => {
-                eprintln!("[ok] {name}");
-                Ok(())
-            }
-            Err(error) => {
-                let text = format!("{error:#}");
-                let first = text.lines().next().unwrap_or("failed").to_owned();
-                for line in text.lines().skip(1) {
-                    eprintln!("{line}");
-                }
-                eprintln!("[fail] {name}: {first}");
-                std::process::exit(1);
-            }
-        }
-    };
-
-    let mut ctx = None;
-    let mut manifest = Value::Null;
-    let mut files: Vec<PathBuf> = Vec::new();
-    let key = signing_key(option(&options, "--key"));
-    let key = match key {
-        Ok(k) => k,
-        Err(error) => {
-            eprintln!("[fail] key: {error:#}");
-            std::process::exit(1);
-        }
-    };
-    step(
-        "manifest",
-        (|| {
-            let root = crate::util::repo::repo_root()?;
-            let dir = match option(&options, "--dir") {
-                Some(d) => PathBuf::from(d),
-                None => newest_release_dir(&root, &distro)?,
-            };
-            let (c, m, f) = fill_manifest(&dir)?;
-            ctx = Some(c);
-            manifest = m;
-            files = f;
-            Ok(())
-        })(),
-    )?;
-    let ctx = ctx.unwrap();
-
-    step(
-        "sign",
-        (|| {
-            let mut text = serde_json::to_string_pretty(&manifest)?;
-            text.push('\n');
-            fs::write(ctx.dir.join("release.json"), &text)?;
-            fs::write(
-                ctx.dir.join("release.json.sig"),
-                signature_line(&key, text.as_bytes()),
-            )?;
-            files.push(ctx.dir.join("release.json"));
-            files.push(ctx.dir.join("release.json.sig"));
-            Ok(())
-        })(),
-    )?;
-    step("upload", upload(&ctx, &files))?;
-    step("channel", channel(&ctx, &manifest))?;
-    println!(
-        "published {} {} (serial {}) to {REPO}",
-        ctx.os,
-        manifest["version"].as_str().unwrap_or(""),
-        manifest["serial"]
-    );
-    Ok(())
 }
 
 // ---------------------------------------------------------------- site
@@ -257,7 +272,7 @@ fn sha512_file(path: &Path) -> Result<String> {
 /// Merge this release's entry into the website's `releases.json` (`levitateos` and `acornos`,
 /// each null until released), keeping everything else in the file.
 fn site(args: &[String]) -> Result<()> {
-    let (positional, options) = parse(args, &["--iso-url", "--dir"])?;
+    let (positional, options) = parse(args, &["--iso-url", "--dir"], &[])?;
     ensure!(positional.len() == 1, "{USAGE}");
     let distro = &positional[0];
     let root = crate::util::repo::repo_root()?;
@@ -527,156 +542,3 @@ fn fill_manifest(dir: &Path) -> Result<(Ctx, Value, Vec<PathBuf>)> {
     ))
 }
 
-/// Run `gh` (or git) under `timeout`, failing with its output on a nonzero exit.
-fn exec(program: &str, args: &[&str], cwd: Option<&Path>, seconds: u64) -> Result<String> {
-    let mut cmd = Command::new("timeout");
-    cmd.arg(seconds.to_string()).arg(program).args(args);
-    if let Some(cwd) = cwd {
-        cmd.current_dir(cwd);
-    }
-    let output = cmd.output().with_context(|| format!("running {program}"))?;
-    if !output.status.success() {
-        bail!(
-            "{program} {} failed ({}){}\n{}",
-            args.first().copied().unwrap_or(""),
-            output.status,
-            if output.status.code() == Some(124) {
-                ": timed out"
-            } else {
-                ""
-            },
-            String::from_utf8_lossy(&output.stderr).trim_end()
-        );
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-}
-
-fn remote_assets(tag: &str) -> Result<Option<Vec<(String, u64)>>> {
-    let cmd = Command::new("timeout")
-        .args([
-            "30", "gh", "release", "view", tag, "-R", REPO, "--json", "assets",
-        ])
-        .output()
-        .context("running gh")?;
-    if !cmd.status.success() {
-        return Ok(None);
-    }
-    let value: Value = serde_json::from_slice(&cmd.stdout)?;
-    Ok(Some(
-        value["assets"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .filter_map(|a| Some((a["name"].as_str()?.to_owned(), a["size"].as_u64()?)))
-                    .collect()
-            })
-            .unwrap_or_default(),
-    ))
-}
-
-fn upload(ctx: &Ctx, files: &[PathBuf]) -> Result<()> {
-    let assets = match remote_assets(&ctx.tag)? {
-        Some(a) => a,
-        None => {
-            eprintln!("[info] creating release {} in {REPO}", ctx.tag);
-            let title = ctx.tag.clone();
-            exec(
-                "gh",
-                &[
-                    "release",
-                    "create",
-                    &ctx.tag,
-                    "-R",
-                    REPO,
-                    "--title",
-                    &title,
-                    "--notes",
-                    &format!("Release {}", ctx.tag),
-                ],
-                None,
-                60,
-            )?;
-            Vec::new()
-        }
-    };
-    for file in files {
-        let name = file.file_name().unwrap().to_string_lossy().into_owned();
-        let size = fs::metadata(file)?.len();
-        // release.json and its signature change whenever the manifest does; always replace them.
-        let always = name.starts_with("release.json");
-        if !always && assets.iter().any(|(n, s)| *n == name && *s == size) {
-            eprintln!("[info] {name} is already uploaded ({size} bytes)");
-            continue;
-        }
-        eprintln!("[info] uploading {name} ({size} bytes)");
-        // 10 minutes plus a floor speed of 500 kB/s.
-        let seconds = 600 + size / 500_000;
-        exec(
-            "gh",
-            &[
-                "release",
-                "upload",
-                &ctx.tag,
-                "--clobber",
-                "-R",
-                REPO,
-                &file.to_string_lossy(),
-            ],
-            None,
-            seconds,
-        )?;
-    }
-    Ok(())
-}
-
-/// Commit and push `channels/<os>/stable.json` (+ `.sig`) through a temporary clone.
-fn channel(ctx: &Ctx, manifest: &Value) -> Result<()> {
-    let scratch = tempfile::tempdir()?;
-    let clone = scratch.path().join("releases");
-    exec(
-        "gh",
-        &[
-            "repo",
-            "clone",
-            REPO,
-            &clone.to_string_lossy(),
-            "--",
-            "--depth",
-            "1",
-        ],
-        None,
-        120,
-    )?;
-    let folder = clone.join("channels").join(&ctx.os);
-    let target = folder.join("stable.json");
-    if let Ok(text) = fs::read_to_string(&target)
-        && let Ok(old) = serde_json::from_str::<Value>(&text)
-        && let (Some(old), Some(new)) = (old["serial"].as_u64(), manifest["serial"].as_u64())
-    {
-        ensure!(
-            old <= new,
-            "the channel already points at serial {old}, higher than {new}; serials only go up"
-        );
-    }
-    fs::create_dir_all(&folder)?;
-    fs::copy(ctx.dir.join("release.json"), &target)?;
-    fs::copy(
-        ctx.dir.join("release.json.sig"),
-        folder.join("stable.json.sig"),
-    )?;
-    let status = exec("git", &["status", "--porcelain"], Some(&clone), 30)?;
-    if status.trim().is_empty() {
-        eprintln!("[info] the channel already points at this release");
-        return Ok(());
-    }
-    exec("git", &["add", "channels"], Some(&clone), 30)?;
-    let message = format!(
-        "Channel stable: {} {} (serial {})",
-        ctx.os,
-        manifest["version"].as_str().unwrap_or(""),
-        manifest["serial"]
-    );
-    exec("git", &["commit", "-s", "-m", &message], Some(&clone), 30)?;
-    exec("git", &["push", "origin", "HEAD:main"], Some(&clone), 120)?;
-    Ok(())
-}

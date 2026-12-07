@@ -19,6 +19,7 @@ members = [
     "tools/recguest",
     "tools/recupdate",
     "tools/reclogin",
+    "tools/release-key",
     "testing/install-tests",
 ]
 

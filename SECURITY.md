@@ -28,4 +28,27 @@ Problems in software we package but do not write (the Linux kernel, Fedora or Al
 
 ## Signing keys
 
-Releases are signed with an Ed25519 key. Its public half is committed at `distro/keys/release/2026-11.pub` and is carried by every image under `/usr/share/levitate/release-keys/`. `recupdate` and the installer accept a release only when its `release.json` has a valid signature from a key in that folder. The private key is kept on the owner's machine and is never in CI or in a repository. If a key has to be replaced, the new public key is committed here and announced in the release notes.
+Releases are signed with Ed25519 keys. Their public halves are committed in `distro/keys/release/` and every image carries them under `/usr/share/levitate/release-keys/`. `recupdate`, `recab update` and the installer accept a release only when its `release.json` (and the channel file `stable.json`) has a valid signature from a key in that folder that is not withdrawn. The private keys are never in CI or in a repository. Today there is one key, the release key `2026-11`, and it is a plain file on the owner's machine; release 1.1 is signed with it and carries no other key. After 1.1 the owner encrypts it with a passphrase and signs only through a separate signer program, and every later key is made encrypted from the start. How the keys are made, kept, used and replaced is in [`docs/release-keys.md`](docs/release-keys.md).
+
+There are two kinds of key:
+
+- A **release key** (`<name>.pub`, for example `2026-11.pub`) signs releases and channel files.
+- A **root key** (`<name>.root.pub`) signs the list of withdrawn keys, `channels/revoked.json` in LevitateOS/releases. It is kept offline and signs a release only to recover when the release key is lost or withdrawn. A list never withdraws a root key. There is no root key yet: the first one comes in a release after 1.1, and until then no list of withdrawn keys is published and a key can only be retired. <!-- true while distro/keys/release holds no *.root.pub; change when one is added -->
+
+A key leaves service in one of two ways:
+
+- **Retired**: a newer release no longer carries it. Systems on the newer release stop trusting it; older releases stay valid.
+- **Revoked**: its name and public key go into `revoked.json`, signed by a root key. Systems refuse every signature by it from then on, including the channel and old releases, and say why.
+
+What revocation does: once a system has seen the list (it fetches it on every check and remembers it, and every base built after a list is published carries the newest one as a floor), a stolen release key cannot get a release or a channel accepted on that system. On a system whose base carries a root key, `recupdate apply` and `recupdate fetch` refuse to go on when the list cannot be checked.
+
+What revocation cannot do:
+
+- It cannot help a system that never fetches the list, for example one kept offline.
+- Systems still on 1.0 have no revocation check at all. They trust exactly the keys their base carries (`2026-11`) until they update. While a 1.0 bridge exists (see `docs/release-keys.md`), a thief of `2026-11` could sign a release those systems accept. The bridge ends on the cut-off date written in `distro/keys/release/README.md`.
+- Systems on 1.1 carry no root key, so no list can apply to them either. They trust the keys their base carries (`2026-11`) until they update to a release that carries a root key. <!-- true while distro/keys/release holds no *.root.pub; change when one is added -->
+- It cannot withdraw a root key. A lost root key is replaced through a release.
+
+If a release key is stolen: the owner re-signs every release on offer with another key (`cargo xtask release resign`), publishes a list that withdraws the stolen key (`cargo xtask release revoke`), signs a new channel, and announces it here and in the release notes. The step-by-step runbook is in `docs/release-keys.md`.
+
+Every channel file carries `issued` and `expires` dates (45 days apart) and is re-signed before it expires. A system that sees an expired channel, one older than a channel it saw before, or one dated after its own clock says so, because someone may be hiding newer releases from it. The current release and how to check it by hand are at https://levitateos.org/security/channel.

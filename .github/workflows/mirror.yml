@@ -1,0 +1,37 @@
+name: Mirror
+
+# The daily check of the LevitateOS mirror (GitHub release assets in
+# LevitateOS/mirror): every file a builder lock, a group's pins or an allowed
+# recipe's SOURCES pins must be in the mirror. `--upstream` also reports the
+# pinned URLs upstream no longer serves; that fails only when the mirror lacks
+# the file too. HEAD requests only: no secrets, no product build, never on push.
+# A red run means a pinned file is in neither place: run `cargo xtask mirror
+# sync` locally (docs/release-engineering.md, "The mirror").
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+concurrency:
+  group: mirror
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: cargo xtask mirror check --upstream
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The locks live in the distro/builder submodule, the pins in recipes,
+      # and the xtask workspace includes submodule members.
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - run: cargo xtask mirror check --upstream

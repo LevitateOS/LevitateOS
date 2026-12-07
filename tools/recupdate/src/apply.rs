@@ -122,6 +122,18 @@ impl Report {
         }
     }
 
+    /// The stale-channel warning as a plain line (stderr with `--json`, where stdout is the
+    /// apps' JSON lines). A warning only: the release is still genuine.
+    fn stale(self, channel: &crate::release::Verified) {
+        if let Some(stale) = channel.freshness.as_ref().and_then(|f| f.stale.as_ref()) {
+            if self.json {
+                eprintln!("{}", stale.message);
+            } else {
+                println!("{}", stale.message);
+            }
+        }
+    }
+
     fn progress(self, done: u64, total: u64) {
         if self.json {
             println!("{}", json!({"event":"progress","done":done,"total":total}));
@@ -229,7 +241,7 @@ fn apply(report: Report) -> Result<()> {
                     report.sub(&format!(
                         "{error:#}; downloading the channel's release to finish the update"
                     ));
-                    let channel = crate::release::load_channel().map_err(|e| {
+                    let channel = crate::release::load_channel(crate::trust::Need::Required).map_err(|e| {
                         anyhow!(
                             "{e:#}; the interrupted update is still recorded in {}, run \
 `recupdate apply` again",
@@ -249,8 +261,10 @@ fn apply(report: Report) -> Result<()> {
         }
         None => {
             report.step(1, "Downloading and checking the release");
-            let channel = crate::release::load_channel().map_err(unchanged)?;
+            let channel =
+                crate::release::load_channel(crate::trust::Need::Required).map_err(unchanged)?;
             let installed = crate::release::installed().map_err(unchanged)?;
+            report.stale(&channel);
             let m = &channel.manifest;
             if m.serial <= installed.serial {
                 report.done(

@@ -2,7 +2,7 @@
 
 ## What stands between 2026-11-18 and a public release of both ISOs
 
-State: superproject `6df2b7fb` passed every scenario on both distros (build, desktop boot, A/B and mutable installs, the 1.0 to 1.1 update through a local signed channel). The public key is committed (`distro/keys/release/2026-11.pub`), `LevitateOS/releases` exists (public, empty: no release, no channel file, no `SECURITY.md`), and `release keygen|sign|publish` exist. Kinds: **W** = work Claude does, **D** = decision only the owner can make, **O** = owner action (signing, uploads, publishing).
+State: superproject `6df2b7fb` passed every scenario on both distros (build, desktop boot, A/B and mutable installs; the 1.0 to 1.1 update through a local signed channel was run by hand on LevitateOS only, no scenario repeats it yet). The public key is committed (`distro/keys/release/2026-11.pub`), `LevitateOS/releases` exists (public, empty: no release, no channel file, no `SECURITY.md`), and `release keygen|sign|publish` exist. Kinds: **W** = work Claude does, **D** = decision only the owner can make, **O** = owner action (signing, uploads, publishing).
 
 1. **D** One batch of decisions (asked and answered 2026-11-18: 1.0 labelled preview, VM-tested; category parts; written offer plus source manifest; all defaults below accepted): the first release's label and what it may lack (real laptops, disk encryption, Secure Boot, codecs); where an ISO over 2 GiB is hosted (answered: category parts, section 11 of release-engineering.md); how GPL source is provided; and the small defaults below.
 2. **W** ISO over 2 GiB: owner decision 2026-11-18, `release-engineering.md` section 11. The package cache leaves the ISO and is cut by category into parts of under 1.5 GiB; `release publish` uploads them as assets of the same GitHub release, listed in the signed manifest; the installer downloads and verifies the parts it needs (`recupdate fetch-parts`). Both ISOs end up around 1.1 GiB.
@@ -19,7 +19,7 @@ State: superproject `6df2b7fb` passed every scenario on both distros (build, des
 
 Status 2026-11-18 evening: items 2 to 7 are written and committed, unbuilt and unrun: category parts (builder, `recupdate fetch-parts`, recsetup, `release publish` and `release site`, install scenarios serving the parts from the host), Fedora branding out of the LevitateOS lock (`desktop.exclude`, Breeze instead of Fedora's theme), `SOURCES.txt` and `LICENSES.txt`, the website (reads `docs/website/src/data/releases.json`, notes at `/releases/<os>/1.0`, `/licenses`), `SECURITY.md` (private vulnerability reporting is enabled by the owner, done before 2026-12-07; the releases repository's copy waits in `docs/releases-repo/`). Known gaps carried into the notes: `SOURCES.txt` lists SRPM and APK source hashes as `unknown` (mirroring the sources comes before any stable promotion), and AcornOS has 35 licence identifiers with no text in `MISSING.txt`. Item 8, the one verification, is next.
 
-Verification 2026-11-18 (pushed `05e8e754`): `build release` of both distros, `desktop-boot`, and on both `install`, `test-installed-boot`, `automated-login`, `runtime`, `login` in A/B and mutable, `other-root` in A/B all passed; the LevitateOS 1.0 to 1.1 update passed through a local signed channel (`recupdate apply` on mutable, `recab update` on A/B; AcornOS has no update scenario yet). The install scenario fetched the category parts from a local signed channel; its negative check (a folder without parts must fail with "Parts still to fetch") passed. Sizes: LevitateOS ISO 1.63 GiB, parts 0.48/0.09/0.05/0.11/0.00 GiB; AcornOS ISO 1.3 GiB, parts 0.33/0.10/0.07/0.11/0.00 GiB. Only lint-level edits (clippy casts and type aliases in `tools/recipe`, `distro/builder`, `testing/install-tests`) were made after the build. The ISOs were not re-verified for them.
+Verification 2026-11-18 (pushed `05e8e754`): `build release` of both distros, `desktop-boot`, and on both `install`, `test-installed-boot`, `automated-login`, `runtime`, `login` in A/B and mutable, `other-root` in A/B all passed; the LevitateOS 1.0 to 1.1 update passed through a local signed channel, run by hand (`recupdate apply` on mutable, `recab update` on A/B), not by a scenario; AcornOS was not updated. The `update` scenario (topic 03) now repeats it on both OSes from published releases and has not run yet. The install scenario fetched the category parts from a local signed channel; its negative check (a folder without parts must fail with "Parts still to fetch") passed. Sizes: LevitateOS ISO 1.63 GiB, parts 0.48/0.09/0.05/0.11/0.00 GiB; AcornOS ISO 1.3 GiB, parts 0.33/0.10/0.07/0.11/0.00 GiB. Only lint-level edits (clippy casts and type aliases in `tools/recipe`, `distro/builder`, `testing/install-tests`) were made after the build. The ISOs were not re-verified for them.
 
 Release folders ready (unsigned, nothing uploaded): `.artifacts/out/levitate/releases/release/A1dxUUdTNMkuVDDA/` and `.artifacts/out/acorn/releases/release/A1e8E8G9C6alXhDL/`, each with the ISO, its `.sha512`, `base`/`boot`/`recipes` archives, five `parts-*.tar.zst`, `SOURCES.txt` and `release.json` (version 1.0, serial 1). The website's release notes are in `docs/website/src/releases/`.
 
@@ -364,3 +364,38 @@ it only where it says so.
 8. **Launch:** website P0, screenshots of both desktops light and dark from
    the step 3 images, release notes with the known limits, legal pages, tag,
    publish, announce (A4, A6, Gate C).
+
+## Known issue on 1.0 systems: group files upstream dropped
+
+LevitateOS 1.0 and AcornOS 1.0 install a group (`printing`, `audio`, ...) from its pinned URLs. Alpine deletes superseded builds from a branch, so on AcornOS 1.0 some of those URLs already answer 404 (23 on 2026-12-07); Fedora's release tree moves to the archive host at Fedora 45's end of life. The 1.0 Recipe has no mirror fallback (`release-engineering.md` section 13), and 1.0's release recipes carry the old URLs. Two routes reach these systems. Both are checked in VMs first (scenarios `release-1.0-cache-workaround` and `late-update-from-1.0`); publish them on both 1.0 release pages as a known issue once they pass (D9, D13 of the design).
+
+**Now, without an update.** Every system group's pins are in the signed parts of the release the machine runs. As root, with the category that holds the group (`recupdate fetch-parts --list` shows them; `printing` is in `system`):
+
+```sh
+recupdate fetch-parts --list            # shows each category part and its size
+RECUPDATE_RECIPE_CACHE_DIR=/var/cache/recipe-parts recupdate fetch-parts --categories system
+RECIPE_CACHE_DIR=/var/cache/recipe-parts recipe --system install printing
+rm -rf /var/cache/recipe-parts           # the cache is not needed afterwards
+```
+
+`fetch-parts` checks the release signature and each part's hash; Recipe checks each file by its pin. `/var` is used because `/usr` is read-only on A/B installs. This is command-line only: the GUI's pkexec path does not pass the variable. On AcornOS it covers every system group; on LevitateOS, the default set. After the `rm`, recupdate's record `/var/cache/recupdate/parts/1/parts-<category>.done` stays, so running the workaround again for another group of the same category unpacks nothing; remove that record first (`rm /var/cache/recupdate/parts/1/parts-system.done`).
+
+**A late update from 1.0.** The update runs the booted 1.0 Recipe, which has no mirror. If upstream dropped a file the new release pins before a 1.0 system updates, `recab update` (or `recupdate apply`) stops at step 3 and leaves the booted root unchanged. The remedy, as root (`<serial>` is the folder `recupdate fetch` printed, `<os>` is `levitateos` or `acornos`). `RECUPDATE_RELEASE_FILE` is needed because the 1.0 `fetch-parts` otherwise accepts only the serial the system was built from:
+
+```sh
+cd /var/cache/recupdate/<serial>
+for part in $(grep -o '"parts-[^"/.]*"' release.json | tr -d '"' | sort -u); do
+  curl -fL -o "$part.tar.zst" "https://github.com/LevitateOS/releases/releases/download/<os>-<serial>/$part.tar.zst"
+done
+RECUPDATE_RELEASE_FILE=/var/cache/recupdate/<serial>/release.json \
+  RECUPDATE_RECIPE_CACHE_DIR=/var/cache/recipe-parts \
+  recupdate fetch-parts --from /var/cache/recupdate/<serial>
+RECIPE_CACHE_DIR=/var/cache/recipe-parts recab update      # or recupdate apply on a mutable install
+rm -rf /var/cache/recipe-parts
+```
+
+A 1.0 base has no `gh`; the loop downloads each part `release.json` lists (`parts-<category>.tar.zst`) with curl. Without curl, the same loop with `wget -O "$part.tar.zst" "<the same URL>"` in place of the curl line does it.
+
+Once a system runs a release with the mirror Recipe, later updates and group installs fall back to the mirror by themselves.
+
+**Rebuilding 1.0 from the repository.** Check out the commit a 1.0 release was built from (the tags `levitateos-1.0` and `acornos-1.0`, D12) in a worktree, run `cargo xtask mirror fetch --repo <worktree>` from the current checkout, then build in the worktree: the 1.0-era builder reads its store first and never needs the dead URLs.

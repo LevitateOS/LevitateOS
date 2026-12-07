@@ -15,10 +15,40 @@ fn agent() -> ureq::Agent {
         .build()
 }
 
+/// A download that did not happen: the server answered an error status, or could not be
+/// reached at all. Callers tell "offline" from "the file failed to verify" by this type.
+#[derive(Debug)]
+pub enum NetError {
+    Status { url: String, code: u16 },
+    Transport { url: String, text: String },
+}
+
+impl std::fmt::Display for NetError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            NetError::Status { url, code } => write!(f, "{url} answered HTTP status {code}"),
+            NetError::Transport { url, text } => write!(f, "cannot reach {url}: {text}"),
+        }
+    }
+}
+
+impl std::error::Error for NetError {}
+
+/// The download failure in `error`'s chain, if the error is one.
+pub fn net_error(error: &anyhow::Error) -> Option<&NetError> {
+    error.chain().find_map(|e| e.downcast_ref::<NetError>())
+}
+
 fn describe(error: ureq::Error, url: &str) -> anyhow::Error {
     match error {
-        ureq::Error::Status(code, _) => anyhow::anyhow!("{url} answered HTTP status {code}"),
-        other => anyhow::anyhow!("cannot reach {url}: {other}"),
+        ureq::Error::Status(code, _) => anyhow::Error::new(NetError::Status {
+            url: url.to_owned(),
+            code,
+        }),
+        other => anyhow::Error::new(NetError::Transport {
+            url: url.to_owned(),
+            text: other.to_string(),
+        }),
     }
 }
 

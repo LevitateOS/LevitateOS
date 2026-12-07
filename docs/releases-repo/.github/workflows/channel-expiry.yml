@@ -1,0 +1,47 @@
+# Weekly reminder: fails when a channel expires within 10 days, so GitHub emails the owner.
+# It only reads channels/<os>/stable.json; it builds, signs and writes nothing.
+# The fix is `cargo xtask release refresh all` on the owner's machine (docs/release-keys.md).
+name: channel-expiry
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  expiry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Days left on each channel
+        run: |
+          set -eu
+          now=$(date -u +%s)
+          failed=0
+          found=0
+          for file in channels/*/stable.json; do
+            [ -e "$file" ] || continue
+            found=1
+            os=$(basename "$(dirname "$file")")
+            expires=$(jq -r '.channel.expires // empty' "$file")
+            if [ -z "$expires" ]; then
+              echo "::error::$os: stable.json has no channel.expires; systems report it as stale. Run: cargo xtask release refresh $os"
+              failed=1
+              continue
+            fi
+            until=$(date -u -d "$expires" +%s)
+            days=$(( (until - now) / 86400 ))
+            echo "$os: expires $expires, $days day(s) left"
+            if [ "$days" -lt 10 ]; then
+              echo "::error::$os: $days day(s) left on the channel. Run: cargo xtask release refresh all"
+              failed=1
+            fi
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "no channels/*/stable.json yet; nothing to check"
+          fi
+          exit "$failed"

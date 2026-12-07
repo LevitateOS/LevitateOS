@@ -76,10 +76,10 @@ bad = "#F0A497"
 recipe_script = "distro/builder/os-recipes/alpine-live-source-rootfs.rhai"
 preseed_recipe_script = "distro/builder/os-recipes/alpine-preseed-source-assets.rhai"
 
-# What the rootfs takes from Alpine's v3.24 branch; `cargo xtask base lock
+# What the rootfs takes from Alpine's v3.25 branch; `cargo xtask base lock
 # acorn` locks it with every dependency.
 [sources.rootfs_source.base]
-release = "v3.24"
+release = "v3.25"
 signing_key = "keys/alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub"
 packages = [
   "alpine-baselayout",

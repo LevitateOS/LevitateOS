@@ -171,7 +171,8 @@ In source, unbuilt:
   manifest per release, `recupdate` (check, download, daily notice), `recab
   update` for A/B installations, `recupdate apply` and the Updater app for
   mutable ones, "Check for updates" in every app, and
-  `cargo xtask release keygen|sign|publish`. The base is an entry Recipe owns,
+  `cargo xtask release publish|refresh|status|resign|revoke` with the signer
+  `levitate-release-key` ([`docs/release-keys.md`](docs/release-keys.md)). The base is an entry Recipe owns,
   and system groups change only with a release.
 - Steam for LevitateOS (`steam`, with the 32-bit libraries in `lib32`).
 - A `codecs` recipe for LevitateOS (the full FFmpeg codec library; written 2026-11-16, never run).

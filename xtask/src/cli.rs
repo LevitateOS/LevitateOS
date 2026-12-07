@@ -180,9 +180,10 @@ pub struct Cli {
 #[derive(Subcommand)]
 pub enum Cmd {
     /// `release recipe` builds the standalone Recipe release (see `release recipe --help`);
-    /// `release keygen|sign|publish` sign and publish the system release that
-    /// `build release <distro>` wrote next to its ISO, `release site` records it in the
-    /// website's data file (see `release --help`).
+    /// `release publish|refresh|status|resign|revoke` sign (through the installed
+    /// levitate-release-key) and publish the system release that `build release <distro>`
+    /// wrote next to its ISO, `release site` records it in the website's data file (see
+    /// `release --help`).
     #[command(disable_help_flag = true)]
     Release {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
@@ -226,6 +227,13 @@ pub enum Cmd {
     Base {
         #[command(subcommand)]
         what: BaseCmd,
+    },
+
+    /// The LevitateOS mirror of pinned files (GitHub release assets in LevitateOS/mirror):
+    /// check it, upload what it lacks, or fill a tree's builder store from it.
+    Mirror {
+        #[command(subcommand)]
+        what: MirrorCmd,
     },
 
     /// Run automated scenarios; results are cached per input (--force reruns).
@@ -354,6 +362,33 @@ pub enum BaseCmd {
 }
 
 #[derive(Subcommand)]
+pub enum MirrorCmd {
+    /// Ask the mirror for every pinned file (locks, pins, allowed SOURCES); exit 1 if one is missing.
+    Check {
+        /// The tree whose locks and pins to check (default: this checkout).
+        #[arg(long)]
+        repo: Option<PathBuf>,
+        /// Also ask each pinned URL and report the ones upstream no longer serves.
+        #[arg(long)]
+        upstream: bool,
+        /// Another mirror base (default: https://github.com/LevitateOS/mirror/releases/download).
+        #[arg(long, value_name = "BASE")]
+        mirror: Option<String>,
+    },
+    /// Upload every pinned file the mirror lacks, from the builder store, upstream or the release parts.
+    Sync,
+    /// Fill PATH/.artifacts/store/sha256 from the mirror with the files PATH's locks and pins name.
+    Fetch {
+        /// The tree to fill, e.g. a worktree of an old release's commit.
+        #[arg(long)]
+        repo: PathBuf,
+        /// Another mirror base (default: https://github.com/LevitateOS/mirror/releases/download).
+        #[arg(long, value_name = "BASE")]
+        mirror: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
 pub enum BuildCmd {
     /// A release product's ISO (one subcommand per release product).
     #[command(flatten)]
@@ -393,6 +428,17 @@ pub struct ProductBuild {
     /// Compile our own tools and the TUI binary instead of reusing or downloading
     /// prebuilts (an exact build does so anyway).
     pub no_prebuilt: bool,
+    /// `build release --allow-dirty`: build the release from a tree with uncommitted changes;
+    /// its manifest records `"dirty": true`.
+    pub allow_dirty: bool,
+}
+
+/// The `--allow-dirty` flag of every product build (only the release product checks the tree).
+fn allow_dirty_arg() -> Arg {
+    Arg::new("allow_dirty")
+        .long("allow-dirty")
+        .action(clap::ArgAction::SetTrue)
+        .help("Release build: go on from a tree with uncommitted changes; the manifest records \"dirty\": true")
 }
 
 /// The `--exact` flag of every product build.
@@ -437,6 +483,7 @@ impl FromArgMatches for ProductBuild {
             distros: DistroSelection::from_arg_matches(sub)?,
             exact: sub.get_flag("exact"),
             no_prebuilt: sub.get_flag("no_prebuilt"),
+            allow_dirty: sub.get_flag("allow_dirty"),
         })
     }
 
@@ -453,6 +500,7 @@ impl Subcommand for ProductBuild {
                 DistroSelection::augment_args(Command::new(product.name()))
                     .arg(exact_arg())
                     .arg(no_prebuilt_arg())
+                    .arg(allow_dirty_arg())
                     .about(product_about(product))
                     .long_about(None),
             )
@@ -640,6 +688,10 @@ pub struct TestArgs {
     /// scenarios boot (other-root needs ab).
     #[arg(long, value_enum, default_value_t = recpart::InstallMode::Ab)]
     pub mode: recpart::InstallMode,
+    /// The published release `update` installs and updates from, as <os>-<serial> (the
+    /// GitHub release name, e.g. acornos-1); default: serial 1 and the channel's serial.
+    #[arg(long, value_name = "OS-SERIAL")]
+    pub from_release: Option<String>,
     #[command(flatten)]
     pub boot: BootArgs,
 }
@@ -652,6 +704,20 @@ pub enum CheckCmd {
         /// Rewrite snapshots from what the apps render now.
         #[arg(long)]
         bless: bool,
+    },
+    /// A signed release against the keys the oldest systems in use trust: the bases of
+    /// serial 1 and of the serial the public channel names (published releases, downloaded
+    /// once into .artifacts/releases-cache).
+    TrustPath {
+        #[arg(value_parser = DistroParser)]
+        distro: Distro,
+        /// The release folder: release.json and release.json.sig.
+        #[arg(long, value_name = "DIR")]
+        dir: PathBuf,
+        /// Accept that the systems on this published serial cannot verify the release (a key
+        /// withdrawn on purpose); repeat for more.
+        #[arg(long, value_name = "SERIAL")]
+        break_trust_of: Vec<u64>,
     },
 }
 

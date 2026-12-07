@@ -1,0 +1,37 @@
+# The LevitateOS mirror: GitHub release assets in LevitateOS/mirror, one per
+# pinned file, at https://github.com/LevitateOS/mirror/releases/download/
+# sha256-<first two hex digits>/<sha256>. Recipe falls over to it when a pinned
+# URL no longer serves its file (tools/recipe/README.md, "Mirror").
+# `cargo xtask mirror check|sync|fetch` keeps it complete.
+#
+# The mirror holds every file whose digest appears in
+#   - any distro/builder/os-recipes/sources/*-lock.rhai, and
+#   - any recipes/*.pins line, in every section,
+# plus the `url` SOURCES of the recipes listed below.
+#
+# Files the project mirror holds besides every lock and pins file.
+# Never add codecs, steam, antigravity, muse or the AI tools (claude-code,
+# codex, opencode, pi): their terms (or patents) do not let LevitateOS
+# redistribute them. A free-looking licence is not enough: codecs is GPL but
+# patent-encumbered.
+[sources]
+allow = [
+    "gxx",
+    "bat",
+    "btop",
+    "cmake",
+    "delta",
+    "eza",
+    "fd",
+    "fzf",
+    "gh",
+    "go",
+    "jq",
+    "micro",
+    "ninja",
+    "python",
+    "rclone",
+    "ripgrep",
+    "uv",
+    "zoxide",
+]
