@@ -78,3 +78,15 @@
 	path = tools/reclogin
 	url = https://github.com/LevitateOS/reclogin.git
 	branch = main
+[submodule "tools/recupdate"]
+	path = tools/recupdate
+	url = https://github.com/LevitateOS/recupdate.git
+	branch = main
+[submodule "tools/release-key"]
+	path = tools/release-key
+	url = https://github.com/LevitateOS/release-key.git
+	branch = main
+[submodule "tools/recboot"]
+	path = tools/recboot
+	url = https://github.com/LevitateOS/recboot.git
+	branch = main

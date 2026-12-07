@@ -1,8 +1,0 @@
-# The boot loaders LevitateOS and AcornOS have shipped, one per line:
-#   <sha256> <os-release ID> <release> <file> <version>
-# recboot counts a loader file on the ESP as its own when its SHA-256 is here
-# for the running OS (or it is the current or .previous loader in EFI/<ID>/).
-# The list only grows: the release step refuses a release whose loader is not
-# here, and says which line to add.
-f76c37a5a2e587a29a352be16aabf04b78f5b94b47c49da5c29feadaed22473a levitateos 1.0 systemd-bootx64.efi 262.1-1.fc45
-981b183d659e2a8456017a552ab88f2063506b62e2c0d11ae82d29b96aae3302 acornos 1.0 systemd-bootx64.efi 260.2-0
