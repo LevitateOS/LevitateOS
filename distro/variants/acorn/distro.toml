@@ -15,6 +15,7 @@ os_version = "1.0"
 # release's notes. docs/release-engineering.md, section 2.
 release_serial = 1
 release_notes = "https://levitateos.org/releases/acornos/1.0"
+home_url = "https://levitateos.org/acorn/"
 
 # The base facts this variant differs in (`distro_profile::Profile`). The
 # builder writes them into the image's /etc/os-release as REC_* fields, which
@@ -190,8 +191,8 @@ preseed_recipe_script = "distro/builder/os-recipes/alpine-desktop-preseed.rhai"
 # server and XLibre's libinput input driver from pinned source in the
 # apps-build root below, and the builder publishes their tree as the prebuilt
 # `display-server` (distro/builder/src/display_server.rs). The xlibre group
-# recipe carries only the server's run-time packages so far; the server
-# itself is not installed by any recipe yet. X.Org-built driver packages
+# recipe (recipes/xlibre.rhai) installs the server from the `display-server`
+# prebuilt together with its run-time packages. X.Org-built driver packages
 # (xf86-video-*, xf86-input-*) cannot be added (XLibre loads only modules built
 # for its own ABI), and keeping XLibre current is this project's job: the
 # source pins in the recipe are bumped for every XLibre point release, each

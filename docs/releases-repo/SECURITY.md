@@ -8,7 +8,12 @@ The latest release of each operating system is supported. The first releases (1.
 
 ## Reporting a vulnerability
 
-Report it privately through GitHub's private vulnerability reporting for LevitateOS/LevitateOS: open the **Security** tab of https://github.com/LevitateOS/LevitateOS and choose **Report a vulnerability**. Please do not open a public issue for a security problem, and do not report one here.
+Report it privately, in one of two ways:
+
+- GitHub's private vulnerability reporting for LevitateOS/LevitateOS: open the **Security** tab of https://github.com/LevitateOS/LevitateOS and choose **Report a vulnerability** (https://github.com/LevitateOS/LevitateOS/security/advisories/new). This needs a GitHub account.
+- E-mail to security@levitateos.org. No account is needed.
+
+Please do not open a public issue for a security problem, and do not report one here.
 
 Include the release (version and file), what you did, what you expected, what happened, and the smallest steps that reproduce it. If you found a file here that does not match its published hash or signature, say which file and what you compared.
 

@@ -36,7 +36,8 @@ Marks: `[x]` done (committed, unbuilt), `[ ]` to do, **L** LevitateOS,
 
 - [x] **L A** Firmware is in both base locks (2026-11-10, builder `59e7065`):
   graphics, Wi-Fi, Bluetooth and laptop audio (`alsa-sof-firmware` on L,
-  `sof-firmware` on A). AcornOS leaves NVIDIA's firmware out on purpose.
+  `sof-firmware` on A). NVIDIA's firmware is in both base locks, for
+  nouveau (see below).
 - [ ] **L A** CPU microcode is in neither image: nothing puts it in front of
   the initramfs yet (recinit / recuki).
 - [x] **L A** recstrap's free space: the 2 GiB floor stays as the check before

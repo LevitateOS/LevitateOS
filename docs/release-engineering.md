@@ -1,9 +1,11 @@
 # Releases and updates
 
 Status: approved by the owner on 2026-11-15 (the decisions are in section 8).
-Nothing here is built. It answers `docs/product-handoff.md` §2.10 ("one
-release-engineering track for all updates"). Building starts after the §2.4
-work (shipped software installed through Recipe) is finished.
+Built and published: LevitateOS 1.0 and AcornOS 1.0 (2026-11-18), with
+recupdate, `recab update`, `cargo xtask release publish` and the release
+channel. Never run by an automated test: `recab update`, `recupdate apply`
+and the Updater. It answers `docs/product-handoff.md` §2.10 ("one
+release-engineering track for all updates").
 
 ## 1. What a release is
 
