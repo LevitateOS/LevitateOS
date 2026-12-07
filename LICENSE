@@ -17,6 +17,13 @@ GPL-3.0, LGPL-2.1) are in the LICENSES/ folder.
 This includes:
   - Rust crates (distro/*, tools/*, testing/*, xtask)
   - TypeScript packages (docs/content, docs/website, tools/tui/*)
+  - The Qt desktop apps (tools/gui, LevitateOS/desktop-apps), which link Qt 6
+    (LGPL-3.0-only) dynamically
+  - The recipe catalog (recipes, LevitateOS/recipes); the `license` field in a
+    recipe names the licence of the program it installs, not of the recipe
+
+The names "LevitateOS" and "AcornOS" and their logos are not covered by
+these licences; see TRADEMARKS.md.
 
 Contributions are accepted under the same dual license (inbound = outbound).
 
