@@ -429,7 +429,9 @@ Design: `docs/production-readiness-designs/04-source-and-licence-compliance.md`.
   of every locked RPM (signature checked; an unsigned Koji copy is accepted after the NEVR check and recorded as
   `"signature": "none"`), one deterministic `.src.tar` per Alpine origin (the aports folder at the commit its
   `.PKGINFO` names plus every distfile its APKBUILD lists, checked against the APKBUILD's SHA-512;
-  `os-recipes/aports-source-list.rhai` evaluates the APKBUILD with no network), the kernel tarball, the busybox and
+  `os-recipes/aports-source-list.rhai` evaluates the APKBUILD with no network; a distfile whose published tarball
+  was regenerated (the same unpacked tree, other bytes) is accepted only through a dated exception naming the exact
+  file and both SHA-512s, recorded in `sources.json` and noted in `SOURCES.txt`), the kernel tarball, the busybox and
   musl tarballs of the initramfs busybox, the Rocky source RPMs and Rust source of Recipe's runtime images, the
   source of the Bun runtime the terminal apps' binary links (Bun at its pinned tag; the oven-sh/WebKit commit Bun
   pins; every static dependency Bun pins in `scripts/build/deps/*.ts`; the ICU release named in WebKit's
