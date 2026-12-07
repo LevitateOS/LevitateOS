@@ -23,24 +23,24 @@ On 2026-12-07 the owner paused new topics: the in-flight ones (04, 09, 10, 11, 1
 | 01 Per-machine state | done | 44047d9d | |
 | 02 Release key and channel trust | done | 44047d9d | switch to the encrypted signer after 1.1 |
 | 03 Security update process | part | 44047d9d (phase 1 and X1) | phases 2–3 not started |
-| 04 Source and licence compliance | done | wave 2 commit | LevitateOS/sources creation, collection and the 1.0 backfill wait for a go |
+| 04 Source and licence compliance | done | c7dc7805 | LevitateOS/sources creation, collection and the 1.0 backfill wait for a go |
 | 05 Durable pinned inputs | done | 44047d9d | mirror sync of the new pins waits for a go |
 | 06 Repo licences and trademark | done | 9f8925f9, 44047d9d | rec-apps PLACED rows wait for the prebuilt republish |
 | 07 Recipe catalog trust | not started | | |
 | 08 Standalone Recipe | not started | | |
-| 09 Recipe root safety | done | wave 2 commit (Ginux fork 9a7f723e) | — |
-| 10 Guest and login security | done | wave 2 commit | login-screen PLACED row held until the login-screen prebuilt republish; D3 release-notes line open |
-| 11 Live media without test hooks | done | wave 2 commit | kernel republish for the fonts waits for a go |
-| 12 UEFI boot chain and Secure Boot | part | wave 2 commit (phase 1) | phase 2 (signing) not started |
+| 09 Recipe root safety | done | c7dc7805 (Ginux fork 9a7f723e) | — |
+| 10 Guest and login security | done | c7dc7805 | login-screen PLACED row held until the login-screen prebuilt republish; D3 release-notes line open |
+| 11 Live media without test hooks | done | c7dc7805 | kernel republish for the fonts waits for a go |
+| 12 UEFI boot chain and Secure Boot | part | c7dc7805 (phase 1) | phase 2 (signing) not started |
 | 13 Disk encryption | not started | | |
-| 14 A/B rollback robustness | done | wave 2 commit | ab-lock lingering-process step open; release-notes line for mixed 1.0/1.1 roots |
+| 14 A/B rollback robustness | done | c7dc7805 | ab-lock lingering-process step open; release-notes line for mixed 1.0/1.1 roots |
 | 15 Mutable updates and the Updater | not started | | |
-| 16 Installer flow safety | part | 44047d9d (resumable recsetup, equal A/B slots, guards); wave 2 commit (recab parts) | boot-setup TUI step (OS-07) not started |
+| 16 Installer flow safety | part | 44047d9d (resumable recsetup, equal A/B slots, guards); c7dc7805 (recab parts) | boot-setup TUI step (OS-07) not started |
 | 17 Disk sizing, swap, TRIM | not started | | |
 | 18 Hardware enablement | not started | | |
 | 19 Kernel and MAC hardening | not started | | |
 | 20 Languages and accessibility | not started | | |
-| 21 Testing and CI | part | wave 2 commit (parts 2, 4, 3) | minor follow-ups in carry-over; parts 1, 5, 6 not started |
+| 21 Testing and CI | part | c7dc7805 (parts 2, 4, 3) | minor follow-ups in carry-over; parts 1, 5, 6 not started |
 | 22 Qt apps and privileged processes | not started | | |
 | 23 Recdirstat correctness | not started | | |
 | 24 recab contract and stand-in overrides | done | f12d95e1 | |
