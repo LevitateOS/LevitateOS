@@ -256,7 +256,9 @@ not lower than the installed one.
 
 `recab update [--json]`: root, A/B only: `recupdate fetch`, `recab copy`,
 Recipe applies the release to the other root, boot files for the other root's
-entry, `recab boot-other`.
+entry, `recab boot-other`. It finds `recupdate` and `recipe` on `PATH` before
+anything starts, runs them by the paths found and takes no program overrides
+(tools/recab REQ-7).
 
 Recipe: `recipe --system [--root DIR] apply-release <fetched release folder>`.
 It replaces the entry `base` from `base.tar.zst`, installs the release's
