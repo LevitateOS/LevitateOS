@@ -1,6 +1,42 @@
 # Production readiness designs
 
-This folder holds design notes only. Nothing in it is built. Nothing was booted, run or committed for it. The notes are dated 2026-12-07. They answer the production readiness audit, [../production-readiness-audit.md](../production-readiness-audit.md), which lists 173 findings. There is one note per topic, 27 in all. Each note reads the code as it is today and cites file and line. An independent Opus reviewer checked each design against the code. Then the designer revised the note. Every note now ends with a "Review response" section. Its "Owner decisions" section was updated in the same pass. The owner answers the decisions below before any topic is built.
+This folder holds design notes only. Nothing in it is built. Nothing was booted, run or committed for it. The notes are dated 2026-12-07. They answer the production readiness audit, [../production-readiness-audit.md](../production-readiness-audit.md), which lists 173 findings. There is one note per topic, 27 in all. Each note reads the code as it is today and cites file and line. An independent Opus reviewer checked each design against the code. Then the designer revised the note. Every note now ends with a "Review response" section. Its "Owner decisions" section was updated in the same pass.
+
+**All decisions are taken.** On 2026-12-07 the owner accepted every recommended answer, X1 route (a) included. The two conflicts are settled below. The owner's stage-0 steps were all done before 2026-12-07.
+
+## Implementation status
+
+One row per topic. The lead updates a row when a topic's work is committed.
+
+| topic | status | commits |
+|---|---|---|
+| 01 Per-machine state | not started | |
+| 02 Release key and channel trust | not started | |
+| 03 Security update process | not started | |
+| 04 Source and licence compliance | not started | |
+| 05 Durable pinned inputs | not started | |
+| 06 Repo licences and trademark | not started | |
+| 07 Recipe catalog trust | not started | |
+| 08 Standalone Recipe | not started | |
+| 09 Recipe root safety | not started | |
+| 10 Guest and login security | not started | |
+| 11 Live media without test hooks | not started | |
+| 12 UEFI boot chain and Secure Boot | not started | |
+| 13 Disk encryption | not started | |
+| 14 A/B rollback robustness | not started | |
+| 15 Mutable updates and the Updater | not started | |
+| 16 Installer flow safety | not started | |
+| 17 Disk sizing, swap, TRIM | not started | |
+| 18 Hardware enablement | not started | |
+| 19 Kernel and MAC hardening | not started | |
+| 20 Languages and accessibility | not started | |
+| 21 Testing and CI | not started | |
+| 22 Qt apps and privileged processes | not started | |
+| 23 Recdirstat correctness | not started | |
+| 24 recab contract and stand-in overrides | not started | |
+| 25 Docs, website, security reporting | not started | |
+| 26 Catalog gaps | not started | |
+| 27 User data backup | not started | |
 
 ## Topics
 
@@ -11,9 +47,9 @@ This folder holds design notes only. Nothing in it is built. Nothing was booted,
 | 01 | [Per-machine state on A/B, protecting the other root](01-per-machine-state.md) | LEV-01, ACO-03, RAB-01, OS-23, LEV-08, OS-26, RAB-09, RAB-13 | blocker | L | fable | 21 / 0 (2 in part), two reviewers | Needs X1. First update runs 1.0 code. fstab sharing (D5) waits for a boot test. |
 | 02 | [Release key, backup key, revocation, channel freshness](02-release-key-and-channel-trust.md) | OS-01, LEV-04, OS-10, LEV-09, OS-28, OS-27, OS-29 | blocker | L | opus | 9 / 0 | 1.0 trusts only key `2026-11` until it updates. A fake passphrase prompt is only fixed by a hardware token. |
 | 03 | [Security update process, support period, AcornOS update path](03-security-update-process.md) | ACO-01, LEV-03, ACO-04, ACO-07, OS-13, REC-08, X-01 | blocker | L (phase 1 M–L) | opus | 12 / 0 | Whether 1.0 code can do the first update is known only after the `update` scenario. |
-| 04 | [GPL corresponding source and licence notices](04-source-and-licence-compliance.md) | OS-02, ACO-02, ACO-06, LEV-15, REC-19, REC-39 | blocker | L (XL if Rocky images need more) | opus | 8 / 0 (1 in part) | 1.0 busybox config cannot be recovered. Licensing review not yet arranged. |
+| 04 | [GPL corresponding source and licence notices](04-source-and-licence-compliance.md) | OS-02, ACO-02, ACO-06, LEV-15, REC-19, REC-39 | blocker | L (XL if Rocky images need more) | opus | 8 / 0 (1 in part) | 1.0 busybox config cannot be recovered. |
 | 05 | [Durable pinned inputs (mirror, Koji, retired URLs, TOFU)](05-durable-pinned-inputs.md) | ACO-05, REC-07, REC-22, REC-35, REC-40 | high | L | opus | 8 / 0 | The 1.0 Recipe has no mirror; late 1.0 updates need a manual remedy. muse and antigravity stay TOFU. |
-| 06 | [Licence files for desktop-apps and recipes; trademark](06-repo-licences-and-trademark.md) | REC-11, RAB-04, X-10, RDS-02 (licence half) | high | S (a rename would be XL) | sonnet | 4 / 0 | Trademark search not done. recab-gui and updater-gui `--help` line needs X1. |
+| 06 | [Licence files for desktop-apps and recipes; trademark](06-repo-licences-and-trademark.md) | REC-11, RAB-04, X-10, RDS-02 (licence half) | high | S (a rename would be XL) | sonnet | 4 / 0 | 06.6 follows the trademark search result. recab-gui and updater-gui `--help` line needs X1. |
 | 07 | [Recipe catalog trust (seals, rollback floor, warnings)](07-recipe-catalog-trust.md) | REC-01, REC-02, REC-23, REC-24, REC-43 | high | L | opus | 10 / 0 | A server attacker can freeze clients for up to the seal lifetime. |
 | 08 | [Standalone Recipe: signed packages, installer, updates, sudoers](08-standalone-recipe-distribution.md) | OS-11, REC-03, REC-04, REC-12, REC-17, REC-18, REC-29, REC-31, REC-34 | high | L | opus | 10 / 0 | 0.2.0 users must re-run the installer. No native package signatures. |
 | 09 | [Recipe root-run safety (symlinks, journal, receipts, Ginux limits)](09-recipe-root-safety.md) | REC-06, REC-14, REC-15, REC-16, REC-20, REC-28, REC-30 | high | L | opus | 11 / 0 | First update has no journal. Network per port and shared uid are accepted non-boundaries. |
@@ -32,7 +68,7 @@ This folder holds design notes only. Nothing in it is built. Nothing was booted,
 | 22 | [Qt apps: stopping pkexec runs, close during work, paths, schemas](22-gui-privileged-process-control.md) | REC-09, RDS-01, RDS-07, RAB-18, RAB-19, REC-37, REC-38 | high | L (near XL with its section 8) | sonnet | 8 / 0 | 1.0 apps run the first update with the old behaviour. No re-attach after a restart. |
 | 23 | [recdirstat correctness, safety and naming](23-recdirstat-correctness.md) | RDS-04, RDS-05, RDS-06, RDS-08, RDS-09, RDS-10, RDS-11, RDS-12, RDS-13, RDS-14, RDS-15, RDS-17 | medium | M | sonnet | 8 / 0 | Staleness signal on 1.0 installs needs X1 and 01. |
 | 24 | [recab contract docs and stand-in overrides](24-recab-contract-and-testing-hooks.md) | RAB-12, RAB-16 | low | S | sonnet | 6 / 0 | 1.0 recab keeps the overrides until X1. |
-| 25 | [Docs, release notes, website, security reporting](25-docs-website-truth.md) | OS-09, LEV-16, X-08, LEV-20, ACO-17, ACO-18, ACO-19, ACO-20, OS-43, REC-33, REC-41, REC-42 | high | M | sonnet | 9 / 0 | PVR and mailbox are owner actions. Recab app line needs X1. |
+| 25 | [Docs, release notes, website, security reporting](25-docs-website-truth.md) | OS-09, LEV-16, X-08, LEV-20, ACO-17, ACO-18, ACO-19, ACO-20, OS-43, REC-33, REC-41, REC-42 | high | M | sonnet | 9 / 0 | Recab app line needs X1. |
 | 26 | [Catalog gaps: everyday apps, NVIDIA, AI-tool self-update, NO_COLOR](26-catalog-gaps.md) | REC-21, REC-26, REC-32, REC-36 | medium | L | sonnet | 7 / 0 | NVIDIA driver waits for 19. Updated machines do not get new default apps by themselves. |
 | 27 | [User data backup](27-user-data-backup.md) | X-02 | medium | L (phase 1 M) | opus | 7 / 0 (1 in part) | System settings backup waits for 01. Live SQLite files can be copied half-written. |
 
@@ -40,7 +76,7 @@ Designers: fable 1 topic (01), opus 17 (02, 03, 04, 05, 07, 08, 09, 10, 12, 13, 
 
 ## Decision X1: shared programs on installed systems
 
-Answer this first. Thirteen decisions in the notes are this one question.
+**Decided 2026-12-07: route (a).** Thirteen decisions in the notes are this one question.
 
 **The fact.** recab, the Recab app (`recab-gui`) and the Updater app (`updater-gui`) are not in `base.tar.zst`. recsetup copies them from the live medium at install time: recab to `/usr/bin/recab` (`tools/recstrap/src/bin/recsetup/plan.rs:20-22`, `:626-640`), the Recab app from the A/B-only tree and the Updater from the mutable-only tree (`distro/contract/src/schema.rs:282-310`). The base never carries them, and `rec-apps` filters them out (`recipes/rec-apps.rhai:6-11`). So no update ever replaces them on an installed 1.0 system. Every recab fix in every topic, and every fix to those two apps, reaches 1.0 systems only by a reinstall today.
 
@@ -85,11 +121,13 @@ Topics 02, 04, 05, 07, 08, 09, 10, 11, 16, 18, 19, 21, 26 and 27 need no new rec
 
 ## Owner decisions
 
+**Decided.** On 2026-12-07 the owner accepted every "Rec." answer below, X1 route (a) included, and settled the two conflicts as written under "Conflicts". The list is kept as the record of what was decided.
+
 Answer by number, for example "02.4 yes" or "X1 (a)". "Rec." is the designer's recommended answer. "Flag" names a decision in another topic that this one depends on or conflicts with. Decisions marked **→ X1** are answered by X1. Gaps in the numbering are decisions the revision removed. The full text is in each note's "Owner decisions".
 
-### Conflicts to settle first
-- **04.1 / 04.2 / 05.1.** 04 wants sources in a GitHub repo `LevitateOS/sources` and the store shared with the pin mirror. 05 wants the pin mirror on R2 behind `mirror.levitateos.org`. One store cannot be both. Pick one host for both.
-- **04.13 / 11.3 / 16.6.** 04 deletes the 1.0 ISO and `boot.tar.zst` once serial 2 is stable. 11 keeps the 1.0 ISOs on the GitHub release, marked superseded. 16 removes them from the download page. Pick one fate for the 1.0 media.
+### Conflicts (settled 2026-12-07)
+- **04.1 / 04.2 / 05.1.** Settled: both the source store and the pin mirror are GitHub release assets in the LevitateOS org, with no R2. The sources stay in `LevitateOS/sources` (bucket releases plus `index.tsv`, as 04 designs it). The pin mirror is `LevitateOS/mirror` (releases `sha256-00` to `sha256-ff`, assets named by digest, as 05 now designs it). Both are filled from the same local builder store and uploaded the same way, as GitHub release assets with `gh`. 04 and 05 are edited to agree.
+- **04.13 / 11.3 / 16.6.** Settled: 04.13 wins. The 1.0 ISO and `boot.tar.zst` are withdrawn once 1.1 (serial 2) is on `stable`. 11.3 (keep the 1.0 ISOs marked superseded) and 16.6 (withdraw them from the download page later) give way to it: until the withdrawal, 11's notice and 16's website warning cover the 1.0 media; after it, the 1.0 media are gone from the GitHub release and the download page.
 
 ### 01 Per-machine state
 - **01.1** All of `/etc` is writable machine settings, shared by both roots through one overlay? Rec.: yes. If no, mutable becomes the default.
@@ -114,7 +152,7 @@ Answer by number, for example "02.4 yes" or "X1 (a)". "Rec." is the designer's r
 - **02.8** Root key may sign releases, for recovery only, offline? Rec.: yes.
 - **02.9** Refuse dirty trees, `--allow-dirty` recorded? Rec.: yes.
 - **02.10** Serial exactly old + 1, `--allow-serial-gap`? Rec.: yes.
-- **02.11** Remove release push rights from the shared `gh` login; publish with a scoped token? Rec.: yes. Owner action, stage 0.
+- **02.11** Remove release push rights from the shared `gh` login; publish with a scoped token? Rec.: yes. The owner's part is done; `release publish` using the scoped token is work.
 - **02.12** Revoke `2026-11` only on a sign of a leak or at 1.0 end of support? Rec.: yes.
 - **02.13** Override `--trust-revoked-key NAME`? Rec.: yes.
 
@@ -131,8 +169,8 @@ Answer by number, for example "02.4 yes" or "X1 (a)". "Rec." is the designer's r
 - **03.11** Serial 1 stays in the update test set until the first base move after v3.25 / Fedora 46? Rec.: yes.
 
 ### 04 Source and licence compliance
-- **04.1** Source store in a new public repo `LevitateOS/sources`? Rec.: yes. Flag: conflicts with 05.1.
-- **04.2** Mirror all sources and share the store with 05? Rec.: yes. Flag: 05.1.
+- **04.1** Source store in a new public repo `LevitateOS/sources`? Rec.: yes. Flag: was a conflict with 05.1; settled, both on GitHub.
+- **04.2** Mirror all sources and share the store with 05? Rec.: yes. Flag: 05.1; settled as one local store and one host, two repositories.
 - **04.3** Collect sources in every build, `--no-sources` for local builds? Rec.: yes.
 - **04.4** Busybox 1.37.x with musl from source, one binary for both OSes? Rec.: yes.
 - **04.5** AcornOS licence files from the source bundles? Rec.: yes.
@@ -141,12 +179,12 @@ Answer by number, for example "02.4 yes" or "X1 (a)". "Rec." is the designer's r
 - **04.8** Include Recipe's Rocky runtime images, listed from the image manifests? Rec.: yes.
 - **04.9** Backfill 1.0 with `SOURCES-MIRROR.txt` (edits published pages; needs a yes to push)? Rec.: yes.
 - **04.10** In-repo notice generator `notices.rs`? Rec.: yes.
-- **04.11** Licensing expert reviews the result? Rec.: yes; owner arranges who.
+- **04.11** Licensing expert reviews the result? Rec.: yes; owner arranges who. The owner has arranged the reviewer.
 - **04.12** Do not hold serial 2 or 1.1? Rec.: do not hold.
-- **04.13** Withdraw the 1.0 ISO and `boot.tar.zst` once serial 2 is stable; ask busybox.net for the config first? Rec.: yes. Flag: conflicts with 11.3.
+- **04.13** Withdraw the 1.0 ISO and `boot.tar.zst` once serial 2 is stable; ask busybox.net for the config first? Rec.: yes. Flag: 11.3 and 16.6 give way to it. busybox.net has been asked.
 
 ### 05 Durable pinned inputs
-- **05.1** Mirror host: R2 behind `mirror.levitateos.org`? Rec.: R2. Flag: 04.1.
+- **05.1** Mirror host: R2 behind `mirror.levitateos.org`? Rec.: R2. Flag: 04.1. **Settled otherwise:** GitHub release assets in `LevitateOS/mirror`, no R2.
 - **05.2** Mirror tried after upstream? Rec.: after.
 - **05.3** Allow list for catalog SOURCES; never codecs, steam, antigravity, muse, AI tools? Rec.: yes.
 - **05.4** Daily HEAD check? Rec.: yes.
@@ -156,8 +194,8 @@ Answer by number, for example "02.4 yes" or "X1 (a)". "Rec." is the designer's r
 - **05.8** Standalone Recipe uses the mirror by default? Rec.: yes.
 - **05.9** Publish the 1.0 workaround once scenario 4 passes? Rec.: yes.
 - **05.10** Never delete from the mirror? Rec.: never.
-- **05.11** Copy `.artifacts/store/sha256` to a second disk now; first `mirror sync` after 05.1? Rec.: yes, now.
-- **05.12** Owner tags the 1.0 build commits `levitateos-1.0`, `acornos-1.0`? Rec.: yes.
+- **05.11** Copy `.artifacts/store/sha256` to a second disk now; first `mirror sync` after 05.1? Rec.: yes, now. The copy is done; the first `mirror sync` is work.
+- **05.12** Owner tags the 1.0 build commits `levitateos-1.0`, `acornos-1.0`? Rec.: yes. Done.
 - **05.13** Publish the late-update remedy in the next release notes? Rec.: yes.
 
 ### 06 Repo licences and trademark
@@ -173,7 +211,7 @@ Answer by number, for example "02.4 yes" or "X1 (a)". "Rec." is the designer's r
 - **07.2** Maintainer seals locally, not CI? Rec.: yes.
 - **07.3** Seal lifetime 90 days (freeze window up to 90 days), CI warns at 21? Rec.: yes.
 - **07.4** Third-party sources need `--key` or `--unsigned`? Rec.: yes.
-- **07.5** Protect `master` of recipes against force push and deletion, org 2FA? Rec.: yes. Owner action, stage 0.
+- **07.5** Protect `master` of recipes against force push and deletion, org 2FA? Rec.: yes. Done.
 - **07.6** Refuse system-scope folders not owned by root, `--allow-unsafe-folder`? Rec.: yes.
 - **07.7** Never offer or run an older version as an update; `--allow-older`? Rec.: yes.
 - **07.8** GUI "Add a source" defaults to Only me? Rec.: yes.
@@ -215,7 +253,7 @@ Answer by number, for example "02.4 yes" or "X1 (a)". "Rec." is the designer's r
 ### 11 Live media
 - **11.1** Separate test initramfs; release `/init` has no injection code? Rec.: yes.
 - **11.2** sshd not enabled on release media? Rec.: yes.
-- **11.3** 1.0 ISOs: notice now, kept on GitHub marked superseded? Rec.: yes. Flag: conflicts with 04.13.
+- **11.3** 1.0 ISOs: notice now, kept on GitHub marked superseded? Rec.: yes. Flag: gives way to 04.13; the notice stays until the withdrawal.
 - **11.4** Terminus 16x32 at the next kernel bump, drop `video=` then? Rec.: yes. Flag: 03 kernel bump.
 - **11.5** Keep `console=ttyS0` with root autologin? Rec.: keep.
 - **11.6** Publish override `--allow-test-hooks`, recorded? Rec.: yes.
@@ -282,7 +320,7 @@ Answer by number, for example "02.4 yes" or "X1 (a)". "Rec." is the designer's r
 - **16.3** Override `--slot-b-erase <PARTUUID>`? Rec.: yes.
 - **16.4** Changed answers after an interruption: replace, passwords always run, residue refused? Rec.: yes.
 - **16.5** `list-disks` hides loops, marks the medium? Rec.: yes.
-- **16.6** Website warning now; withdraw 1.0 media from the download page later? Rec.: yes. Flag: 04.13, 11.3.
+- **16.6** Website warning now; withdraw 1.0 media from the download page later? Rec.: yes. Flag: gives way to 04.13; the withdrawal happens once 1.1 is on `stable`.
 - **16.7** `boot-setup` has the Services page? Rec.: yes.
 - **16.8** Overrides `--keep-earlier`, `--boot-unfinished`, `disk-plan --all`? Rec.: yes.
 
@@ -338,7 +376,7 @@ Answer by number, for example "02.4 yes" or "X1 (a)". "Rec." is the designer's r
 - **21.1** Nightly gate as a user timer in a separate worktree? Rec.: yes.
 - **21.2** Nightly when `main` moved, capped at 7 h; release level before publish and Saturdays? Rec.: yes.
 - **21.3** Publish refuses without a gate pass, `--allow-unverified`? Rec.: yes. Flag: 08.10.
-- **21.4** Two laptops (Intel, AMD) for full releases, one for relocks; owner names them? Rec.: yes. Owner action.
+- **21.4** Two laptops (Intel, AMD) for full releases, one for relocks; owner names them? Rec.: yes. Done: the owner named them.
 - **21.6** `cargo deny` advisories on push and nightly? Rec.: yes.
 - **21.7** Actions pinned by SHA, enforced by `cargo xtask check`? Rec.: yes.
 - **21.8** Keep Steam and codecs with a "not yet run on hardware" sentence? Rec.: yes.
@@ -382,7 +420,7 @@ Answer by number, for example "02.4 yes" or "X1 (a)". "Rec." is the designer's r
 - **25.1** Release notes as shared JSON, "tested" from run manifests? Rec.: yes.
 - **25.2** Dated "Known issues found after release" block? Rec.: yes.
 - **25.3** Daily check stays on, disclosed, `check = off` switch? Rec.: yes. Flag: 15.
-- **25.4** PVR on LevitateOS and recipe, plus `security@levitateos.org`? Rec.: both. Owner action.
+- **25.4** PVR on LevitateOS and recipe, plus `security@levitateos.org`? Rec.: both. Done.
 - **25.5** Serve the shippibility badge from levitateos.org? Rec.: yes.
 - **25.6** Keep `/etc/alpine-release`, no `ID_LIKE`? Rec.: yes.
 - **25.7** AcornOS `HOME_URL` = `/acorn/`? Rec.: yes.
@@ -391,7 +429,7 @@ Answer by number, for example "02.4 yes" or "X1 (a)". "Rec." is the designer's r
 - **25.10** Replace the 1.0 release bodies after 25.1 is built? Rec.: yes.
 - **25.11** Reword ACO-17 now, defer the watchdog? Rec.: yes. Same as 14.6.
 - **25.12** Privacy-host step in `cargo xtask check`? Rec.: yes.
-- **25.13** Delete the old "Boot to shell" release? Rec.: delete. Owner action.
+- **25.13** Delete the old "Boot to shell" release? Rec.: delete. Done: the owner handled it.
 - **25.14** Drop the Firefox homepage policy, keep the bookmark? Rec.: drop.
 - **25.15** → X1.
 
@@ -424,29 +462,30 @@ Answer by number, for example "02.4 yes" or "X1 (a)". "Rec." is the designer's r
 - **27.11** Refuse whole-home restore in a desktop session, `--even-in-session`? Rec.: yes.
 - **27.12** Headless timer and periodic script, both off? Rec.: yes.
 
-## Owner actions now (stage 0)
+## Owner actions (done)
 
-Only the owner can do these. None needs code. They can all happen today.
+The owner did all of these before 2026-12-07. Where a step leaves work for code, it is named.
 
-1. **Back up the release key** (02 Step 0). Write the seed of `release.key` on paper with its check value. Put a `gpg --symmetric` copy on two USB sticks in two places. Keep the plain file only until the signer lands.
-2. **Take release push rights off the shared login** (02.11). Remove write access to `LevitateOS/releases` from the everyday `gh` login that agent sessions use. Make a fine-grained token scoped to that one repository (contents and releases write), keep it encrypted next to the release key, and turn on branch protection for `main` there.
-3. **Enable private vulnerability reporting** (25.4) on `LevitateOS/LevitateOS` and `LevitateOS/recipe`. Check with `gh api repos/LevitateOS/<repo>/private-vulnerability-reporting`.
-4. **Set up `security@levitateos.org`** (25.4) through Cloudflare Email Routing, and send a test mail.
-5. **Trademark search** (06, part C). Search EUIPO eSearch, TMview and USPTO for "LevitateOS", "Levitate", "AcornOS" and "Acorn OS". Write down the result. 06.6 depends on it.
-6. **Protect `master` of LevitateOS/recipes** against force push and deletion, and require org 2FA (07.5).
-7. **Copy the builder store** `.artifacts/store/sha256` to a second disk (05.11). It is the only full copy of the dead Alpine files.
-8. **Tag the 1.0 build commits** `levitateos-1.0` and `acornos-1.0` (05.12). Find them from the build log or `recipes.revision` in each published `release.json`.
-9. **Arrange a licensing reviewer** (04.11) for the offer text, the `SOURCES.txt` layout and one AcornOS `INDEX.txt`.
-10. **Ask busybox.net** for the build config of the published 1.35.0 x86_64-musl binary (04, before 04.13).
-11. **Name the two test laptops**, one Intel and one AMD (21.4).
-12. **Delete the old "Boot to shell" v.0.1.0-alpha release** (25.13), if the owner agrees.
-13. **Publish the 1.0 notices** once their text is approved: the guest `guest = off` security notice (10), the live-media `BOOT_INJECT` notice (11), the root B `lsblk` warning (16), and the A/B `/etc` limit (01.7). These are website and release-page edits and need a yes to push.
+1. Release key backed up offline (02 Step 0).
+2. Scoped publish token made; the shared login's release rights removed (02.11). Work: `release publish` uses the scoped token.
+3. Private vulnerability reporting enabled (25.4).
+4. `security@levitateos.org` set up (25.4).
+5. Trademark search done (06, part C). 06.6 follows its result.
+6. `master` of LevitateOS/recipes protected; org 2FA required (07.5).
+7. Builder store `.artifacts/store/sha256` copied to a second disk (05.11). Work: the first `mirror sync` to `LevitateOS/mirror`.
+8. 1.0 build commits tagged `levitateos-1.0` and `acornos-1.0` (05.12). Work: `release publish` records and tags the commit from now on.
+9. Licensing reviewer arranged (04.11). Work: hand them the offer text, the `SOURCES.txt` layout and one AcornOS `INDEX.txt` once built.
+10. busybox.net asked for the 1.35.0 x86_64-musl build config (04).
+11. The two test laptops named, one Intel and one AMD (21.4).
+12. The old "Boot to shell" v.0.1.0-alpha release handled (25.13).
+
+Still open from the old list: **publish the 1.0 notices** (the guest `guest = off` notice from 10, the `BOOT_INJECT` notice from 11, the root B `lsblk` warning from 16, the A/B `/etc` limit from 01.7). Their text is work; pushing the website and release-page edits needs a yes.
 
 ## Order of work
 
 Each note's Dependencies section gives the edges below. Topics in the same wave can run in parallel. Within a wave, the first named items feed the later ones.
 
-**Before wave 1.** Stage 0 above. Decide X1 and the two conflicts (04.1/05.1, 04.13/11.3).
+**Before wave 1.** Done: the owner's steps, X1 (route (a)) and the two conflicts (04.1/05.1, 04.13/11.3/16.6).
 
 **Wave 1: the blockers, all in parallel.**
 - **02** release key: the signer, offline flow, revocation and channel rules. 1.1 must still be signed by `2026-11`.
@@ -487,19 +526,19 @@ What each topic leaves only partly solved, and what the release notes must say m
 - **01.** Needs X1, or nothing reaches 1.0 A/B. The 1.0 previous root keeps a read-only `/etc` and accepts the passwords of the update day. fstab sharing waits for a boot test. Notes: A/B `/etc` edits go through the other root; do not run `recab update` twice before restarting; after going back to 1.0, pick only entries without "shipped settings".
 - **02.** A 1.0 machine trusts only `2026-11` until it applies 1.1; a leak before then needs a reinstall. A fake passphrase prompt stays possible until a hardware token. Notes and SECURITY.md: both facts, the cut-off date, and the bridge command.
 - **03.** Whether the 1.0 tools can do the first update is unknown until the `update` scenario runs. AcornOS 1.0 may miss notices (crond, no catch-up). Notes: the bridge procedure or the reinstall, whichever the scenario shows; "Check for updates" on AcornOS.
-- **04.** The 1.0 busybox config is not held. The Rocky images may make it XL. No licensing review yet. Notes: point at `SOURCES-MIRROR.txt`; say the 1.0 busybox config is not held.
+- **04.** The 1.0 busybox config is not held. The Rocky images may make it XL. The licensing reviewer reviews the built result. Notes: point at `SOURCES-MIRROR.txt`; say the 1.0 busybox config is not held.
 - **05.** The 1.0 Recipe has no mirror; a late first update can fail on dead pins. The workaround is CLI only. muse and antigravity stay TOFU. Notes: the workaround commands and the late-update remedy.
-- **06.** Trademark search not done; a conflict means an XL rename. The `--help` licence line in `recab-gui` and `updater-gui` needs X1. Notes: where the licences now are; the website licences page meanwhile.
+- **06.** The trademark search is done; 06.6 is decided on its result, and a rename would be XL. The `--help` licence line in `recab-gui` and `updater-gui` needs X1. Notes: where the licences now are; the website licences page meanwhile.
 - **07.** A server attacker can hold clients on an old seal for up to the seal lifetime. AcornOS waits for its update path; standalone users re-run the installer. Notes: say both; a 1.0 fallback root shows a keyed source file as unreadable.
 - **08.** 0.2.0 has no update command. No native package signatures; first install without OpenSSL needs the override. Notes and website: re-run the installer.
 - **09.** The first update has no journal. Per-port network and shared uid are accepted non-boundaries. Hosts without overlay run uncapped. Notes: run the update on mains power; if cut off, run `recupdate apply` again.
 - **10.** A rule added during a running guest session is not caught (needs root). Kiosks lose the guest after the update. Notes now: the `guest = off` security notice. Next release: the one-line guest-off note.
-- **11.** The 1.0 ISOs keep the `BOOT_INJECT` hook. A 1.0 install may lack `/run/sshd`. Notes and download page: the hook notice; the `/run/sshd` line if the scenario shows it is needed.
+- **11.** The 1.0 ISOs keep the `BOOT_INJECT` hook until they are withdrawn after 1.1 is on `stable` (04.13). A 1.0 install may lack `/run/sshd`. Notes and download page: the hook notice; the `/run/sshd` line if the scenario shows it is needed.
 - **12.** BIOS half of OS-05 deferred (12.9). LEV-07 only with phase 2, after 02 and 05. On A/B, RAB-11, RAB-14 and the private ESP need X1. A Windows fallback already overwritten cannot be restored automatically. Notes: "UEFI only", "Secure Boot not supported", the `bcdboot` command.
 - **13.** 1.0 systems are not encrypted by an update; it takes a reinstall. TPM2 waits for 12. Extra encrypted partitions are refused. Notes: disk encryption is not in 1.0; the reinstall and home-restore commands.
 - **14.** RAB-02 on the first hop is unprotected. No watchdog for hangs before the initramfs (14.6). A headless machine whose new failure is its network stays unreachable. Notes: "If the first start stops at an emergency shell, switch off and on."
 - **15.** The first update runs 1.0 code; the boot-time finish protects only from 1.1 on. The Updater fixes need X1. Notes: plug in, keep 6 GiB free, do not switch off, rerun `recupdate apply`, use the 1.1 medium rescue.
-- **16.** 1.0 ISOs keep the old guide and tools. Website now: check root B with `lsblk` before the boot step.
+- **16.** 1.0 ISOs keep the old guide and tools until they are withdrawn after 1.1 is on `stable` (04.13). Website now: check root B with `lsblk` before the boot step.
 - **17.** Disks under ~45 GiB cannot install 1.0 without the workaround. recab's space check and trim need X1. AcornOS waits for its update path. Notes and download page: the `--root-a-size-mb` workaround; manual zram lines for AcornOS.
 - **18.** 1.0 has no microcode until it updates. LevitateOS firmware updates and printer drivers need a manual group install. Notes: the `chmod 4755` lock-screen fix; `recipe --system install firmware-updates` and `printer-drivers`.
 - **19.** AcornOS has no MAC in 1.x. SELinux is permissive in its first release. No lockdown without Secure Boot. Notes: say all three.
@@ -508,7 +547,7 @@ What each topic leaves only partly solved, and what the release notes must say m
 - **22.** The 1.0 apps run the first update with the old behaviour. No app can re-attach to a running change (22.7). A `rec-apps` ahead of the base gets an unknown-flag error. Notes: keep the window open during the first update; the manual line if X1 goes route (b).
 - **23.** On 1.0 installs Recdirstat shows only rows 3 and 4 until 01 and X1 reach them. A rare in-source CMake leftover can still be marked sure. The rename drops pinned launchers. Notes: pin Recdirstat again; full staleness needs X1 or a reinstall.
 - **24.** The 1.0 recab keeps the stand-in overrides until X1. Notes: unset `RECAB_RECIPE_BIN` and `RECAB_RECUPDATE_BIN` before `recab update`.
-- **25.** The Recab app's "automatic checks are off" line and the ACO-17 trial-entry change never reach 1.0 A/B without X1. PVR and the mailbox are owner actions. Notes and docs: the dated known-issues block; how to turn off the daily check on 1.0.
+- **25.** The Recab app's "automatic checks are off" line and the ACO-17 trial-entry change never reach 1.0 A/B without X1. Notes and docs: the dated known-issues block; how to turn off the daily check on 1.0.
 - **26.** Updated machines do not get new default apps by themselves. NVIDIA driver waits for 19. AcornOS gets no proprietary NVIDIA driver. Notes: `sudo recipe install okular gwenview haruna`; the NVIDIA B0 text.
 - **27.** The stop-gap backup is not encrypted. Live SQLite files can be copied half-written. The Recab app and Updater status line reaches new installs only. System settings backup waits for 01. Docs: the `rclone` stop-gap and its limits.
 
