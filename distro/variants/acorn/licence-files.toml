@@ -1,0 +1,27 @@
+# Licence files of AcornOS's packages: the exceptions.
+#
+# The builder (distro/builder/src/licence_files.rs) takes each Alpine origin's
+# licence files from its source bundle, the origin's `.src.tar` in the source
+# store: the files in the APKBUILD folder named COPYING, COPYRIGHT, LICENSE,
+# LICENCE, NOTICE or WHENCE (alone or followed by `.`, `_` or `-` and more),
+# and in every distfile archive the files so named at the archive's top level
+# (under its one root folder) plus everything under a top-level LICENSES/
+# folder. They are installed as /usr/share/licenses/<origin>/<distfile-stem>/
+# (`aports` for the APKBUILD folder's own files), and
+# /usr/share/licenses/INDEX.txt lists every package with its folder.
+#
+# An origin that yields no file stops the build. Give it a table here:
+#
+#   [origin]
+#   paths = ["src/doc/COPYRIGHT"]   # more files to take, as paths inside a
+#                                   # distfile (below its root folder)
+#
+#   [origin]
+#   none = "public domain; upstream ships no notice (checked 2026-12-07)"
+#                                   # no file exists; the reason goes into
+#                                   # INDEX.txt in place of a folder
+#
+# Check the origin's distfiles by hand before writing `none`, and date the
+# check. To build anyway while gaps are open, set LEVITATE_LICENCE_GAPS=allow:
+# the gaps are written into INDEX.txt and licences.json, and `release publish`
+# refuses the build unless it is given --promote-without-sources "<reason>".

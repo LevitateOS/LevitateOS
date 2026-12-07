@@ -8,7 +8,6 @@ use anyhow::{Context, Result, bail};
 use distro_builder::kernel::{self, KernelPin};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
@@ -441,13 +440,6 @@ fn fetch(ctx: &Ctx) -> Result<()> {
     Ok(())
 }
 
-fn parse_config(text: &str) -> HashMap<String, String> {
-    text.lines()
-        .filter(|l| l.starts_with("CONFIG_"))
-        .filter_map(|l| l.split_once('=').map(|(k, v)| (k.to_owned(), v.to_owned())))
-        .collect()
-}
-
 fn config(ctx: &Ctx) -> Result<()> {
     let variant = distro_contract::load(&ctx.root, &ctx.distro)?;
     let kconfig = kernel::kconfig_text(&variant)?;
@@ -464,20 +456,7 @@ fn config(ctx: &Ctx) -> Result<()> {
     let mut cmd = make(ctx);
     cmd.args(["-s", "olddefconfig"]);
     quick(ctx, "config", "olddefconfig", cmd, 10)?;
-    let have = parse_config(&fs::read_to_string(build.join(".config"))?);
-    let mut dropped = Vec::new();
-    for line in kconfig.lines().map(str::trim).filter(|l| l.starts_with("CONFIG_")) {
-        let Some((name, want)) = line.split_once('=') else {
-            bail!("kconfig line is not CONFIG_X=value: '{line}'");
-        };
-        let ok = match have.get(name) {
-            Some(got) => got == want,
-            None => want == "n",
-        };
-        if !ok {
-            dropped.push(format!("{line} (got {})", have.get(name).map_or("unset", String::as_str)));
-        }
-    }
+    let dropped = kernel::kconfig_dropped(&kconfig, &fs::read_to_string(build.join(".config"))?)?;
     if !dropped.is_empty() {
         bail!(
             "{} kconfig option(s) did not stick in {}: {}",

@@ -1,0 +1,75 @@
+# The local gate's matrix: what `cargo xtask gate run --level <level>` builds and runs, for
+# each distro. Design: docs/production-readiness-designs/21-testing-and-ci.md, part 2.
+#
+# Cells run in file order, each as `cargo xtask test <scenario> <distro> --mode <mode>
+# --flavour <flavour> --driver <driver>` (defaults: ab, base, tools). A consumer follows its
+# producer: an installed-system cell comes after an `install` cell with the same mode and
+# flavour (and driver = "ui" for `session`, which needs the user the install screen made).
+# `cargo xtask check` fails when one does not, naming both lines. `distro = [...]` limits a
+# cell to those distros. Other topics add their scenarios here; the gate needs no code change.
+
+[levels.nightly]
+products = ["test-base-rootfs", "test-live-ssh", "test-install-base", "release", "test-release"]
+cells = [
+  { scenario = "build-preflight" },
+  # { scenario = "host-tools" },            # 21 part 1, not built yet
+  { scenario = "test-live-ssh" },
+  { scenario = "test-install-base" },
+  # base flavour, driven by the tools (fast; feeds other-root)
+  { scenario = "install",             mode = "ab" },
+  { scenario = "test-installed-boot", mode = "ab" },
+  { scenario = "automated-login",     mode = "ab" },
+  { scenario = "runtime",             mode = "ab" },
+  { scenario = "other-root",          mode = "ab" },
+  { scenario = "install",             mode = "mutable" },
+  { scenario = "test-installed-boot", mode = "mutable" },
+  # desktop flavour, driven through the install screen (the person's path)
+  { scenario = "desktop-boot" },
+  { scenario = "install",             mode = "ab",      flavour = "desktop", driver = "ui" },
+  { scenario = "login",               mode = "ab",      flavour = "desktop" },
+  { scenario = "session",             mode = "ab",      flavour = "desktop" },
+  { scenario = "install",             mode = "mutable", flavour = "desktop", driver = "ui" },
+  { scenario = "session",             mode = "mutable", flavour = "desktop" },
+]
+
+[levels.release]
+extends = "nightly"
+cells = [
+  # { scenario = "apps-real",        mode = "ab",      flavour = "desktop" },   # 21 part 6, later
+  # { scenario = "apps-real",        mode = "mutable", flavour = "desktop" },   # 21 part 6, later
+  # { scenario = "optional-recipes", mode = "mutable", flavour = "desktop", distro = ["levitate"] },  # 21 part 5, later
+  # The other topics' scenarios. The release medium and the install guards first (no install
+  # run), then what the base A/B install above feeds, then the mutable one.
+  { scenario = "release-media" },
+  { scenario = "install-guards" },
+  { scenario = "update" },
+  { scenario = "machine-state",         mode = "ab" },
+  { scenario = "settings-fallback",     mode = "ab" },
+  { scenario = "other-root-guard",      mode = "ab" },
+  { scenario = "machine-state-update",  mode = "ab" },
+  { scenario = "interrupted-change",    mode = "ab" },
+  { scenario = "ab-bad-boot-files",     mode = "ab" },
+  { scenario = "ab-held-back",          mode = "ab" },
+  { scenario = "ab-unhealthy-other",    mode = "ab" },
+  { scenario = "ab-lock",               mode = "ab" },
+  { scenario = "group-mirror-fallback", mode = "ab" },
+  { scenario = "machine-state-mutable", mode = "mutable" },
+  { scenario = "guest-session",         mode = "ab",      flavour = "desktop" },
+  { scenario = "busybox-reproducible" },
+  # Left out: the scenarios that install the published 1.0 first (loader-refresh*,
+  # late-update-from-1.0, machine-state-1.0, release-1.0-cache-workaround) and the fresh-install
+  # ESP scenarios; add them when their topics put them in the gate.
+]
+
+# Step 4: Recipe's e2e suites with Ginux, in tools/recipe: `cargo test --release --features
+# <features> --test <each test>`, with RECIPE_WORKER_BIN and RECIPE_TEST_BIN set to the
+# `recipe` binary the same features built. test-hooks carries the abort hook the
+# system_journal cases need; the shipped binary is built without it.
+[recipe]
+features = ["test-hooks"]
+tests = ["e2e", "library_backend", "image_producer"]
+
+# What `release publish` needs from testing/hardware/machines.toml for a release of each kind.
+[hardware]
+full   = "required"   # every machine machines.toml marks required for the OS
+relock = "one"        # one required machine, its "Boot and login" lines only

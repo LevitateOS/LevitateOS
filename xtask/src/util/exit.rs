@@ -47,6 +47,9 @@ pub fn fix_for(missing: &distro_contract::Missing) -> String {
     match missing {
         distro_contract::Missing::ReleaseIso { distro, product } => format!("cargo xtask build {product} {distro}"),
         distro_contract::Missing::InstallRun { distro } => format!("cargo xtask test install {distro}"),
+        distro_contract::Missing::UiInstallRun { distro, mode, flavour } => {
+            format!("cargo xtask test install {distro} --flavour {flavour} --driver ui --mode {mode}")
+        }
     }
 }
 

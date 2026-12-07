@@ -13,6 +13,7 @@ members = [
     "tools/recuki",
     "tools/reciso",
     "tools/recab",
+    "tools/recboot",
     "tools/recpart",
     "tools/recqemu",
     "tools/recshuttle",

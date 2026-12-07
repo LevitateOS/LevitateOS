@@ -1,10 +1,10 @@
-//! GitHub: the release assets and the channel files of `LevitateOS/releases`, through `gh`,
+//! GitHub: the release assets and the channel files of `LevitateOS/releases` (and the source
+//! buckets and `index.tsv` of `LevitateOS/sources`, through the `_in` forms), through `gh`,
 //! `git` and `curl`. Every call has a timeout. With a publish token (`set_token`), every `gh`
 //! and `git` call uses it as `GH_TOKEN`, and git pushes over https through `gh`'s credential
 //! helper.
 
 use anyhow::{Context, Result, bail};
-use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -58,7 +58,12 @@ fn is_404(error: &anyhow::Error) -> bool {
 /// A file of the releases repository's `main` branch through the API (no CDN cache), or
 /// `None` when it does not exist.
 pub fn repo_file(path: &str) -> Result<Option<Vec<u8>>> {
-    let endpoint = format!("repos/{REPO}/contents/{path}?ref=main");
+    repo_file_in(REPO, path)
+}
+
+/// [`repo_file`] of another repository's `main`.
+pub fn repo_file_in(repo: &str, path: &str) -> Result<Option<Vec<u8>>> {
+    let endpoint = format!("repos/{repo}/contents/{path}?ref=main");
     match exec("gh", &["api", "-H", "Accept: application/vnd.github.raw", &endpoint], None, 60) {
         Ok(text) => Ok(Some(text.into_bytes())),
         Err(error) if is_404(&error) => Ok(None),
@@ -107,27 +112,38 @@ impl Asset {
 
 /// The assets of release `tag`, or `None` when the release does not exist.
 pub fn assets(tag: &str) -> Result<Option<Vec<Asset>>> {
-    let endpoint = format!("repos/{REPO}/releases/tags/{tag}");
-    let text = match exec("gh", &["api", &endpoint], None, 60) {
-        Ok(text) => text,
+    assets_in(REPO, tag)
+}
+
+/// The assets of release `tag` of `repo` (every page), or `None` when the release does not exist.
+pub fn assets_in(repo: &str, tag: &str) -> Result<Option<Vec<Asset>>> {
+    let endpoint = format!("repos/{repo}/releases/tags/{tag}");
+    let id = match exec("gh", &["api", &endpoint, "--jq", ".id"], None, 60) {
+        Ok(text) => text.trim().to_owned(),
         Err(error) if is_404(&error) => return Ok(None),
         Err(error) => return Err(error),
     };
-    let value: Value = serde_json::from_str(&text).context("gh api printed no JSON")?;
-    Ok(Some(
-        value["assets"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|a| {
-                Some(Asset {
-                    name: a["name"].as_str()?.to_owned(),
-                    size: a["size"].as_u64()?,
-                    digest: a["digest"].as_str().map(str::to_owned),
-                })
-            })
-            .collect(),
-    ))
+    let listing = format!("repos/{repo}/releases/{id}/assets?per_page=100");
+    let text = exec(
+        "gh",
+        &["api", "--paginate", &listing, "--jq", r#".[] | [.name, (.size | tostring), (.digest // "")] | @tsv"#],
+        None,
+        300,
+    )?;
+    let mut assets = Vec::new();
+    for line in text.lines().filter(|l| !l.trim().is_empty()) {
+        let mut fields = line.split('\t');
+        let (Some(name), Some(size)) = (fields.next(), fields.next()) else {
+            bail!("gh api printed an asset line without a size: {line}");
+        };
+        let digest = fields.next().filter(|d| !d.is_empty()).map(str::to_owned);
+        assets.push(Asset {
+            name: name.to_owned(),
+            size: size.parse().with_context(|| format!("asset {name}: size {size:?} is not a number"))?,
+            digest,
+        });
+    }
+    Ok(Some(assets))
 }
 
 /// Every release tag of the repository.
@@ -138,21 +154,55 @@ pub fn tags() -> Result<Vec<String>> {
 }
 
 pub fn create_release(tag: &str) -> Result<()> {
-    eprintln!("[info] creating release {tag} in {REPO}");
-    exec(
-        "gh",
-        &["release", "create", tag, "-R", REPO, "--title", tag, "--notes", &format!("Release {tag}")],
-        None,
-        60,
-    )?;
+    create_release_in(REPO, tag, &format!("Release {tag}"))
+}
+
+pub fn create_release_in(repo: &str, tag: &str, notes: &str) -> Result<()> {
+    eprintln!("[info] creating release {tag} in {repo}");
+    exec("gh", &["release", "create", tag, "-R", repo, "--title", tag, "--notes", notes], None, 60)?;
     Ok(())
 }
 
 pub fn upload(tag: &str, file: &Path) -> Result<()> {
+    upload_in(REPO, tag, file)
+}
+
+/// Upload `file` as the asset of its own file name, replacing one of that name.
+pub fn upload_in(repo: &str, tag: &str, file: &Path) -> Result<()> {
     let size = fs::metadata(file)?.len();
     // 10 minutes plus a floor speed of 500 kB/s.
     let seconds = 600 + size / 500_000;
-    exec("gh", &["release", "upload", tag, "--clobber", "-R", REPO, &file.to_string_lossy()], None, seconds)?;
+    exec("gh", &["release", "upload", tag, "--clobber", "-R", repo, &file.to_string_lossy()], None, seconds)?;
+    Ok(())
+}
+
+/// Upload `file` as a new asset of its own file name; fails when the release already has one
+/// of that name (never replaces).
+pub fn upload_new_in(repo: &str, tag: &str, file: &Path) -> Result<()> {
+    let size = fs::metadata(file)?.len();
+    let seconds = 600 + size / 500_000;
+    exec("gh", &["release", "upload", tag, "-R", repo, &file.to_string_lossy()], None, seconds)?;
+    Ok(())
+}
+
+/// Delete the asset `name` of release `tag` of `repo`.
+pub fn delete_asset(repo: &str, tag: &str, name: &str) -> Result<()> {
+    exec("gh", &["release", "delete-asset", tag, name, "-R", repo, "--yes"], None, 60)?;
+    Ok(())
+}
+
+/// The body (notes) of release `tag` of `repo`.
+pub fn release_body(repo: &str, tag: &str) -> Result<String> {
+    let text = exec("gh", &["release", "view", tag, "-R", repo, "--json", "body", "--jq", ".body"], None, 60)?;
+    Ok(text.trim_end_matches('\n').to_owned())
+}
+
+/// Replace the body (notes) of release `tag` of `repo`.
+pub fn set_release_body(repo: &str, tag: &str, body: &str) -> Result<()> {
+    let scratch = tempfile::tempdir()?;
+    let file = scratch.path().join("notes.md");
+    fs::write(&file, body)?;
+    exec("gh", &["release", "edit", tag, "-R", repo, "--notes-file", &file.to_string_lossy()], None, 60)?;
     Ok(())
 }
 
@@ -169,24 +219,29 @@ pub fn download(tag: &str, names: &[&str], dir: &Path, seconds: u64) -> Result<(
     Ok(())
 }
 
-/// A shallow clone of the releases repository's `main` in a new temporary folder.
+/// A shallow clone of a repository's `main` in a new temporary folder.
 pub struct Clone {
     _scratch: tempfile::TempDir,
     pub dir: PathBuf,
 }
 
+/// A shallow clone of the releases repository.
 pub fn clone() -> Result<Clone> {
+    clone_repo(REPO)
+}
+
+pub fn clone_repo(repo: &str) -> Result<Clone> {
     let scratch = tempfile::tempdir()?;
-    let dir = scratch.path().join("releases");
+    let dir = scratch.path().join(repo.rsplit('/').next().unwrap_or("repo"));
     if token().is_some() {
         exec(
             "git",
-            &["clone", "--depth", "1", &format!("https://github.com/{REPO}.git"), &dir.to_string_lossy()],
+            &["clone", "--depth", "1", &format!("https://github.com/{repo}.git"), &dir.to_string_lossy()],
             None,
             120,
         )?;
     } else {
-        exec("gh", &["repo", "clone", REPO, &dir.to_string_lossy(), "--", "--depth", "1"], None, 120)?;
+        exec("gh", &["repo", "clone", repo, &dir.to_string_lossy(), "--", "--depth", "1"], None, 120)?;
     }
     Ok(Clone { _scratch: scratch, dir })
 }

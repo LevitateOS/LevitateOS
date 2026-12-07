@@ -28,10 +28,10 @@ jobs:
     steps:
       # The locks live in the distro/builder submodule, the pins in recipes,
       # and the xtask workspace includes submodule members.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: recursive
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
       - run: cargo xtask mirror check --upstream

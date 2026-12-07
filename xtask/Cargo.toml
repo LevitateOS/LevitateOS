@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 tempfile = { workspace = true }
+toml = { workspace = true }
 anyhow = { workspace = true }
 clap = { workspace = true }
 distro-contract = { path = "../distro/contract" }

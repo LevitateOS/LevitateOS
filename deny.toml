@@ -1,5 +1,5 @@
 # cargo-deny configuration
-# Run: cargo deny check licenses
+# Run: cargo deny check licenses advisories (CI on every push, and the nightly gate)
 
 [licenses]
 version = 2
@@ -33,6 +33,12 @@ db-path = "~/.cargo/advisory-db"
 db-urls = ["https://github.com/rustsec/advisory-db"]
 unmaintained = "none"
 yanked = "warn"
+# The override for an advisory that does not apply to how this workspace uses the crate.
+# One entry per advisory, with why it does not apply and the date it was judged, e.g.
+#   { id = "RUSTSEC-2026-0000", reason = "only the server side is affected; we use the client (2026-12-07)" },
+# Look at each entry again when the crate is updated; remove it once the lock no longer
+# carries the affected version.
+ignore = []
 
 [sources]
 unknown-registry = "deny"

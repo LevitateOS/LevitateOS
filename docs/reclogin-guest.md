@@ -11,7 +11,7 @@ The login screen already shows the entry in its visual draft: **Guest**, with th
 - reclogin runs **one cleanup routine** at boot, before every guest login and after every guest logout. A guest login only starts when the cleanup has finished completely.
 - The guest **has no password and is locked** (`!*`). Only reclogin can start its session, through its own PAM service `reclogin-guest`. Console, ssh and `su` refuse it.
 - **One guest at a time.** It may run next to logged-in users. It may use sound, printing, removable drives and existing network connections. It has no admin rights.
-- An administrator can switch the entry off with one line in reclogin's settings file.
+- The entry is **off by default** (decision 2, replaced by D1 on 2026-12-07). The installer asks one yes/no question, default no, on a desktop target; an administrator can switch it on or off with one line in reclogin's settings file.
 
 ## Facts this design rests on
 
@@ -79,7 +79,9 @@ What the guest may and may not do:
 
 The guest gets **no** device groups on purpose. `input` would let a guest process read every keyboard on the machine, also while another user's session is in front. `lpadmin` manages printers. `video`, `audio`, `camera`, `scanner`, `plugdev` give device access that logind/elogind already grant to the active session and take away when the session is switched away.
 
-The polkit rule is one file, `/usr/share/polkit-1/rules.d/50-reclogin-guest.rules`. polkit reads it the same way on both systems. It returns "no" for the guest on: `org.freedesktop.NetworkManager.settings.modify.*`, every `org.freedesktop.udisks2.*` action except mounting, unmounting, ejecting and powering off a removable drive, `org.freedesktop.login1.set-self-linger` and `set-user-linger`, `org.freedesktop.accounts.*`, `org.freedesktop.timedate1.*`, `org.freedesktop.locale1.*`, `org.freedesktop.hostname1.*`, firmware updates, and the Recipe/recab GUI helper actions. The goal is also that **no administrator password is ever asked for inside a guest session**: the guest controls every program in that session, so an admin who types a password there may give it away. Whether polkit's admin rule can name no administrator for a guest subject is to be confirmed against polkit's documentation when this is written; the deny list holds either way.
+The polkit rule is one file, `/usr/share/polkit-1/rules.d/00-reclogin-guest.rules`. polkit reads it the same way on both systems.
+
+**Why `00-`.** polkit runs rule files in the byte order of their base names across four folders (`/etc/polkit-1/rules.d`, `/run/polkit-1/rules.d`, `/usr/local/share/polkit-1/rules.d`, `/usr/share/polkit-1/rules.d`; for a name in more than one folder, every file of it runs and the first folder's file runs first), and the first rule that answers decides. The guest's rule answers every question about the guest, so it must run first. Under its old name, `50-reclogin-guest.rules`, it ran after the desktop recipes' `50-levitateos-desktop.rules`, `50-levitateos-plasma.rules` and `50-acornos-desktop.rules`, which say yes to every active local user for setting the time zone, saving system network connections and KDE's clock: the guest could do those (findings LEV-02 and ACO-08). AcornOS's NetworkManager ships `01-org.freedesktop.NetworkManager.settings.modify.system.rules` (for `plugdev`), so even `10-` is not early enough. reclogind offers the guest only while the first rule file polkit reads is `00-reclogin-guest.rules` and the file of that name polkit runs first is the shipped one (that path or the same bytes); otherwise the guest is off and the log line names the file. The check runs at start and again at each guest login, looks at names and bytes only, and has the override `guest_rules_check = off` (`tools/reclogin/README.md`, "The guest's polkit rule is read first"). Never edit the shipped rule: an update refuses to replace an edited owned file. Put a local change in `/etc/polkit-1/rules.d` instead (and know that a file there that sorts first turns the guest off until it is renamed or the override is set). It returns "no" for the guest on: `org.freedesktop.NetworkManager.settings.modify.*`, every `org.freedesktop.udisks2.*` action except mounting, unmounting, ejecting and powering off a removable drive, `org.freedesktop.login1.set-self-linger` and `set-user-linger`, `org.freedesktop.accounts.*`, `org.freedesktop.timedate1.*`, `org.freedesktop.locale1.*`, `org.freedesktop.hostname1.*`, firmware updates, and the Recipe/recab GUI helper actions. The goal is also that **no administrator password is ever asked for inside a guest session**: the guest controls every program in that session, so an admin who types a password there may give it away. Whether polkit's admin rule can name no administrator for a guest subject is to be confirmed against polkit's documentation when this is written; the deny list holds either way.
 
 ## 2. Where the home lives and how it is wiped
 
@@ -247,10 +249,10 @@ Rejected:
 
 | Who | What |
 | --- | --- |
-| **reclogin's installed tree** (wherever reclogin is installed from: image or the login-screen group recipe; that choice is reclogin's own, not this document's) | the `reclogin` binary with the guest code inside; `usr/lib/sysusers.d/reclogin.conf` with `g guest 60600` and `u guest 60600:60600 'Guest' /run/reclogin/guest /bin/bash`; `/etc/pam.d/reclogin-guest`; `/etc/security/limits.d/50-reclogin-guest.conf`; `/etc/ssh/sshd_config.d/50-reclogin-guest.conf`; `/usr/share/polkit-1/rules.d/50-reclogin-guest.rules`; the notice helper and its autostart entry in `/usr/share/reclogin/guest-home/` |
+| **reclogin's installed tree** (wherever reclogin is installed from: image or the login-screen group recipe; that choice is reclogin's own, not this document's) | the `reclogin` binary with the guest code inside; `usr/lib/sysusers.d/reclogin.conf` with `g guest 60600` and `u guest 60600:60600 'Guest' /run/reclogin/guest /bin/bash`; `/etc/pam.d/reclogin-guest`; `/etc/security/limits.d/50-reclogin-guest.conf`; `/etc/ssh/sshd_config.d/50-reclogin-guest.conf`; `/usr/share/polkit-1/rules.d/00-reclogin-guest.rules`; the notice helper and its autostart entry in `/usr/share/reclogin/guest-home/` |
 | **Recipe or the image builder** | turns the sysusers lines into the account, the same way for both (`tools/recipe/src/accounts.rs`): password `!*`, no home directory created (the home is made at each login) |
 | **Desktop group recipes** (plasma, lxqt, …) | their guest defaults in `/usr/share/reclogin/guest-home/` (no locking, no wallet) |
-| **The installer** (`recsetup`, setup program) | nothing new for the account; it already installs the default set before it makes the people, so the guest exists first. It writes the guest setting only when the person turns the guest off, and may write automatic login to `guest` |
+| **The installer** (`recsetup`, setup program) | nothing new for the account; it already installs the default set before it makes the people, so the guest exists first. On a desktop target the system-setup screen asks "Offer a guest session?" (default no); with yes, `recsetup --guest` runs `recipe-system-setup guest on`, which writes `guest = on` into `/etc/reclogin.conf` and keeps the other lines. It does not offer automatic login to `guest`; an administrator may write that |
 | **reclogin at boot** | runs the cleanup before showing the screen |
 | **reclogin at guest login** | cleanup; checks the account; makes and mounts the home; copies the defaults; PAM `reclogin-guest`; starts the session; checks logind/elogind registered it |
 | **reclogin at guest logout** | closes PAM; `TerminateUser`; uid sweep; unmounts; cleanup |
@@ -261,7 +263,7 @@ Rejected:
 guest = on      # or off
 ```
 
-The default is **on**, as the owner chose a guest session. With `off` the entry is not drawn, the `reclogin-guest` service is never opened and automatic login to the guest is refused. The account stays; it cannot be used without reclogin.
+The default is **off** (D1 of 2026-12-07, replacing decision 2): a missing file or a file without a `guest` line gives no Guest entry. The installer writes `guest = on` when the person answers yes to its question. With `off` the entry is not drawn, the `reclogin-guest` service is never opened and automatic login to the guest is refused. The account stays; it cannot be used without reclogin.
 
 Recommended place: `/etc/reclogin.conf`, the same as automatic login. It is system configuration. On A/B a change to it goes into the other root and applies after the next boot, like every other system change. If the owner wants a switch that applies at once, the file moves to `/var/lib/reclogin/` (shared by both roots). That is a question for the owner (below), and it should be answered once for both settings.
 
@@ -305,7 +307,7 @@ Two independent reads of the code found ways around this design, and the fixes a
 ## Decisions (the owner, 2026-11-15)
 
 1. **reclogin's settings live in the system, in `/etc/reclogin.conf`** (`guest =` and automatic login). A change is a system change: on an A/B installation it goes into the other root and applies after the next start into it.
-2. **The Guest entry is on after installation.** The installer asks nothing.
+2. ~~**The Guest entry is on after installation.** The installer asks nothing.~~ Replaced on 2026-12-07 by D1 of `docs/production-readiness-designs/10-guest-and-login-security.md`: **the Guest entry is off by default, and the installer asks one yes/no question on the User page, default no** (only on a target with a desktop). Reason: the guest had never run, and its first defect found was a security hole (the polkit order, above).
 3. **A guest may not join a new WiFi network.** It uses the connections the computer already has.
 4. **A guest may use USB drives:** mount, unmount and eject only.
 5. **The home's size limit is a quarter of memory, at most 4 GiB.**

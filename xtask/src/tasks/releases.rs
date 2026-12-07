@@ -1,9 +1,9 @@
-//! `cargo xtask release recipe|publish|refresh|status|resign|revoke|site`: the standalone Recipe release and the signing, publishing and channel upkeep of system releases. No system builds or VM runs.
+//! `cargo xtask release recipe|publish|refresh|status|resign|revoke|site|sources|sources-check|withdraw`: the standalone Recipe release and the signing, publishing and channel upkeep of system releases. No system builds or VM runs.
 use anyhow::{Result, bail};
 pub fn run(args: Vec<String>) -> Result<()> {
     match args.first().map(String::as_str) {
         Some("recipe") => super::recipe_release::run(args[1..].to_vec()),
-        Some("publish" | "refresh" | "status" | "resign" | "revoke" | "site") => super::release::run(&args),
+        Some("publish" | "refresh" | "status" | "resign" | "revoke" | "site" | "sources" | "sources-check" | "withdraw") => super::release::run(&args),
         None | Some("--help" | "-h") => {
             println!(
                 "Usage: cargo xtask release recipe [ARGS]...\n\n`release recipe --help` lists its arguments.\n\n{}",
@@ -12,7 +12,7 @@ pub fn run(args: Vec<String>) -> Result<()> {
             Ok(())
         }
         Some(other) => bail!(
-            "unknown release command '{other}'; the release commands are recipe, publish, refresh, status, resign, revoke and site"
+            "unknown release command '{other}'; the release commands are recipe, publish, refresh, status, resign, revoke, site, sources, sources-check and withdraw"
         ),
     }
 }

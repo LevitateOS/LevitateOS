@@ -6,7 +6,9 @@
 //! distro, at the size their pane really has on each console (the docs at their
 //! page); snapshots under an app's `snapshots/[<distro>/]<columns>x<rows>/<page>.txt`
 //! must match, at sizes the app is really shown at; and each app's declared story
-//! (keys typed in turn, text the screens must show) must hold.
+//! (keys typed in turn, text the screens must show) must hold. A real story (`"real":
+//! true`, the real tools on a live system) is only parsed here; the install scenario's
+//! `--driver ui` replays it (`install_tests::story`).
 
 use anyhow::{Context, Result, bail};
 use regex::Regex;
@@ -17,13 +19,18 @@ use std::process::Command;
 use super::inspect::{CaptureError, Shot, Size, Wait, capture};
 use super::{Launch, Tools};
 use crate::cli::{Distro, INSPECT_SIZE, INSPECT_WAIT};
-use crate::util::pty_capture::parse_keys;
+use install_tests::pty::parse_keys;
 use distro_builder::tui_apps::{Story, TuiApp, Workspace};
 use distro_contract::install_ux::{DOCS, DOCS_PAGE, DOCS_PANE};
 
-/// Console sizes the install screen runs on: a serial terminal, and the 1920x1080
-/// framebuffer the live kernel command line asks for (`video=1920x1080`) in 8x16 cells.
-const CONSOLES: &[(u16, u16)] = &[(80, 24), (240, 67)];
+/// Console sizes the install screen runs on. The live media force no display mode, so
+/// the console is the panel's preferred mode in fbcon cells (8x16, or 16x32 on a large
+/// panel): a serial terminal (80x24), 1024x768 (128x48), 2560x1440 (160x45, 16x32 font),
+/// 1280x800 (160x50, QEMU virtio-gpu's own default), 1280x1024 (160x64), 1366x768
+/// (170x48), and 1080p or 4K with the 16x32 font (240x67). The smallest grid that is
+/// not serial is 128 columns by 45 rows.
+const CONSOLES: &[(u16, u16)] =
+    &[(80, 24), (128, 48), (160, 45), (160, 50), (160, 64), (170, 48), (240, 67)];
 const FULL: Size = Size {
     columns: INSPECT_SIZE.0,
     rows: INSPECT_SIZE.1,
@@ -98,6 +105,15 @@ pub fn run(bless: bool) -> Result<()> {
             }
         }
         for story_spec in &app.inspect.stories {
+            if story_spec.real {
+                // Real tools on a live system only: parsed here, replayed by
+                // `cargo xtask test install <distro> --driver ui`.
+                step(
+                    format!("real story {name}: {} (parsed, not replayed)", story_spec.name),
+                    install_tests::story::check_real(story_spec),
+                );
+                continue;
+            }
             step(format!("story {name}: {}", story_spec.name), story(&launch, story_spec));
         }
         let snapshots = app.dir.join("snapshots");
@@ -180,7 +196,7 @@ fn story(launch: &Launch, spec: &Story) -> Result<()> {
         let shot = capture(launch, &start.args, &start.env, &keys, FULL, WAIT).map_err(capture_error)?;
         healthy(&shot)?;
         if let Some(expect) = &step.expect
-            && !shot.plain.contains(expect) {
+            && !install_tests::story::shows(&shot.plain, expect) {
                 bail!(
                     "step {} (keys so far '{typed}'): expected '{expect}' on screen:\n{}",
                     index + 1,

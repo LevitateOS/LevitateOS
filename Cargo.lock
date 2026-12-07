@@ -1016,9 +1016,11 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
+ "bzip2",
  "distro-contract",
  "distro-profile",
  "ed25519-dalek",
+ "flate2",
  "levitate-recipe",
  "libc",
  "recinit",
@@ -1035,6 +1037,9 @@ dependencies = [
  "toml 0.8.23",
  "walkdir",
  "which 5.0.0",
+ "xz2",
+ "zip",
+ "zstd",
 ]
 
 [[package]]
@@ -1938,7 +1943,10 @@ dependencies = [
  "distro-contract",
  "ed25519-dalek",
  "levitate-recipe",
+ "libc",
+ "portable-pty",
  "recab",
+ "recboot",
  "recinit",
  "recpart",
  "recqemu",
@@ -1948,6 +1956,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+ "vt100",
 ]
 
 [[package]]
@@ -2120,6 +2129,7 @@ dependencies = [
  "sha2 0.10.9",
  "tar",
  "tempfile",
+ "toml 0.8.23",
  "tool-contract",
  "vt100",
  "which 7.0.3",
@@ -2862,6 +2872,7 @@ dependencies = [
  "clap",
  "distro-profile",
  "libc",
+ "recboot",
  "recinit",
  "recpart",
  "schemars",
@@ -2870,8 +2881,24 @@ dependencies = [
  "sha2 0.10.9",
  "tar",
  "target-root",
+ "tempfile",
  "tool-contract",
  "zstd",
+]
+
+[[package]]
+name = "recboot"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "libc",
+ "recinit",
+ "recpart",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "target-root",
 ]
 
 [[package]]
@@ -2969,6 +2996,7 @@ dependencies = [
  "distro-profile",
  "libc",
  "nix 0.29.0",
+ "recboot",
  "recinit",
  "recpart",
  "schemars",
@@ -2997,6 +3025,7 @@ dependencies = [
  "base64 0.22.1",
  "clap",
  "libc",
+ "recboot",
  "recinit",
  "recpart",
  "ring",

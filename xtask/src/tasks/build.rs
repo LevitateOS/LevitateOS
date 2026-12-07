@@ -10,9 +10,7 @@ use distro_contract::ProductId;
 
 pub fn run(what: BuildCmd) -> Result<()> {
     match what {
-        BuildCmd::Product(ProductBuild { product, distros, exact, no_prebuilt, allow_dirty }) => {
-            product_isos(product, &distros.distros()?, exact, no_prebuilt, allow_dirty)
-        }
+        BuildCmd::Product(build) => product_isos(build),
         BuildCmd::Kernel(args) => crate::tasks::kernels::build(args),
         BuildCmd::RootfsSource { distro, desktop, refresh } => crate::util::distro_builder::run(
             &crate::util::repo::repo_root()?,
@@ -32,13 +30,18 @@ pub fn latest_iso(distro: &Distro, product: ProductId) -> Result<Option<PathBuf>
     Ok(distro_contract::runs::latest_release_iso(&root, distro.id(), product)?)
 }
 
-fn product_isos(
-    product: ProductId,
-    distros: &[Distro],
-    exact: bool,
-    no_prebuilt: bool,
-    allow_dirty: bool,
-) -> Result<()> {
+fn product_isos(build: ProductBuild) -> Result<()> {
+    let ProductBuild {
+        product,
+        distros,
+        exact,
+        no_prebuilt,
+        allow_dirty,
+        allow_test_hooks,
+        allow_kconfig_drift,
+        no_sources,
+    } = build;
+    let distros = &distros.distros()?;
     let root = crate::util::repo::repo_root()?;
     for distro in distros {
         if let Err(reason) = crate::tasks::kernels::status(distro)? {
@@ -48,22 +51,34 @@ fn product_isos(
             ));
         }
     }
+    // `build release` also builds test-release from the same parts: the
+    // scenarios boot that one, since release media carry no test hooks.
+    let products: &[ProductId] = if product == ProductId::Release {
+        &[ProductId::Release, ProductId::TestRelease]
+    } else {
+        std::slice::from_ref(&product)
+    };
     for distro in distros {
-        crate::util::distro_builder::run(
-            &root,
-            &Command::ReleaseBuild {
-                product,
-                distro: distro.id().to_string(),
-                exact,
-                no_prebuilt,
-                allow_dirty,
-            },
-        )?;
-        if let Some(iso) = latest_iso(distro, product)? {
-            println!("built: {}", iso.display());
-        }
-        if let Some(scenario) = product.next_scenario() {
-            println!("next:  cargo xtask test {scenario} {}", distro.id());
+        for &product in products {
+            crate::util::distro_builder::run(
+                &root,
+                &Command::ReleaseBuild {
+                    product,
+                    distro: distro.id().to_string(),
+                    exact,
+                    no_prebuilt,
+                    allow_dirty,
+                    allow_test_hooks,
+                    allow_kconfig_drift,
+                    no_sources,
+                },
+            )?;
+            if let Some(iso) = latest_iso(distro, product)? {
+                println!("built: {}", iso.display());
+            }
+            if let Some(scenario) = product.next_scenario() {
+                println!("next:  cargo xtask test {scenario} {}", distro.id());
+            }
         }
     }
     Ok(())

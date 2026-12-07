@@ -78,7 +78,13 @@ step that writes the base archive, the boot files and an unsigned
 cargo xtask release publish <distro>
 ```
 
-It checks the release's provenance and serial, signs with the owner's key
+Its first step, `gate`, publishes only a release folder a clean, finished
+release-level report of the local gate (`cargo xtask gate run --level release`)
+built and passed, with the hardware records its kind needs, and writes
+`verification` {gate, kind, report, commit} into the signed manifest;
+`--allow-unverified "<reason>"` publishes without it and records the reason
+there (docs/production-readiness-designs/21-testing-and-ci.md, part 4). It
+then checks the release's provenance and serial, signs with the owner's key
 through the installed signer (one passphrase for the whole run), verifies the
 signatures, uploads the files, moves the channel pointer (section 4) last and
 reads it back as systems will. It is resumable, like `kernel publish`, and
@@ -89,6 +95,17 @@ commands: `release refresh` (re-sign the channels before they expire),
 and `release revoke` (the list of withdrawn keys). Details:
 `docs/release-keys.md`. Releases are
 built locally, as all products are; CI keeps to quick checks.
+
+`cargo xtask build release <distro>` builds two products from the same
+parts: `release`, the medium that is published, and `test-release`, the same
+rootfs, overlay and release set with a test initramfs (serial test profile,
+sshd, the `BOOT_INJECT` reader) that the desktop scenarios boot. Only the
+`release` run directory holds the update release, and `release publish`
+reads only `release` runs. Release media carry no test hooks: the combiner
+checks every `release` ISO, and `release publish` checks it again before
+uploading (`--allow-test-hooks` publishes anyway and records `"test_hooks":
+true` in the signed manifest; the release notes must then say so). The
+`release-media` scenario boots the real release ISO and proves it.
 
 ## 4. Published and found
 
@@ -381,16 +398,103 @@ package cache is cut by **category** instead and taken out of the ISO.
   the manifest. `recupdate apply` and `recab update` are not changed: they take
   recipes from `recipes.tar.zst` and files from the same cache mechanism.
 
-## 12. Source offer: SOURCES.txt and the written offer
+## 12. Source offer: the source store, SOURCES.txt and the licence files
 
-`build release <distro>` writes `SOURCES.txt` next to the ISO and `release publish` uploads it as an asset of the same
-release. Its header is the written offer: for three years, on request to the issue tracker, the corresponding source of
-every GPL and LGPL program, at the cost of distribution; below it, sorted, one line per source package (version,
-licence, URL, SHA-256, binary packages). `unknown` stands where a fact is in no pin and no package header (today the
-SHA-256 of Fedora's source RPMs and Alpine's origins), never for a guess. Mirroring the listed source next to each
-release comes before promoting a release to stable. The image carries the offer as
-`/usr/share/doc/levitate/LICENSES.txt`, and AcornOS's licence texts under `/usr/share/licenses/<SPDX-id>/` with the
-identifiers that have no text in `/usr/share/licenses/MISSING.txt` (add `LICENSES/<SPDX-id>.txt` to close one).
+Design: `docs/production-readiness-designs/04-source-and-licence-compliance.md`.
+
+- **The source store.** The complete corresponding source of every release is published at
+  `https://github.com/LevitateOS/sources`: GitHub release assets in "bucket" releases `bucket-<os>-<serial>` (then
+  `-2`, `-3` once a bucket holds 900 assets), plus one git file, `index.tsv` (`sha256 size asset bucket
+  first-release`, one line per stored copy). Asset names carry their world (`fedora45--…src.rpm`,
+  `alpine3.24--<origin>-<pkgver>-r<pkgrel>-<commit12>.src.tar`, `rocky10.2--…src.rpm`, `rust--rustc-<ver>-src.tar.xz`,
+  `kernel--linux-<ver>.tar.xz`, `build--levitate-build-<commit12>.tar`, `recipe--…`, `git--…`). A file over 2 GiB is
+  split into `.part-NN` assets. The repository's content is kept in `docs/sources-repo/`.
+- **Retention.** A bucket is never deleted; it is kept while any release that references it is offered for download,
+  and for at least three years after that release was last offered. The offer uses the same words.
+- **What is collected.** One file per `SOURCES.txt` row, each the complete source of that row: the Fedora source RPM
+  of every locked RPM (signature checked; an unsigned Koji copy is accepted after the NEVR check and recorded as
+  `"signature": "none"`), one deterministic `.src.tar` per Alpine origin (the aports folder at the commit its
+  `.PKGINFO` names plus every distfile its APKBUILD lists, checked against the APKBUILD's SHA-512;
+  `os-recipes/aports-source-list.rhai` evaluates the APKBUILD with no network), the kernel tarball, the busybox and
+  musl tarballs of the initramfs busybox, the Rocky source RPMs and Rust source of Recipe's runtime images, the
+  source of the Bun runtime the terminal apps' binary links (Bun at its pinned tag; the oven-sh/WebKit commit Bun
+  pins; every static dependency Bun pins in `scripts/build/deps/*.ts`; the ICU release named in WebKit's
+  Dockerfiles; the crates.io crates of Bun's `Cargo.lock`), the recipes' pinned sources, and one `levitate-build-<commit12>.tar` per release (os-recipes, variants, LICENSES and the
+  recipes submodule at the release's commits: every build script and configuration). The project's own repositories
+  are not listed.
+- **When.** Every build collects into the builder store (`.artifacts/store/sha256`) after the preseeds, before the
+  system part; files already there are not fetched again. `cargo xtask release sources <distro> --plan` lists what a
+  collection would fetch. `--no-sources` skips the step for a quick local build; such a build cannot be published.
+  A file no source serves stops the build with one line per entry and the way forward (relock, `cargo xtask release
+  sources --add FILE`, or `--no-sources`).
+- **SOURCES.txt.** Written next to the ISO from the collection (`sources.json` beside it). Its header is the offer:
+  the source is published in the store while the release is offered and for at least three years after; for the same
+  period it is also provided on request to the issue tracker at the cost of distribution. It names the superproject
+  and recipes commits. Columns, tab separated: name, version, licence, upstream URL, SHA-256 of the mirrored file,
+  mirror URL, binary packages. Each mirror URL is fixed at build time (the store's URL when `index.tsv` already holds
+  the file, else the planned bucket of this release), so the signed manifest's hash of `SOURCES.txt` is final.
+- **Publishing.** `release publish` checks the collection first (complete, licences complete, every file present),
+  uploads what this build's `SOURCES.txt` names to the bucket it names after the token step, pushes `index.tsv`, and
+  HEAD-checks every mirror URL before moving the channel. It refuses an incomplete build; `--promote-without-sources
+  "<reason>"` publishes anyway and writes the reason into the release body and the signed manifest (`source_gap`).
+  `cargo xtask release sources <distro>` does the upload alone; `cargo xtask release sources-check <os> <serial>`
+  HEAD-checks a published release, and the store's weekly workflow runs it for every release on a channel.
+- **1.0.** Its `SOURCES.txt` predates the store. `release sources <distro> --backfill 1 --commit <commit>` mirrors
+  its rows into `bucket-<os>-1`. The 1.0 manifests have no `source` block, so `--commit` names the commit they were
+  built from; the release runbook gives it and the evidence. The variant, the runtime-image manifests and the
+  tools' notice are read from a worktree of that commit. It adds the unsigned assets `SOURCES-MIRROR.txt` and `THIRD-PARTY-LICENSES.txt` (the notice of the
+  1.0 tools) to `<os>-1`; the signed files are not touched. 1.0's initramfs runs busybox.net's prebuilt busybox
+  1.35.0, whose build configuration is not held, so once 1.1 is on `stable` the 1.0 ISO and `boot.tar.zst` are
+  withdrawn (`cargo xtask release withdraw <os> 1 --assets iso,boot`; release runbook, step 11).
+- **Busybox.** `os-recipes/busybox-static.rhai` builds busybox 1.37.0 against musl 1.2.6 (with the pinned patch
+  files of `os-recipes/busybox/musl-patches/`) from source in the Rocky
+  kernel-deps root with the committed `os-recipes/busybox/config`, reproducibly; the init applets are checked, other
+  drops are written in `busybox/applets.expected`. The `busybox-reproducible` scenario builds it twice and once from
+  the release's mirrored sources alone.
+- **Licence files in the image.** `/usr/share/doc/levitate/LICENSES.txt` carries the offer. LevitateOS's packages
+  carry their own `%license` files. AcornOS takes each package's licence files from its source bundle into
+  `/usr/share/licenses/<origin>/<distfile-stem>/` (linux-firmware's `WHENCE` and `LICENCE.*` included), the generic
+  texts into `/usr/share/licenses/common/<id>/LICENSE`, and lists every installed package with its folder or override
+  reason in `/usr/share/licenses/INDEX.txt`. An origin that yields no file needs `paths` or `none` in
+  `distro/variants/acorn/licence-files.toml`, or the build stops; `LEVITATE_LICENCE_GAPS=allow` builds anyway, marks
+  the gaps in `INDEX.txt` and the build cannot be published without `--promote-without-sources`.
+- **Notices of the project's programs.** Every program the project compiles carries `THIRD-PARTY-LICENSES.txt`
+  (`distro/builder/src/notices.rs`: each linked crate or npm package, Rust's standard library and, for static
+  programs, musl or the Bun runtime, with its licence files verbatim), written into the prepared source so it is part
+  of every prebuilt key. The base of both OSes carries `/usr/share/licenses/levitate-tools/` (the project's licence
+  and one notice for every workspace tool, recab and the install tools included) and `/usr/share/licenses/ginux/`
+  (Ginux's `LICENSE`, `NOTICE` and notice), installed with recipe's tree, so every update's base carries them. The
+  live medium adds `/usr/share/licenses/install-tui/`, the login screen `/usr/share/licenses/reclogin/`. recipe-pm
+  installs the same notices under `share/licenses/recipe-pm/` and declares `(MIT OR Apache-2.0) AND Apache-2.0 AND`
+  the union of what it links. Recipe's runtime image releases in `LevitateOS/prebuilt` carry a `SOURCES.txt` of their
+  Rocky and Rust sources.
+- **Check.** `cargo xtask check licences <distro>` reads a release run's system tree (no VM) and checks the above.
+- **Known limits** (found in review, 2026-12-07; none is a gap in a complete build's source, each is a place to
+  improve):
+  - Rocky source RPMs are checked against the one Rocky key committed in
+    `distro/builder/os-recipes/sources/RPM-GPG-KEY-Rocky-10`. There is no fallback to Rocky's published key file
+    when a vault RPM is signed by another key: such a row fails, and the way forward is to commit that key.
+  - Some collection errors name the failed entry and its URLs but give only the general way forward (relock,
+    `release sources --add FILE`, `--no-sources`), not the exact file to add.
+  - A build from a changed tree (`--allow-dirty`) still writes `SOURCES.txt` with the commits it was built on.
+    Those commits do not hold the changes. The signed manifest's `"dirty": true` is the only marker.
+  - `.artifacts/sources/collected.tsv`, the local record of what was collected, only grows. Delete it to start the
+    record afresh; the store files stay.
+  - Own sources are left out by matching their URL against the `https://github.com/LevitateOS/` prefix. A fork or
+    a mirror of an own repository under another URL would be listed as third-party source.
+  - The third-party notices list MPL-2.0 crates with their licence text. They do not point at each crate's source.
+    The crate source is on crates.io at the version the notice names, and it is in the vendored tree of the
+    release's build tar.
+  - The `SOURCES.txt` of a `recipe-runtime-*` prebuilt release comes from the newest local `sources.json` that
+    names the runtime group. A collection made before a runtime-image change gives an older list. Collect again
+    before `prebuilt publish-runtime`.
+  - Pushing `index.tsv` to `LevitateOS/sources` is not retried. When a push races another, run `release sources`
+    again: it skips what is uploaded and adds only the missing index lines.
+  - A split file's mirror column holds its part URLs joined by commas. A reader has to join the parts in order
+    before checking the SHA-256.
+  - The `busybox-reproducible` scenario proves that no source came from the network by reading Recipe's log text
+    ("from the offline cache"), not through Recipe's `--no-network` switch, which the builder's `Invocation`
+    cannot pass yet.
 
 ## 13. The mirror: pinned files stay available
 

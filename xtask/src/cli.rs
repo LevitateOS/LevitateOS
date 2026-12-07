@@ -189,6 +189,23 @@ pub enum Cmd {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
     },
+    /// The local gate: `gate run` builds the products and runs the scenario matrix of
+    /// testing/gate.toml and writes a report; `gate status`, `gate check`, `gate record`,
+    /// `gate record-hardware` and `gate timer install|remove` (see `gate --help`). `release
+    /// publish` publishes only what a release-level report passed.
+    #[command(disable_help_flag = true)]
+    Gate {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Pinned GitHub Actions: `pins actions` lists each workflow's `uses:` lines and what is
+    /// not pinned by commit; `pins actions --update` resolves each tag to its commit (`gh api`)
+    /// and rewrites the lines as `owner/repo@<sha> # tag`.
+    #[command(disable_help_flag = true)]
+    Pins {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
     /// Create the repo SSH key guests trust, then run doctor.
     Setup,
 
@@ -431,6 +448,39 @@ pub struct ProductBuild {
     /// `build release --allow-dirty`: build the release from a tree with uncommitted changes;
     /// its manifest records `"dirty": true`.
     pub allow_dirty: bool,
+    /// `build release --allow-test-hooks`: write the release ISO even though it carries
+    /// test hooks, with a warning.
+    pub allow_test_hooks: bool,
+    /// `build release --allow-kconfig-drift`: build the release with a kernel built
+    /// without options of the kconfig, with a warning.
+    pub allow_kconfig_drift: bool,
+    /// `--no-sources`: skip collecting the sources into the source store; the
+    /// build's `sources.json` says skipped, and such an image cannot be published.
+    pub no_sources: bool,
+}
+
+/// The `--no-sources` flag of every product build.
+fn no_sources_arg() -> Arg {
+    Arg::new("no_sources")
+        .long("no-sources")
+        .action(clap::ArgAction::SetTrue)
+        .help("Skip collecting the sources into the source store (sources.json says skipped; such an image cannot be published)")
+}
+
+/// The `--allow-test-hooks` flag of every product build (only the release product checks).
+fn allow_test_hooks_arg() -> Arg {
+    Arg::new("allow_test_hooks")
+        .long("allow-test-hooks")
+        .action(clap::ArgAction::SetTrue)
+        .help("Release build: write the release ISO even if it carries test hooks (a warning); publishing it then needs the same flag")
+}
+
+/// The `--allow-kconfig-drift` flag of every product build (only the release product checks).
+fn allow_kconfig_drift_arg() -> Arg {
+    Arg::new("allow_kconfig_drift")
+        .long("allow-kconfig-drift")
+        .action(clap::ArgAction::SetTrue)
+        .help("Release build: go on with a kernel built without options of the kconfig (a warning); republish it with `cargo xtask kernel publish <distro>` instead")
 }
 
 /// The `--allow-dirty` flag of every product build (only the release product checks the tree).
@@ -484,6 +534,9 @@ impl FromArgMatches for ProductBuild {
             exact: sub.get_flag("exact"),
             no_prebuilt: sub.get_flag("no_prebuilt"),
             allow_dirty: sub.get_flag("allow_dirty"),
+            allow_test_hooks: sub.get_flag("allow_test_hooks"),
+            allow_kconfig_drift: sub.get_flag("allow_kconfig_drift"),
+            no_sources: sub.get_flag("no_sources"),
         })
     }
 
@@ -501,6 +554,9 @@ impl Subcommand for ProductBuild {
                     .arg(exact_arg())
                     .arg(no_prebuilt_arg())
                     .arg(allow_dirty_arg())
+                    .arg(allow_test_hooks_arg())
+                    .arg(allow_kconfig_drift_arg())
+                    .arg(no_sources_arg())
                     .about(product_about(product))
                     .long_about(None),
             )
@@ -692,8 +748,21 @@ pub struct TestArgs {
     /// GitHub release name, e.g. acornos-1); default: serial 1 and the channel's serial.
     #[arg(long, value_name = "OS-SERIAL")]
     pub from_release: Option<String>,
+    /// How `install` installs: `tools` runs the install tools over SSH; `ui` drives the
+    /// install screen's apps through their real stories over `ssh -tt`, which also makes the
+    /// user `scenario` (the `session` scenario needs a `ui` install run).
+    #[arg(long, default_value = "tools", value_parser = parse_driver)]
+    pub driver: distro_contract::runs::InstallDriver,
     #[command(flatten)]
     pub boot: BootArgs,
+}
+
+fn parse_driver(name: &str) -> Result<distro_contract::runs::InstallDriver, String> {
+    use distro_contract::runs::InstallDriver;
+    InstallDriver::from_name(name).ok_or_else(|| {
+        let names: Vec<&str> = InstallDriver::ALL.iter().map(|d| d.as_str()).collect();
+        format!("'{name}' is not a driver; use one of {}", names.join(", "))
+    })
 }
 
 #[derive(Subcommand)]
@@ -704,6 +773,16 @@ pub enum CheckCmd {
         /// Rewrite snapshots from what the apps render now.
         #[arg(long)]
         bless: bool,
+    },
+    /// The licence files of a built system, from a release run's system tree (no VM):
+    /// AcornOS packages' licence folders and INDEX.txt, LevitateOS's %license files, and the
+    /// project's third-party notices.
+    Licences {
+        #[arg(value_parser = DistroParser)]
+        distro: Distro,
+        /// The release run directory (default: the newest release build of the distro).
+        #[arg(long, value_name = "DIR")]
+        dir: Option<PathBuf>,
     },
     /// A signed release against the keys the oldest systems in use trust: the bases of
     /// serial 1 and of the serial the public channel names (published releases, downloaded

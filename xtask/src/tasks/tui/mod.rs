@@ -95,6 +95,14 @@ impl<'a> Launch<'a> {
     /// the distro's facts, which an app that declares flags for them needs.
     pub fn start(&self, story: Option<&Story>, distro: Option<&Distro>) -> Result<Start> {
         if let Some(story) = story {
+            if story.real {
+                bail!(
+                    "the story '{}' of {} drives the real tools on a live system (\"real\": true), never the stand-ins; \
+                     it runs in the install scenario: cargo xtask test install <distro> --flavour desktop --driver ui",
+                    story.name,
+                    self.app.name
+                );
+            }
             return Ok(Start {
                 args: story.args.clone(),
                 env: story.env.clone().into_iter().collect(),
@@ -349,7 +357,7 @@ pub fn stories(name: &str) -> Result<()> {
 fn readable_keys(spec: &str) -> Result<String> {
     let mut words: Vec<String> = Vec::new();
     let mut text = String::new();
-    for key in crate::util::pty_capture::parse_keys(spec)? {
+    for key in install_tests::pty::parse_keys(spec)? {
         let name = match key.as_slice() {
             b"\x1b[A" | b"\x1bOA" => "↑".to_string(),
             b"\x1b[B" | b"\x1bOB" => "↓".to_string(),

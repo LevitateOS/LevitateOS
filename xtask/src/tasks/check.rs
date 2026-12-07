@@ -14,6 +14,10 @@ pub const PACKAGE_SCRIPTS: &[&str] = &["typecheck", "lint", "format:check"];
 /// busybox ash on AcornOS.
 const GUEST_SHELLS: &[(&str, &[&str])] = &[("bash", &["--posix", "-n"]), ("busybox", &["sh", "-n"])];
 
+/// Submodules the licence step leaves out on purpose (path as in `.gitmodules`), each with a
+/// comment saying why. Empty: every submodule carries a licence.
+const LICENCE_CHECK_SKIP: &[&str] = &[];
+
 pub fn run() -> Result<()> {
     let root = crate::util::repo::repo_root()?;
     let mut sweep = Sweep::default();
@@ -31,6 +35,23 @@ pub fn run() -> Result<()> {
             &["clippy", "-q", "--workspace", "--all-targets", "--exclude", "levitate-recipe", "--", "-D", "warnings"],
         ),
     );
+    sweep.step("every submodule carries a licence", submodule_licences(&root));
+    // Every `uses:` of a workflow is pinned by commit (docs/production-readiness-designs/
+    // 21-testing-and-ci.md, part 1a); a shared workflow pinned to an old superproject commit
+    // is a note, not a failure.
+    match crate::tasks::pins::check(&root) {
+        Ok(notes) => {
+            sweep.step("workflow actions pinned by commit", Ok(()));
+            for note in notes {
+                sweep.note(&note);
+            }
+        }
+        Err(e) => sweep.step("workflow actions pinned by commit", Err(e)),
+    }
+    sweep.step("testing/gate.toml: every consumer follows its producer", crate::tasks::gate::check_matrix(&root));
+    if let Some(note) = crate::tasks::gate::last_note() {
+        sweep.note(&note);
+    }
     let scripts = guest_scripts(&root);
     for &(shell, args) in GUEST_SHELLS {
         let name = format!("guest scripts parse ({shell} {})", args.join(" "));
@@ -132,10 +153,50 @@ fn clone_error(e: &anyhow::Error) -> anyhow::Error {
     anyhow!("{e:#}")
 }
 
+/// Every submodule path in `.gitmodules` holds `LICENSE-MIT` and `LICENSE-APACHE` (the
+/// project's licence) or one `LICENSE` (a repo under its own licence, as Ginux), unless it is in
+/// [`LICENCE_CHECK_SKIP`] (docs/production-readiness-designs/06-repo-licences-and-trademark.md, C).
+fn submodule_licences(root: &Path) -> Result<()> {
+    let text = std::fs::read_to_string(root.join(".gitmodules")).context("reading .gitmodules")?;
+    let mut failures = Vec::new();
+    for line in text.lines() {
+        let Some(path) = line.trim().strip_prefix("path").map(|rest| rest.trim_start()) else { continue };
+        let Some(path) = path.strip_prefix('=').map(str::trim) else { continue };
+        if LICENCE_CHECK_SKIP.contains(&path) {
+            continue;
+        }
+        let dir = root.join(path);
+        if !dir.join(".git").exists() {
+            failures.push(format!(
+                "{path} is not checked out, so its licence cannot be checked; run git submodule update --init {path}"
+            ));
+            continue;
+        }
+        let dual = dir.join("LICENSE-MIT").is_file() && dir.join("LICENSE-APACHE").is_file();
+        if !dual && !dir.join("LICENSE").is_file() {
+            failures.push(format!(
+                "{path} has no licence file. Copy LICENSE-MIT and LICENSE-APACHE from tools/recab\n\
+                 (the project's licence), or add the repo's own LICENSE if it is a different project.\n\
+                 To skip a repo on purpose, add its path to LICENCE_CHECK_SKIP in xtask/src/tasks/check.rs."
+            ));
+        }
+    }
+    if !failures.is_empty() {
+        bail!("{}", failures.join("\n"));
+    }
+    Ok(())
+}
+
 /// The guest scripts: files under `distro/builder/guest/` with a `#!/bin/sh` shebang.
 fn guest_scripts(root: &Path) -> Result<Vec<PathBuf>> {
     let mut scripts = Vec::new();
-    let mut stack = vec![root.join("distro/builder/guest")];
+    // The builder's guest scripts, the scenarios' scripts and the hardware collector: all
+    // run under bash on LevitateOS and busybox ash on AcornOS.
+    let mut stack: Vec<PathBuf> = ["distro/builder/guest", "testing/install-tests/test-scripts", "testing/hardware"]
+        .iter()
+        .map(|dir| root.join(dir))
+        .filter(|dir| dir.is_dir())
+        .collect();
     while let Some(dir) = stack.pop() {
         for entry in std::fs::read_dir(&dir).with_context(|| format!("reading {}", dir.display()))? {
             let path = entry?.path();

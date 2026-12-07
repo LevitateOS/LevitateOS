@@ -150,6 +150,7 @@ pub fn test(args: TestArgs) -> Result<()> {
         release_run: args.artifacts.release_run.clone(),
         install_run: args.artifacts.install_run.clone(),
         from_release,
+        driver: args.driver,
         ..run_options(&args.boot, args.force)?
     };
     let outcomes = install_tests::scenarios::run(&root, distro.id(), &scenarios, &options)?;

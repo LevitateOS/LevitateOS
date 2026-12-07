@@ -5,6 +5,8 @@ use crate::cli::{BaseCmd, CheckCmd, Cmd, KernelCmd, MirrorCmd, TuiCmd};
 pub fn run(cli: crate::cli::Cli) -> Result<()> {
     match cli.cmd {
         Cmd::Release { args } => crate::tasks::releases::run(args),
+        Cmd::Gate { args } => crate::tasks::gate::run(&args),
+        Cmd::Pins { args } => crate::tasks::pins::run(&args),
         Cmd::Setup => crate::tasks::setup::setup(),
         Cmd::Doctor { json, packages: None } => crate::tasks::setup::doctor(json),
         Cmd::Doctor { packages: Some(family), .. } => crate::tasks::setup::packages(&family),
@@ -37,6 +39,9 @@ pub fn run(cli: crate::cli::Cli) -> Result<()> {
         Cmd::Check {
             what: Some(CheckCmd::Tui { bless }),
         } => crate::tasks::tui::check::run(bless),
+        Cmd::Check {
+            what: Some(CheckCmd::Licences { distro, dir }),
+        } => crate::tasks::licence_check::run(distro.id(), dir),
         Cmd::Check {
             what: Some(CheckCmd::TrustPath { distro, dir, break_trust_of }),
         } => {

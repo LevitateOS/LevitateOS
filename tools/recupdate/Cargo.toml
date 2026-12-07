@@ -32,3 +32,5 @@ zstd = "0.13"
 target-root = { path = "../recstrap/target-root" }
 recpart = { path = "../recpart" }
 recinit = { path = "../recinit", default-features = false }
+# The ESP check and the firmware variables (systemd-boot's Loader* variables).
+recboot = { path = "../recboot" }

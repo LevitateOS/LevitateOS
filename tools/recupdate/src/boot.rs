@@ -20,10 +20,11 @@
 
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use std::fs;
-use std::io::{ErrorKind, Write};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::release::Manifest;
+use recboot::vars::{Efi, LoaderVar};
 use recinit::installed::{IMMUTABLE_CONFIG, IMMUTABLE_OPTION};
 use recpart::policy::{ESP_MOUNT, STATE_MOUNT};
 
@@ -37,17 +38,10 @@ const INITRD_FILE: &str = "initramfs.img";
 const BOOT_FILES_DIR: &str = "/run/recupdate/boot-files";
 const CMDLINE: &str = "/proc/cmdline";
 
-/// The firmware variables, and systemd-boot's vendor GUID that names its own.
-const EFI_DIR: &str = "/sys/firmware/efi";
+/// The firmware variables: read and written through recboot, the one owner of
+/// systemd-boot's `Loader*` variables.
 const EFIVARS: &str = "/sys/firmware/efi/efivars";
-const LOADER_GUID: &str = "4a67b082-0a4c-41cf-b6c7-440b29bb8c4f";
-const VAR_DEFAULT: &str = "LoaderEntryDefault";
-const VAR_ONESHOT: &str = "LoaderEntryOneShot";
 const VAR_SELECTED: &str = "LoaderEntrySelected";
-/// Non-volatile, boot-service and runtime access (as bootctl and recab write them).
-const VAR_ATTRIBUTES: u32 = 0x7;
-const EFIVARFS_MAGIC: i64 = 0xde5e81e4;
-const FS_IMMUTABLE_FL: libc::c_int = 0x10;
 
 /// What shows this is an A/B installation, or `None` on a mutable one. The facts are the
 /// ones recab and its initramfs use: the kernel option of an A/B entry, the installation
@@ -171,96 +165,12 @@ fn loader_with_default(text: Option<&str>, entry: &str) -> String {
 
 // ---- systemd-boot's firmware variables ----
 
-fn var_path(name: &str) -> PathBuf {
-    Path::new(EFIVARS).join(format!("{name}-{LOADER_GUID}"))
+fn get_var(var: LoaderVar) -> Result<Option<String>> {
+    Efi::system().loader_get(var)
 }
 
-/// A variable's entry id: 4 bytes of attributes, then NUL-terminated UTF-16LE. `None` when
-/// unset or empty.
-fn get_var(name: &str) -> Result<Option<String>> {
-    let path = var_path(name);
-    let bytes = match fs::read(&path) {
-        Ok(b) => b,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(anyhow!(e).context(format!("reading {}", path.display()))),
-    };
-    let units: Vec<u16> = bytes
-        .get(4..)
-        .with_context(|| format!("{} is shorter than its attributes", path.display()))?
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|pair| u16::from_le_bytes(*pair))
-        .take_while(|unit| *unit != 0)
-        .collect();
-    let value =
-        String::from_utf16(&units).map_err(|_| anyhow!("{} is not UTF-16", path.display()))?;
-    Ok((!value.is_empty()).then_some(value))
-}
-
-/// Set a variable to `value`, or remove it with `None`.
-fn set_var(name: &str, value: Option<&str>) -> Result<()> {
-    let path = var_path(name);
-    let context = || format!("writing the EFI variable {}", path.display());
-    if path.exists() {
-        clear_immutable(&path).with_context(context)?;
-    }
-    let Some(value) = value else {
-        return match fs::remove_file(&path) {
-            Err(e) if e.kind() != ErrorKind::NotFound => Err(anyhow!(e)).with_context(context),
-            _ => Ok(()),
-        };
-    };
-    let mut bytes = VAR_ATTRIBUTES.to_le_bytes().to_vec();
-    for unit in value.encode_utf16().chain([0]) {
-        bytes.extend(unit.to_le_bytes());
-    }
-    // efivarfs replaces a variable with each complete write; it is never truncated.
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(&path)
-        .with_context(context)?;
-    let written = file.write(&bytes).with_context(context)?;
-    ensure!(
-        written == bytes.len(),
-        "{}: short write ({written} of {} bytes)",
-        context(),
-        bytes.len()
-    );
-    Ok(())
-}
-
-/// efivarfs marks variables immutable: clear that before changing one.
-fn clear_immutable(path: &Path) -> std::io::Result<()> {
-    use std::os::fd::AsRawFd;
-    let file = fs::File::open(path)?;
-    let mut flags: libc::c_int = 0;
-    // SAFETY: FS_IOC_GETFLAGS/SETFLAGS read and write one int on an open fd.
-    unsafe {
-        if libc::ioctl(file.as_raw_fd(), libc::FS_IOC_GETFLAGS, &mut flags) != 0 {
-            return Err(std::io::Error::last_os_error());
-        }
-        if flags & FS_IMMUTABLE_FL != 0 {
-            flags &= !FS_IMMUTABLE_FL;
-            if libc::ioctl(file.as_raw_fd(), libc::FS_IOC_SETFLAGS, &flags) != 0 {
-                return Err(std::io::Error::last_os_error());
-            }
-        }
-    }
-    Ok(())
-}
-
-fn is_efivarfs(dir: &Path) -> std::io::Result<bool> {
-    use std::os::unix::ffi::OsStrExt;
-    let path = std::ffi::CString::new(dir.as_os_str().as_bytes())?;
-    // SAFETY: statfs writes one statfs struct this function owns.
-    let mut stat: libc::statfs = unsafe { std::mem::zeroed() };
-    if unsafe { libc::statfs(path.as_ptr(), &mut stat) } != 0 {
-        return Err(std::io::Error::last_os_error());
-    }
-    Ok(stat.f_type as i64 == EFIVARFS_MAGIC)
+fn set_var(var: LoaderVar, value: Option<&str>) -> Result<()> {
+    Efi::system().loader_set(var, value)
 }
 
 /// The mount exactly at `point` (the last one there is the visible one).
@@ -311,41 +221,26 @@ pub fn prepare() -> Result<Boot> {
     let table = target_root::mount_table().context("reading the mount table")?;
 
     let esp = PathBuf::from(ESP_MOUNT);
-    let mount = mount_at(&table, &esp).ok_or_else(|| {
-        anyhow!(
-            "the EFI system partition is not mounted at {ESP_MOUNT}; mount it there (fstab names \
-it) and run `recupdate apply` again"
-        )
-    })?;
-    ensure!(
-        mount.fstype == "vfat",
-        "{ESP_MOUNT} holds a {} filesystem, not the EFI system partition (vfat)",
-        mount.fstype
-    );
+    let checked = recboot::esp::check(&esp, recboot::esp::Level::Running, false)
+        .context("checking the EFI system partition")?;
+    for warning in &checked.warnings {
+        eprintln!("recupdate: warning: {warning}");
+    }
+    let mount = mount_at(&table, &checked.partition.mount)
+        .ok_or_else(|| anyhow!("{ESP_MOUNT} is not a mount point"))?;
     ensure!(
         is_rw(&mount),
         "the EFI system partition is mounted read-only at {ESP_MOUNT}; remount it read-write \
 (`mount -o remount,rw {ESP_MOUNT}`) and run `recupdate apply` again"
     );
 
-    let vars = Path::new(EFIVARS);
-    ensure!(
-        Path::new(EFI_DIR).is_dir(),
-        "{EFI_DIR} is missing: this system did not start through UEFI, so systemd-boot's default \
-entry cannot be set"
-    );
-    let vars_mount = mount_at(&table, vars);
-    let usable = vars_mount
-        .as_ref()
-        .is_some_and(|m| m.fstype == "efivarfs" && is_rw(m))
-        && is_efivarfs(vars).unwrap_or(false);
-    ensure!(
-        usable,
-        "the firmware's boot variables are not writable (efivarfs is not mounted read-write at \
-{EFIVARS}), so the new kernel could not be made the default boot entry; mount it \
-(`mount -t efivarfs efivarfs {EFIVARS}`, or `mount -o remount,rw {EFIVARS}`) and run \
-`recupdate apply` again"
-    );
+    if let Err(why) = Efi::system().can_write() {
+        bail!(
+            "the firmware's boot variables cannot be written ({why}), so the new kernel could not \
+be made the default boot entry; mount efivarfs read-write (`mount -t efivarfs efivarfs \
+{EFIVARS}`, or `mount -o remount,rw {EFIVARS}`) and run `recupdate apply` again"
+        );
+    }
 
     let (booted_id, booted) = find_booted(&esp, &prefix)?;
     Ok(Boot {
@@ -406,7 +301,7 @@ fn find_booted(esp: &Path, prefix: &str) -> Result<(String, Entry)> {
         .ok_or_else(|| anyhow!("the kernel command line has no root="))?
         .to_string();
     let names = entry_files(esp)?;
-    let id = match get_var(VAR_SELECTED)? {
+    let id = match get_var(LoaderVar::Selected)? {
         Some(selected) => {
             let wanted = stem(&selected).to_ascii_lowercase();
             names
@@ -533,7 +428,7 @@ replace; refusing to change the files the system runs from",
             None,
         )
         .with_context(|| format!("writing {}", conf.display()))?;
-        if let Err(error) = set_var(VAR_DEFAULT, Some(id)) {
+        if let Err(error) = set_var(LoaderVar::Default, Some(id)) {
             let _ = match &before {
                 Some(text) => target_root::write_durable(&conf, text.as_bytes(), None),
                 None => fs::remove_file(&conf),
@@ -541,9 +436,9 @@ replace; refusing to change the files the system runs from",
             return Err(error.context("setting systemd-boot's default entry"));
         }
         // A one-time pick left behind would win over the default at the next boot.
-        if get_var(VAR_ONESHOT).ok().flatten().is_some() {
-            if let Err(error) = set_var(VAR_ONESHOT, None) {
-                eprintln!("recupdate: warning: could not clear {VAR_ONESHOT}: {error:#}");
+        if get_var(LoaderVar::OneShot).ok().flatten().is_some() {
+            if let Err(error) = set_var(LoaderVar::OneShot, None) {
+                eprintln!("recupdate: warning: could not clear LoaderEntryOneShot: {error:#}");
             }
         }
         Ok(())

@@ -17,7 +17,10 @@ const HOMEPAGE: &str = "https://github.com/LevitateOS/recipe";
 const RELEASE_REPO: &str = "LevitateOS/recipe";
 const PREBUILT_REPO: &str = "LevitateOS/prebuilt";
 const MAINTAINER: &str = "LevitateOS <noreply@levitateos.org>";
-const LICENSE: &str = "MIT OR Apache-2.0";
+/// Recipe's own licence; the package's tag is [`Notices::expression`]: this, Ginux's
+/// Apache-2.0 and the SPDX union of the crates, Rust standard library and musl the
+/// static programs link.
+const OWN_LICENSE: &str = "MIT OR Apache-2.0";
 const SUMMARY: &str = "Recipe, the package manager that builds software inside Ginux";
 const DESCRIPTION: &str = "Recipe acquires, builds, installs, updates and removes software from \
 recipes, running every build inside the Ginux sandbox. The package holds the static recipe \
@@ -219,6 +222,12 @@ pub fn run(args: Vec<String>) -> Result<()> {
         check_publishable(&recipe_dir, &recipe_commit, &version)?;
     }
 
+    // Third-party notices (REC-19): the crates, Rust standard library and musl that
+    // recipe and its guard link (levitate-recipe's prepared source closure), and those of
+    // the Ginux programs (tools/ginux's own workspace).
+    let notices = Notices::compute(&root)?;
+    println!("licence  {}", notices.expression);
+
     // Stage.
     fs::create_dir_all(&out)?;
     let out = out.canonicalize()?;
@@ -228,9 +237,13 @@ pub fn run(args: Vec<String>) -> Result<()> {
     // The sudoers rule names the administrators' group: wheel everywhere but Debian and
     // Ubuntu, whose group is sudo (install.sh switches the tarball's rule where only sudo exists).
     for (dir, prefix, group) in [(&stage_usr, "/usr", "wheel"), (&stage_deb, "/usr", "sudo"), (&stage_local, "/usr/local", "wheel")] {
-        stage(&recipe_bin, &guard, dir, prefix, group, &ginux, &reference, &catalog, &recipe_dir, &ginux_dir)?;
+        stage(&recipe_bin, &guard, dir, prefix, group, &ginux, &reference, &catalog, &recipe_dir, &ginux_dir, &notices)?;
         println!("staged   {} (prefix {prefix}, sudoers group {group})", dir.display());
     }
+    // Debian keeps a package's licence summary at /usr/share/doc/<package>/copyright.
+    let copyright = stage_deb.join("usr/share/doc").join(PKG).join("copyright");
+    fs::create_dir_all(copyright.parent().context("the copyright file has a folder")?)?;
+    fs::write(&copyright, notices.dep5())?;
     let usr = collect(&stage_usr)?;
     let deb = collect(&stage_deb)?;
     let local = collect(&stage_local)?;
@@ -248,7 +261,7 @@ pub fn run(args: Vec<String>) -> Result<()> {
     for (name, body, exec) in [
         ("install.sh", install_sh(), true),
         ("uninstall.sh", uninstall_sh(), true),
-        ("README.txt", readme_txt(v), false),
+        ("README.txt", readme_txt(v, &notices.expression), false),
     ] {
         items.push(bytes_item(&format!("{top}/{name}"), body.into_bytes(), exec, mtime));
     }
@@ -261,7 +274,7 @@ pub fn run(args: Vec<String>) -> Result<()> {
     assets.push(usr_tarball.clone());
 
     let rpm_name = format!("{PKG}-{v}-1.x86_64.rpm");
-    build_rpm(&usr, v, mtime, &out.join(&rpm_name))?;
+    build_rpm(&usr, v, mtime, &out.join(&rpm_name), &notices.expression)?;
     assets.push(rpm_name);
 
     let deb_name = format!("{PKG}_{v}-1_amd64.deb");
@@ -269,16 +282,16 @@ pub fn run(args: Vec<String>) -> Result<()> {
     assets.push(deb_name);
 
     let apk_name = format!("{PKG}-{v}-r0.x86_64.apk");
-    build_apk(&usr, v, mtime, &out.join(&apk_name))?;
+    build_apk(&usr, v, mtime, &out.join(&apk_name), &notices.expression)?;
     assets.push(apk_name);
 
     let usr_sha = sha_of(&usr_tarball)?;
     let url = format!("{HOMEPAGE}/releases/download/{v}/{usr_tarball}");
     fs::create_dir_all(out.join("aur"))?;
-    fs::write(out.join("aur/PKGBUILD"), pkgbuild(v, &usr_tarball, &url, &usr_sha))?;
-    fs::write(out.join("aur/.SRCINFO"), srcinfo(v, &usr_tarball, &url, &usr_sha))?;
+    fs::write(out.join("aur/PKGBUILD"), pkgbuild(v, &usr_tarball, &url, &usr_sha, &notices.expression))?;
+    fs::write(out.join("aur/.SRCINFO"), srcinfo(v, &usr_tarball, &url, &usr_sha, &notices.expression))?;
     fs::create_dir_all(out.join("void/srcpkgs/recipe-pm"))?;
-    fs::write(out.join("void/srcpkgs/recipe-pm/template"), void_template(v, &url, &usr_sha))?;
+    fs::write(out.join("void/srcpkgs/recipe-pm/template"), void_template(v, &url, &usr_sha, &notices.void_list()))?;
 
     let mut sums = String::new();
     let mut asset_info = serde_json::Map::new();
@@ -300,6 +313,7 @@ pub fn run(args: Vec<String>) -> Result<()> {
         "official": official,
         "source_date_epoch": mtime,
         "sources": identities,
+        "license": notices.expression,
         "runtime_reference": reference,
         "runtime_release": format!("recipe-runtime-{short}"),
         "recipe_origin": recipe_origin,
@@ -482,7 +496,7 @@ fn check_publishable(recipe_dir: &Path, commit: &str, version: &str) -> Result<(
 // ---- staging ------------------------------------------------------------------------------
 
 #[allow(clippy::too_many_arguments)]
-fn stage(recipe: &Path, guard: &Path, dir: &Path, prefix: &str, group: &str, ginux: &Ginux, reference: &str, catalog: &Path, recipe_dir: &Path, ginux_dir: &Path) -> Result<()> {
+fn stage(recipe: &Path, guard: &Path, dir: &Path, prefix: &str, group: &str, ginux: &Ginux, reference: &str, catalog: &Path, recipe_dir: &Path, ginux_dir: &Path, notices: &Notices) -> Result<()> {
     fs::create_dir_all(dir)?;
     // No image layout: the runtime image is downloaded and imported on first use.
     let out = Command::new(recipe)
@@ -523,7 +537,81 @@ fn stage(recipe: &Path, guard: &Path, dir: &Path, prefix: &str, group: &str, gin
     for file in ["LICENSE", "NOTICE"] {
         copy_into(&ginux_dir.join(file), &p.join("share/licenses/recipe-pm/ginux").join(file))?;
     }
+    for (folder, text) in [("share/licenses/recipe-pm", &notices.recipe_text), ("share/licenses/recipe-pm/ginux", &notices.ginux_text)] {
+        fs::write(p.join(folder).join(distro_builder::notices::NOTICE_FILE), text)?;
+    }
     Ok(())
+}
+
+/// The third-party notices of the release and the licence they add up to.
+struct Notices {
+    /// `THIRD-PARTY-LICENSES.txt` of recipe and its guard.
+    recipe_text: String,
+    /// `THIRD-PARTY-LICENSES.txt` of the Ginux programs.
+    ginux_text: String,
+    /// The SPDX union of what recipe links.
+    recipe_union: String,
+    /// The SPDX union of what the Ginux programs link.
+    ginux_union: String,
+    /// The package's licence tag: `(MIT OR Apache-2.0) AND Apache-2.0 AND <union>`.
+    expression: String,
+}
+
+impl Notices {
+    fn compute(root: &Path) -> Result<Self> {
+        let recipe = distro_builder::recipe::tools::tool_notice(root, &["levitate-recipe"], "recipe-pm")
+            .context("writing recipe's third-party notice")?;
+        let ginux = distro_builder::notices::ginux(root).context("writing Ginux's third-party notice")?;
+        let mut both = recipe.clone();
+        both.merge(ginux.clone());
+        Ok(Self {
+            recipe_text: recipe.render(),
+            ginux_text: ginux.render(),
+            recipe_union: recipe.spdx_union(),
+            ginux_union: ginux.spdx_union(),
+            expression: format!("({OWN_LICENSE}) AND Apache-2.0 AND {}", both.spdx_union()),
+        })
+    }
+
+    /// Void's `license` field: the licence ids, comma-separated (its template takes a list,
+    /// not an expression).
+    fn void_list(&self) -> String {
+        let ids: std::collections::BTreeSet<String> = distro_builder::notices::licence_ids(&self.expression).into_iter().collect();
+        ids.into_iter().collect::<Vec<_>>().join(", ")
+    }
+
+    /// `usr/share/doc/recipe-pm/copyright` in Debian's machine-readable format (DEP-5):
+    /// one paragraph per component, pointing at its licence folder.
+    fn dep5(&self) -> String {
+        let debian = |expression: &str| expression.replace(" AND ", " and ").replace(" OR ", " or ").replace(" WITH ", " with ");
+        format!(
+            "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: {PKG}
+Upstream-Contact: {MAINTAINER}
+Source: {HOMEPAGE}
+
+Files: *
+Copyright: LevitateOS Contributors
+License: ({own}) and {recipe}
+ Recipe (/usr/bin/recipe, /usr/libexec/recipe/recipe-ginux-guard, the official recipe source
+ and the documentation) is under MIT or Apache-2.0: /usr/share/licenses/{PKG}/LICENSE-MIT and
+ /usr/share/licenses/{PKG}/LICENSE-APACHE. The crates, Rust standard library and musl linked
+ into recipe and its guard, with their licence texts:
+ /usr/share/licenses/{PKG}/THIRD-PARTY-LICENSES.txt.
+
+Files: usr/libexec/recipe/ginux usr/libexec/ginux/* usr/lib64/ginux/*
+Copyright: The Ginux authors (see NOTICE)
+License: Apache-2.0 and {ginux}
+ Ginux is under Apache-2.0: /usr/share/licenses/{PKG}/ginux/LICENSE and
+ /usr/share/licenses/{PKG}/ginux/NOTICE. The crates, Rust standard library and musl linked into
+ the Ginux programs, with their licence texts:
+ /usr/share/licenses/{PKG}/ginux/THIRD-PARTY-LICENSES.txt.
+",
+            own = debian(OWN_LICENSE),
+            recipe = debian(&self.recipe_union),
+            ginux = debian(&self.ginux_union),
+        )
+    }
 }
 
 fn copy_into(from: &Path, to: &Path) -> Result<()> {
@@ -691,8 +779,8 @@ fn is_recipe_dir(path: &str) -> bool {
 
 // ---- RPM ----------------------------------------------------------------------------------
 
-fn build_rpm(usr: &[Item], v: &str, mtime: u64, out: &Path) -> Result<()> {
-    let mut b = rpm::PackageBuilder::new(PKG, v, LICENSE, "x86_64", SUMMARY);
+fn build_rpm(usr: &[Item], v: &str, mtime: u64, out: &Path, license: &str) -> Result<()> {
+    let mut b = rpm::PackageBuilder::new(PKG, v, license, "x86_64", SUMMARY);
     b.using_config(rpm::BuildConfig::v4().source_date(u32::try_from(mtime)?).compression(rpm::CompressionType::Gzip))
         .release("1")
         .url(HOMEPAGE)
@@ -768,13 +856,13 @@ fn build_deb(usr: &[Item], v: &str, mtime: u64, out: &Path) -> Result<()> {
 
 // ---- apk ----------------------------------------------------------------------------------
 
-fn build_apk(usr: &[Item], v: &str, mtime: u64, out: &Path) -> Result<()> {
+fn build_apk(usr: &[Item], v: &str, mtime: u64, out: &Path, license: &str) -> Result<()> {
     let mut data_items = usr.to_vec();
     let size: usize = usr.iter().map(|i| if let Kind::File(d) = &i.kind { d.len() } else { 0 }).sum();
     let data_gz = gzip(&tar_bytes(&mut data_items, "", true, true, mtime)?)?;
     let datahash = hex(&Sha256::digest(&data_gz));
     let pkginfo = format!(
-        "# Generated by cargo xtask release recipe\npkgname = {PKG}\npkgver = {v}-r0\npkgdesc = {SUMMARY}\nurl = {HOMEPAGE}\nbuilddate = {mtime}\npackager = {MAINTAINER}\nsize = {size}\narch = x86_64\norigin = {PKG}\nlicense = {LICENSE}\ndatahash = {datahash}\n"
+        "# Generated by cargo xtask release recipe\npkgname = {PKG}\npkgver = {v}-r0\npkgdesc = {SUMMARY}\nurl = {HOMEPAGE}\nbuilddate = {mtime}\npackager = {MAINTAINER}\nsize = {size}\narch = x86_64\norigin = {PKG}\nlicense = {license}\ndatahash = {datahash}\n"
     );
     let mut control_items = vec![bytes_item(".PKGINFO", pkginfo.into_bytes(), false, mtime)];
     // Sorted order puts .PKGINFO first; abuild cuts the end-of-archive blocks of this tar only.
@@ -937,7 +1025,7 @@ EOF
     )
 }
 
-fn readme_txt(v: &str) -> String {
+fn readme_txt(v: &str, license: &str) -> String {
     format!(
         "recipe-pm {v}
 
@@ -962,12 +1050,16 @@ it for themselves too. Every build that starts a program runs in Ginux through i
 root helper, which other users cannot run; recipes that start no program run for anyone.
 
 Homepage: {HOMEPAGE}
-Licenses: MIT OR Apache-2.0 (recipe); Ginux's own licenses are in root/usr/local/share/licenses/recipe-pm/ginux.
+License: {license}
+Recipe is MIT OR Apache-2.0 and Ginux Apache-2.0; the rest are the crates, Rust standard library and
+musl linked into the static programs. The texts are in root/usr/local/share/licenses/recipe-pm
+(THIRD-PARTY-LICENSES.txt lists what recipe links) and its ginux folder (Ginux's LICENSE, NOTICE and
+THIRD-PARTY-LICENSES.txt).
 "
     )
 }
 
-fn pkgbuild(v: &str, file: &str, url: &str, sha: &str) -> String {
+fn pkgbuild(v: &str, file: &str, url: &str, sha: &str, license: &str) -> String {
     fill(
         r##"# Maintainer: @MAINTAINER@
 pkgname=recipe-pm
@@ -976,7 +1068,7 @@ pkgrel=1
 pkgdesc='@SUMMARY@'
 arch=('x86_64')
 url='@HOMEPAGE@'
-license=('MIT' 'Apache-2.0')
+license=('@LICENSE@')
 backup=('etc/profile.d/recipe.sh' 'etc/sudoers.d/recipe-ginux')
 options=(!strip !debug)
 source=('@FILE@::@URL@')
@@ -987,12 +1079,12 @@ package() {
     cp -a usr etc "$pkgdir/"
 }
 "##,
-        &[("@MAINTAINER@", MAINTAINER), ("@V@", v), ("@SUMMARY@", SUMMARY), ("@HOMEPAGE@", HOMEPAGE), ("@FILE@", file), ("@URL@", url), ("@SHA@", sha)],
+        &[("@MAINTAINER@", MAINTAINER), ("@V@", v), ("@SUMMARY@", SUMMARY), ("@HOMEPAGE@", HOMEPAGE), ("@FILE@", file), ("@URL@", url), ("@SHA@", sha), ("@LICENSE@", license)],
     )
 }
 
 /// The text `makepkg --printsrcinfo` prints for `pkgbuild`.
-fn srcinfo(v: &str, file: &str, url: &str, sha: &str) -> String {
+fn srcinfo(v: &str, file: &str, url: &str, sha: &str, license: &str) -> String {
     fill(
         "pkgbase = recipe-pm
 \tpkgdesc = @SUMMARY@
@@ -1000,8 +1092,7 @@ fn srcinfo(v: &str, file: &str, url: &str, sha: &str) -> String {
 \tpkgrel = 1
 \turl = @HOMEPAGE@
 \tarch = x86_64
-\tlicense = MIT
-\tlicense = Apache-2.0
+\tlicense = @LICENSE@
 \toptions = !strip
 \toptions = !debug
 \tbackup = etc/profile.d/recipe.sh
@@ -1011,11 +1102,11 @@ fn srcinfo(v: &str, file: &str, url: &str, sha: &str) -> String {
 
 pkgname = recipe-pm
 ",
-        &[("@SUMMARY@", SUMMARY), ("@V@", v), ("@HOMEPAGE@", HOMEPAGE), ("@FILE@", file), ("@URL@", url), ("@SHA@", sha)],
+        &[("@SUMMARY@", SUMMARY), ("@V@", v), ("@HOMEPAGE@", HOMEPAGE), ("@FILE@", file), ("@URL@", url), ("@SHA@", sha), ("@LICENSE@", license)],
     )
 }
 
-fn void_template(v: &str, url: &str, sha: &str) -> String {
+fn void_template(v: &str, url: &str, sha: &str, license: &str) -> String {
     fill(
         r##"# Template file for 'recipe-pm'
 pkgname=recipe-pm
@@ -1025,7 +1116,7 @@ archs="x86_64 x86_64-musl"
 create_wrksrc=yes
 short_desc="@SUMMARY@"
 maintainer="@MAINTAINER@"
-license="MIT, Apache-2.0"
+license="@LICENSE@"
 homepage="@HOMEPAGE@"
 distfiles="@URL@"
 checksum=@SHA@
@@ -1039,7 +1130,7 @@ do_install() {
 	cp -a etc/. ${DESTDIR}/etc/
 }
 "##,
-        &[("@V@", v), ("@SUMMARY@", SUMMARY), ("@MAINTAINER@", MAINTAINER), ("@HOMEPAGE@", HOMEPAGE), ("@URL@", url), ("@SHA@", sha)],
+        &[("@V@", v), ("@SUMMARY@", SUMMARY), ("@MAINTAINER@", MAINTAINER), ("@HOMEPAGE@", HOMEPAGE), ("@URL@", url), ("@SHA@", sha), ("@LICENSE@", license)],
     )
 }
 

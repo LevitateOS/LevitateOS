@@ -1,0 +1,68 @@
+# Weekly: every mirror URL that a published release's source list names must answer 200 with
+# the size index.tsv gives. HEAD requests only; no secrets, no build of a product.
+# A red run means a source file is gone or was never uploaded: run `cargo xtask release sources
+# <distro>` (or `--backfill <serial>` for a release built before this store) on the owner's machine.
+name: sources-check
+
+on:
+  schedule:
+    - cron: "41 4 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+concurrency:
+  group: sources-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # xtask lives in LevitateOS/LevitateOS; its workspace includes submodule members.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: LevitateOS/LevitateOS
+          submodules: recursive
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - run: cargo build -p levitate-xtask
+
+      - name: Check every release up to each channel's serial
+        run: |
+          set -u
+          failed=0
+          found=0
+          for os in levitateos acornos; do
+            url="https://raw.githubusercontent.com/LevitateOS/releases/main/channels/$os/stable.json"
+            if ! channel=$(curl -fsSL "$url"); then
+              echo "$os: no channel ($url); nothing to check"
+              continue
+            fi
+            serial=$(printf '%s' "$channel" | jq -r '.serial')
+            echo "$os: the channel names serial $serial"
+            for n in $(seq 1 "$serial"); do
+              # A serial skipped on purpose (publish --allow-serial-gap) has no release.
+              if ! curl -fsSIL -o /dev/null "https://github.com/LevitateOS/releases/releases/download/$os-$n/release.json"; then
+                echo "$os-$n: no such release; skipped"
+                continue
+              fi
+              found=1
+              echo "::group::$os $n"
+              if ! cargo xtask release sources-check "$os" "$n"; then
+                echo "::error::$os-$n: a source is not mirrored. Run on the owner's machine: cargo xtask release sources-check $os $n, then cargo xtask release sources (see its message)"
+                failed=1
+              fi
+              echo "::endgroup::"
+            done
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "no channel names a release yet; nothing to check"
+          fi
+          exit "$failed"

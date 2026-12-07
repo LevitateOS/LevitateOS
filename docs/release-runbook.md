@@ -102,9 +102,21 @@ Commit and push first: the release records the superproject commit, and
 Make no commit in this checkout while it builds (the system part discards a
 build whose sources changed under it); use a worktree.
 
+The build collects the release's source into the builder store first
+(`.artifacts/store/sha256`) and writes `SOURCES.txt` and `sources.json` next
+to the ISO. Never publish a build made with `--no-sources`: `release publish`
+refuses it. A licence gap on AcornOS stops the build with the origins to add to
+`distro/variants/acorn/licence-files.toml`. Then check the built tree:
+
+```sh
+cargo xtask check licences <distro>
+```
+
 Time: the two desktop release ISOs took about 5 hours together on
 2026-11-12, before the build redesign; minutes when only the image steps run
-again.
+again. The first source collection fetches tens of GB (*not measured*; size it
+first with `cargo xtask release sources <distro> --plan`); later builds fetch
+only what changed.
 
 ## 7. Scenarios
 
@@ -140,8 +152,27 @@ from-release.
 ## 8. Publish
 
 ```sh
+cargo xtask gate run --level release <distro>   # on a clean tree; see 21-testing-and-ci.md
+cargo xtask gate check <distro>                  # what publish's gate step will say
 cargo xtask release publish <distro>
 ```
+
+Its first step, `gate`, publishes only what the local gate passed. Without
+`--dir` it takes the newest release-level gate report that ran the distro
+(under `~/.local/state/levitate-gate/reports/`) and publishes that report's
+release folder after checking the ISO's sha256 again; with `--dir` the ISO must
+be one a release-level report built. The report must be finished, not cut for
+the distro, from a clean tree whose commit is `release.json`'s
+`source.commit`, with every step and product passed and exactly the release
+level's cells of `testing/gate.toml`, each pass or cached. Its kind sets the
+hardware records needed in `testing/verification/hardware/<os>-<version>/`
+(every required machine for `full`, one with the "Boot and login" lines for
+`relock`; `cargo xtask gate record-hardware`). The step prints the report id,
+commit and date, refuses while a gate run is going on, and writes
+`verification` {gate, kind, report, commit} into the signed `release.json`.
+`--allow-unverified "<reason>"` publishes without the gate and writes
+`{gate: overridden, reason, report: null}` instead; with `--prepare` and
+`--signatures` give it, and the same `--dir`, to both runs.
 
 It signs (the offline key, through the installed signer), checks, uploads and
 updates the channel; each step prints `[ok]` or `[fail]`. Its `trust path`
@@ -161,6 +192,22 @@ The same check runs by hand on a signed release folder:
 ```sh
 cargo xtask check trust-path <distro> --dir <the release folder>
 ```
+
+Its `sources` step refuses a build whose source collection or AcornOS licence
+files are incomplete; after the `token` step it uploads every source file the
+build's `SOURCES.txt` names to `LevitateOS/sources` and pushes `index.tsv`, and
+before the `channel` step it checks every mirror URL. To publish with a known
+gap, pass `--promote-without-sources "<reason>"` (to `--prepare` and
+`--signatures` alike): the reason goes into the release body and the signed
+manifest, and the release notes must say so. The upload alone, resumable:
+
+```sh
+cargo xtask release sources <distro>
+cargo xtask release sources-check <os> <serial>   # HEAD-checks a published release's list
+```
+
+The publish token must be able to write the releases and contents of both
+`LevitateOS/releases` and `LevitateOS/sources`.
 
 With the offline machine, use `--prepare DIR` and `--signatures DIR` as
 `docs/release-keys.md` says; the trust path runs in the `--signatures` run.
@@ -182,3 +229,102 @@ with it. Time: minutes.
 - `cargo xtask release status all` must show both channels fresh.
 - The channel file lasts 45 days; a month without a release needs `release
   refresh` before then.
+
+## 11. Withdraw the 1.0 boot media (once, after 1.1 is on stable)
+
+1.0's initramfs runs busybox.net's prebuilt busybox 1.35.0, whose build
+configuration the project does not hold; every new download of the 1.0 ISO or
+`boot.tar.zst` hands that binary out again
+(docs/production-readiness-designs/04-source-and-licence-compliance.md, D13).
+Once `cargo xtask release status <os>` shows serial 2 (1.1) on `stable` for
+an OS, run for that OS:
+
+```sh
+cargo xtask release withdraw <os> 1 --assets iso,boot --dry-run
+cargo xtask release withdraw <os> 1 --assets iso,boot
+```
+
+It refuses while the channel still names serial 1. It deletes only the ISO and
+`boot.tar.zst` of the GitHub release `<os>-1` and puts a pointer to the newest
+release at the top of its body. `release.json`, its signature, `SOURCES.txt`,
+`SOURCES-MIRROR.txt`, `THIRD-PARTY-LICENSES.txt`, `base.tar.zst`,
+`recipes.tar.zst` and the parts stay, so `recupdate check` still verifies
+serial 1 and its source record still holds. Then remove the 1.0 ISO from the
+website's download data (`cargo xtask release site <distro>` for 1.1 has
+replaced it) and deploy the website. To keep the assets for a reason, run
+`cargo xtask release withdraw <os> 1 --assets iso,boot --keep-assets
+"<reason>"` instead: nothing is deleted and the reason is written into the
+release body. If busybox.net sends the 1.35.0 configuration, mirror it next to
+the 1.35.0 tarball (`cargo xtask release sources --add FILE`, then a line in
+the `<os>-1` body) and drop the note on the 1.0 release page; the withdrawal
+still happens.
+
+Time: minutes.
+
+## The source store: one-time steps
+
+Do these once, before the first release that uses the source store (1.1):
+
+1. Create the public repository and give it its first commit, the content of
+   `docs/sources-repo/` (README with the retention rule, the empty
+   `index.tsv`, the weekly `sources-check` workflow):
+
+   ```sh
+   gh repo create LevitateOS/sources --public \
+     --description "Complete corresponding source of LevitateOS and AcornOS releases"
+   tmp=$(mktemp -d) && cp -r docs/sources-repo/. "$tmp" && cd "$tmp" \
+     && git init -b main && git add -A && git commit -s -m "Source store: README, index, weekly check" \
+     && git remote add origin git@github.com:LevitateOS/sources.git && git push -u origin main
+   ```
+
+2. Give the publish token (`~/.config/levitate/release-keys/gh-token.age`)
+   write access to the contents and releases of `LevitateOS/sources`.
+
+3. Size the first collection, then collect (both read the locks of the
+   checkout; the collection fetches tens of GB into `.artifacts/store/sha256`):
+
+   ```sh
+   cargo xtask release sources levitate --plan
+   cargo xtask release sources acorn --plan
+   cargo xtask build release levitate
+   cargo xtask build release acorn
+   ```
+
+4. Backfill 1.0 (D9): mirror the sources of the published 1.0 releases into
+   `bucket-<os>-1` and add `SOURCES-MIRROR.txt` and `THIRD-PARTY-LICENSES.txt`
+   to `levitateos-1` and `acornos-1` (the signed files are not touched), then
+   check every row. The 1.0 `release.json` files have no `source` block, so
+   the commit they were built from is given with `--commit`; the backfill
+   reads the variant, the runtime-image manifests and the tools from a
+   worktree of that commit, not from today's checkout:
+
+   ```sh
+   cargo xtask release sources levitate --backfill 1 --commit 05e8e7547ac45a647e67080decfc488fbdd443b6
+   cargo xtask release sources acorn --backfill 1 --commit 05e8e7547ac45a647e67080decfc488fbdd443b6
+   cargo xtask release sources-check levitateos 1
+   cargo xtask release sources-check acornos 1
+   ```
+
+   Both 1.0 releases were built from superproject `05e8e754`
+   ("Pin builder (linux-prebuilt recipe …)", 2026-11-18 13:45:40 +0100).
+   The evidence:
+   - The local release folders the owner published from
+     (`.artifacts/out/levitate/releases/release/A1dxUUdTNMkuVDDA`,
+     `.artifacts/out/acorn/releases/release/A1e8E8G9C6alXhDL`) hold a
+     `release.json` byte-identical to the published one of `levitateos-1` and
+     `acornos-1`.
+   - Their `timeline.jsonl` start times: LevitateOS at 2026-11-18T12:45:54Z
+     (13:45:54 +0100), AcornOS at 15:00:18Z (16:00:18 +0100); the ISOs were
+     written at 14:08 and 16:22 local.
+   - `05e8e754` is the last superproject commit before 13:45:54. The next one,
+     `209b8e4b`, came at 17:18, after both builds. So no commit was made while
+     either build ran.
+   - Both published manifests name `recipes.revision` `b90fc714…`, the
+     recipes pointer of `05e8e754` (it first appears in `1da079ff`).
+   - `docs/release-readiness.md` at `d440dd53` says the verification build of
+     both distros was "pushed `05e8e754`", with only lint-level edits after the
+     build.
+
+5. Hand the licensing reviewer (D11) the offer text
+   (`distro/builder/src/source_offer.rs`, `OFFER`), one `SOURCES.txt` and one
+   AcornOS `/usr/share/licenses/INDEX.txt` from the first 1.1 build.

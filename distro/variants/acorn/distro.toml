@@ -117,6 +117,9 @@ packages = [
   "e2fsprogs",
   "dosfstools",
   "systemd-boot",
+  # The EFI stub (linuxx64.efi.stub) the ISO's UKIs are built on; a UEFI
+  # binary, not a userspace program.
+  "systemd-efistub",
   "openssh",
   "openssh-server",
   "iproute2",

@@ -149,6 +149,15 @@ A program may live under `lib/` too, with a two-line starter in `bin/` that
 names it by its full path. A toolkit that looks for its plug-ins beside the
 program needs that: `bin/` is one flat folder shared by all packages.
 
+Such a program goes under `lib/NAME/` (there is no `libexec/`). Once the
+package folder's receipt is schema 2 (the Recipe release after the one that
+first reads it), `bin/NAME` may instead be a relative symbolic link to it,
+such as `bin/node -> ../lib/node/bin/node`: links are allowed when the kernel
+resolves them inside the package to a regular file or folder, and a link in
+`bin/` must lead to an executable file (`tools/recipe/docs/recipe-format.md`,
+section 3.1, "Package symlinks"). Until then a package with a link is
+refused, and the starter script is the way.
+
 ## 4. The folder is known at build time
 
 Recipe passes the package's final folder into the build as

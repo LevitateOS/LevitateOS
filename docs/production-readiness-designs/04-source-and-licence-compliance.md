@@ -124,7 +124,7 @@ Cross-check: every row of the default-set recipes' `.pins` files has to map to a
 ### 5. Busybox from source (B5)
 
 - `busybox-static.rhai` is rewritten to build. It keeps its name and its single `busybox` output, so `release.rs:338-349`, `parts.rs` and `xtask kernels publish` (`publish.rs:623`) do not change.
-- Sources: `busybox-1.37.0.tar.bz2` and `musl-1.2.5.tar.gz`, both pinned by SHA-256 (the versions are fixed at implementation time to the current stable releases). They are unpacked by Recipe's extract helper, which reads `.tar.bz2` itself (`tools/recipe/src/helpers/build/extract.rs:229,248`). The build root needs no `bzip2` program (its lock has only `bzip2-libs`).
+- Sources: `busybox-1.37.0.tar.bz2` and `musl-1.2.6.tar.gz`, both pinned by SHA-256 (the versions are fixed at implementation time to the current stable releases). They are unpacked by Recipe's extract helper, which reads `.tar.bz2` itself (`tools/recipe/src/helpers/build/extract.rs:229,248`). The build root needs no `bzip2` program (its lock has only `bzip2-libs`).
 - Committed files in `distro/builder/os-recipes/busybox/`:
   - `config`: the full `.config`. It is upstream `make defconfig` with `CONFIG_STATIC=y` and `CONFIG_TC=n`, and the differences are written in a comment block at the top. `tc` is off because `tc.c` does not compile against kernel headers 6.8 or later (CBQ removed), and the build root has kernel-headers 6.12 (`kernel-deps-lock.rhai:57`). Fixing it with a patch is possible later, but nothing boots through `tc`.
   - `applets.expected`: the applet list of today's 1.35.0 binary (`busybox --list`), with each deliberate drop marked `-<applet>  # reason` (first line: `-tc  # does not build against kernel headers >= 6.8`).

@@ -1,0 +1,18 @@
+# The machines a release is checked on by hand (docs/production-readiness-designs/
+# 21-testing-and-ci.md, part 5). `release publish` reads this through testing/gate.toml
+# [hardware]: a full release needs a record on every machine required for its distro, a
+# relock release one of them with the "Boot and login" lines.
+#
+# id            the name of the ledger entry, testing/verification/hardware/<os>-<version>/<id>.md
+# description   what the machine is, so a record can be matched to it
+# required_for  the distro ids (levitate, acorn) whose releases need it
+
+[[machine]]
+id = "intel-laptop"
+description = "a laptop with Intel CPU, Intel graphics and Intel Wi-Fi (e.g. a ThinkPad)"
+required_for = ["levitate", "acorn"]
+
+[[machine]]
+id = "amd-laptop"
+description = "a laptop with AMD CPU and AMD graphics"
+required_for = ["levitate", "acorn"]

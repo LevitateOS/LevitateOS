@@ -150,7 +150,7 @@ No `cargo test` step and no root job are added to CI. The CLI suites and root su
 1. `git` facts: the commit, and whether the tree is clean. A dirty tree is refused unless `--allow-dirty`, which the report records.
 2. Quick checks: `cargo xtask check`, `cargo xtask check tui`, `cargo deny check licenses advisories`.
 3. Host checks: the `host-tools` scenario (1b) and `cargo xtask check privileged` (1c).
-4. Recipe e2e with Ginux (`tools/recipe`, `cargo test --release --test e2e --test library_backend --test image_producer`), with the Ginux tools, image and sudoers rule the host already has. If they are missing, the step fails and names `recipe runtime stage`.
+4. Recipe e2e with Ginux (`tools/recipe`, `cargo test --release --features test-hooks --test e2e --test library_backend --test image_producer`; the feature carries the hooks the `system_journal` cases need, `tests/e2e.rs`), with the Ginux tools, image and sudoers rule the host already has. If they are missing, the step fails and names `recipe runtime stage`.
 5. Product builds: `cargo xtask build release <distro>` and the test products the matrix names (with `11-live-media-hardening`, this includes `test-release`).
 6. The scenario cells of the matrix, in file order, each through the existing `install_tests::scenarios::run` with its mode, flavour and driver.
 7. desktop-apps stories against stand-ins (the same commands as the CI job, built against the host's Qt).

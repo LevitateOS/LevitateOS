@@ -89,7 +89,7 @@ Build only explicit producers/binaries from the workspace:
 
 ```sh
 cargo build --offline -p levitate-recipe --bin recipe --bin recipe-image
-cargo test --offline -p levitate-recipe --test e2e --no-run
+cargo test --offline -p levitate-recipe --features test-hooks --test e2e --no-run
 cargo check --offline -p levitate-xtask -p distro-builder -p distro-contract \
   -p levitate-recipe -p acornos -p leviso --all-targets
 ```

@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::{Launch, Tools};
 use crate::cli::InspectArgs;
-use crate::util::pty_capture::{PtySession, Settled, parse_keys, plain_text};
+use install_tests::pty::{PtySession, Settled, parse_keys, plain_text};
 use distro_builder::tui_apps::Workspace;
 
 pub fn run(options: InspectArgs) -> Result<()> {

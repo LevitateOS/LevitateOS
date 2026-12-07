@@ -445,6 +445,12 @@ CONFIG_HID_WACOM=y
 CONFIG_VGA_CONSOLE=y
 CONFIG_FRAMEBUFFER_CONSOLE=y
 CONFIG_FRAMEBUFFER_CONSOLE_DETECT_PRIMARY=y
+# Console fonts: the live media force no display mode (no video=), so fbcon
+# runs at the panel's native mode and picks Terminus 16x32 on a large panel
+# (a 4K screen gets about 240x67 cells, as 1080p with 8x16).
+CONFIG_FONTS=y
+CONFIG_FONT_8x16=y
+CONFIG_FONT_TER16x32=y
 CONFIG_DRM=y
 CONFIG_DRM_FBDEV_EMULATION=y
 CONFIG_DRM_I915=m

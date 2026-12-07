@@ -9,6 +9,7 @@ use std::process::Command;
 use super::keys::{self, PubKey};
 use super::remote;
 use super::signer::{self, Signing};
+use super::sources;
 use super::{Ctx, SIGNING_FLAGS, SIGNING_VALUED, flag, option, options_all, step};
 
 /// The channel the OS's systems see now.
@@ -116,9 +117,17 @@ pub fn check_signature(
 }
 
 pub fn run(args: &[String]) -> Result<()> {
-    let mut valued = vec!["--dir", "--prepare", "--signatures", "--break-trust-of"];
+    let mut valued =
+        vec!["--dir", "--prepare", "--signatures", "--break-trust-of", "--promote-without-sources", "--allow-unverified"];
     valued.extend(SIGNING_VALUED);
-    let mut flags = vec!["--dry-run", "--allow-dirty", "--allow-unpushed", "--allow-serial-gap", "--skip-mirror-check"];
+    let mut flags = vec![
+        "--dry-run",
+        "--allow-dirty",
+        "--allow-unpushed",
+        "--allow-serial-gap",
+        "--skip-mirror-check",
+        distro_builder::release_media::ALLOW_FLAG,
+    ];
     flags.extend(SIGNING_FLAGS);
     let (positional, options) = super::parse(args, &valued, &flags)?;
     ensure!(positional.len() == 1, "{}", super::USAGE);
@@ -133,11 +142,22 @@ pub fn run(args: &[String]) -> Result<()> {
     ensure!(!(dry_run && prepare.is_some()), "--prepare sends nothing anyway; drop --dry-run");
     let root = crate::util::repo::repo_root()?;
 
-    let (ctx, manifest, mut files) = step(
+    // The gate (docs/production-readiness-designs/21-testing-and-ci.md, part 4): only a folder a
+    // clean release-level gate report built and passed, with its hardware records.
+    let (gate_dir, verification) = step(
+        "gate",
+        crate::tasks::gate::publish_check(
+            &root,
+            &distro,
+            option(&options, "--dir").map(Path::new),
+            option(&options, "--allow-unverified"),
+        ),
+    );
+    let (ctx, mut manifest, mut files) = step(
         "manifest",
         (|| {
-            let dir = match option(&options, "--dir") {
-                Some(d) => PathBuf::from(d),
+            let dir = match gate_dir {
+                Some(d) => d,
                 None => super::newest_release_dir(&root, &distro)?,
             };
             let (ctx, mut manifest, files) = super::fill_manifest(&dir)?;
@@ -151,7 +171,47 @@ pub fn run(args: &[String]) -> Result<()> {
                 keys::BASE_KEYS_DIR
             );
             manifest["keys"] = Value::Array(base_keys.iter().map(PubKey::to_json).collect());
+            manifest["verification"] = verification;
             Ok((ctx, manifest, files))
+        })(),
+    );
+    step(
+        "test hooks",
+        (|| {
+            // Release media carry no test hooks (the combiner checked at build time; this
+            // checks the files that are about to go up). The override is recorded in the
+            // signed manifest, which 1.0 recupdate ignores (unknown fields).
+            let variant = distro_contract::load(&root, &distro)?;
+            let found = distro_builder::release_media::findings(&variant, &ctx.dir)?;
+            if !found.is_empty() {
+                ensure!(
+                    flag(&options, distro_builder::release_media::ALLOW_FLAG),
+                    "{}",
+                    distro_builder::release_media::refusal(&variant, &found)
+                );
+                eprintln!(
+                    "[warn] publishing release media with test hooks because of {}; the release notes must say so:\n  - {}",
+                    distro_builder::release_media::ALLOW_FLAG,
+                    found.join("\n  - ")
+                );
+                manifest["test_hooks"] = Value::Bool(true);
+            }
+            Ok(())
+        })(),
+    );
+    // The source gate (D6): reads only, here and on --dry-run and --prepare; the upload runs
+    // after the token. --promote-without-sources goes into the signed manifest as `source_gap`
+    // (every reader of release.json and stable.json ignores fields it does not know).
+    let source_gap = option(&options, "--promote-without-sources").map(str::to_owned);
+    let source_gate = step(
+        "sources",
+        (|| {
+            if let Some(reason) = &source_gap {
+                ensure!(!reason.trim().is_empty(), "--promote-without-sources needs a reason; it is published");
+                manifest["source_gap"] = Value::String(reason.clone());
+            }
+            let serial = manifest["serial"].as_u64().unwrap_or(0);
+            sources::Gate::check(&ctx.dir, &distro, &ctx.os, serial, source_gap.as_deref())
         })(),
     );
     step(
@@ -274,14 +334,32 @@ pub fn run(args: &[String]) -> Result<()> {
             println!("    {} ({} bytes)", file.display(), fs::metadata(file)?.len());
         }
         println!("  check every asset's SHA-256 digest against the manifest");
+        for line in source_gate.dry_run_lines() {
+            println!("{line}");
+        }
+        if let Some(reason) = &source_gap {
+            println!("  add to the notes of {}: {}", ctx.tag, sources::Gate::body_line(reason));
+        }
         println!("  push {} and its .sig ({})", channel_path(&ctx.os), stable.display());
         println!("  read back {}", remote::raw_url(&channel_path(&ctx.os)));
         return Ok(());
     }
 
     step("token", signer::use_publish_token(&options, signing.as_ref()));
+    step("sources upload", source_gate.upload());
     step("upload", upload(&ctx, &files, current.as_ref().map(Current::serial)));
     step("check assets", check_assets(&ctx, &files));
+    if let Some(reason) = &source_gap {
+        step("release notes", (|| {
+            let line = sources::Gate::body_line(reason);
+            let body = remote::release_body(remote::REPO, &ctx.tag)?;
+            if body.contains(&line) {
+                return Ok(());
+            }
+            remote::set_release_body(remote::REPO, &ctx.tag, &format!("{}\n\n{line}\n", body.trim_end()))
+        })());
+    }
+    step("sources check", source_gate.recheck());
     step("channel", push_channel(&ctx.os, &stable, &format!(
         "Channel stable: {} {} (serial {serial})",
         ctx.os,
@@ -356,10 +434,10 @@ fn provenance(root: &Path, manifest: &Value, allow_dirty: bool, allow_unpushed: 
     let commit = source["commit"].as_str().filter(|c| !c.is_empty()).context("source.commit is empty")?;
     let mut missing = Vec::new();
     let slug = github_slug(&git_url(root, None)?)?;
-    let status = remote::exec("gh", &["api", &format!("repos/{slug}/compare/{commit}...main"), "--jq", ".status"], None, 60);
+    let status = remote::exec("gh", &["api", &format!("repos/{slug}/compare/{commit}...master"), "--jq", ".status"], None, 60);
     match status.as_deref().map(str::trim) {
         Ok("ahead" | "identical") => {}
-        Ok(other) => missing.push(format!("the superproject commit {commit} is not on main of {slug} ({other})")),
+        Ok(other) => missing.push(format!("the superproject commit {commit} is not on master of {slug} ({other})")),
         Err(error) => missing.push(format!("the superproject commit {commit} is not on {slug}: {}", first_line(error))),
     }
     for (path, sha) in source["submodules"].as_object().into_iter().flatten() {
