@@ -16,6 +16,8 @@ One row per topic. The lead updates a row whenever a topic changes state. Status
 
 Nothing has run in a VM yet; every topic still needs the verification round (builds plus all scenarios on both OSes).
 
+On 2026-12-08 the pre-build jobs are in progress: the mirror (2605/2605 files; `check` passes) and both font-bearing kernels are done, the compiler and minimal-runtime images are repinned at Ginux `eb29bc54`, build 1 is running after the fchmodat r10, libyuv source, kernel-header-copy and bzip2 fixes, and the verification round has not run.
+
 On 2026-12-07 the owner paused new topics: the in-flight ones (04, 09, 10, 11, 12 phase 1, 14, 16's recab parts, 21 parts 2/4/3) are finished, committed and pushed. Then work stops until a new go.
 
 | topic | status | commits | open |
@@ -23,14 +25,14 @@ On 2026-12-07 the owner paused new topics: the in-flight ones (04, 09, 10, 11, 1
 | 01 Per-machine state | done | 44047d9d, c5f03f08 | |
 | 02 Release key and channel trust | done | 44047d9d, c5f03f08 | the owner installs the signer and encrypts the key before the 1.1 publish; `2026-11` signs 1.1; private vulnerability reporting is still off |
 | 03 Security update process | part | 44047d9d (phase 1 and X1) | phases 2–3 not started |
-| 04 Source and licence compliance | done | c7dc7805, c5f03f08 | LevitateOS/sources creation, collection and the 1.0 backfill wait for a go |
-| 05 Durable pinned inputs | done | 44047d9d, c5f03f08 | mirror sync of the new pins waits for a go |
+| 04 Source and licence compliance | done | c7dc7805, c5f03f08 | LevitateOS/sources creation, collection and the 1.0 backfill are in progress; the sources repo is not created yet |
+| 05 Durable pinned inputs | done | 44047d9d, c5f03f08 | mirror synced 2605/2605; `check` passes; the `--upstream` scan last passed at 2604 |
 | 06 Repo licences and trademark | done | 9f8925f9, 44047d9d, c5f03f08 | rec-apps FILES rows wait for the prebuilt republish |
 | 07 Recipe catalog trust | not started | | |
 | 08 Standalone Recipe | not started | | |
 | 09 Recipe root safety | done | c7dc7805 (Ginux fork 9a7f723e) | — |
 | 10 Guest and login security | done | c7dc7805 | login-screen PLACED row held until the login-screen prebuilt republish; D3 release-notes line open |
-| 11 Live media without test hooks | done | c7dc7805 | kernel republish for the fonts waits for a go |
+| 11 Live media without test hooks | done | c7dc7805 | the 1.0 live-media notice waits for publish |
 | 12 UEFI boot chain and Secure Boot | part | c7dc7805 (phase 1) | phase 2 (signing) not started |
 | 13 Disk encryption | not started | | |
 | 14 A/B rollback robustness | done | c7dc7805, c5f03f08 | release-notes line for mixed 1.0/1.1 roots |
