@@ -25,3 +25,81 @@
 # check. To build anyway while gaps are open, set LEVITATE_LICENCE_GAPS=allow:
 # the gaps are written into INDEX.txt and licences.json, and `release publish`
 # refuses the build unless it is given --promote-without-sources "<reason>".
+
+[7zip]
+paths = ["DOC/License.txt", "DOC/copying.txt"]
+
+[acl]
+paths = ["doc/COPYING", "doc/COPYING.LGPL"]
+
+[alpine-base]
+none = "metapackage: its APKBUILD lists only dependencies and installs no files (checked 2026-12-08)"
+
+[alpine-baselayout]
+none = "Alpine's layout files (inittab, passwd, profile, config files) in the APKBUILD folder; no licence file in the bundle (checked 2026-12-08)"
+
+[alpine-keys]
+none = "public package-signing keys only; no licence file in the bundle (checked 2026-12-08)"
+
+[attr]
+paths = ["doc/COPYING", "doc/COPYING.LGPL"]
+
+[bridge]
+none = "one Alpine init script (bridge.pre-up) in the APKBUILD folder; no licence file in the bundle (checked 2026-12-08)"
+
+[ca-certificates]
+none = "Alpine's packaging repo (scripts and Mozilla's certdata.txt) ships no licence file; certdata.txt carries only an MPL-2.0 header (checked 2026-12-08)"
+
+[font-noto-cjk]
+none = "snapshot tarball holds only the Noto CJK .ttc fonts and no licence or notice file; OFL-1.1 is declared in the APKBUILD (checked 2026-12-08)"
+
+[gnuplot]
+paths = ["Copyright"]
+
+[hunspell-en]
+paths = ["README_en_AU.txt", "README_en_CA.txt", "README_en_GB-large.txt", "README_en_US.txt"]
+
+[krb5-conf]
+none = "config-only: its APKBUILD generates /etc/krb5.conf and the bundle has no licence file (checked 2026-12-08)"
+
+[libatasmart]
+paths = ["LGPL"]
+
+[libcanberra]
+paths = ["LGPL"]
+
+[libcap]
+paths = ["License"]
+
+[libdrm]
+none = "the tarball has no licence file; every source file carries an MIT SPDX header instead (checked 2026-12-08)"
+
+[libxml2]
+paths = ["Copyright"]
+
+[lmdb]
+paths = ["libraries/liblmdb/LICENSE", "libraries/liblmdb/COPYRIGHT"]
+
+["lua5.4"]
+paths = ["doc/readme.html"]
+
+[lxqt-desktop]
+none = "metapackage: its APKBUILD lists only dependencies and installs no files (checked 2026-12-08)"
+
+[neon]
+paths = ["src/COPYING.LIB", "test/COPYING"]
+
+[nspr]
+paths = ["nspr/LICENSE"]
+
+[nss]
+paths = ["nss/COPYING"]
+
+[udev-init-scripts]
+none = "Gentoo udev init scripts (conf.d/, init.d/ and a Makefile); no licence file in the tarball (checked 2026-12-08)"
+
+[xscreensaver]
+paths = ["debian/copyright"]
+
+[yaml]
+paths = ["License"]
