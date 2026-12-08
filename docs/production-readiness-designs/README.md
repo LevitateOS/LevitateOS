@@ -16,7 +16,7 @@ One row per topic. The lead updates a row whenever a topic changes state. Status
 
 Nothing has run in a VM yet; every topic still needs the verification round (builds plus all scenarios on both OSes).
 
-On 2026-12-08 the pre-build jobs are in progress: the mirror (2605/2605 files; `check` passes) and both font-bearing kernels are done, the compiler and minimal-runtime images are repinned at Ginux `9625b22e`, and build 1 has advanced through the busybox, Fedora unpack/effects/rootfs, Acorn apk base/effects/rootfs, source/licence, cgroup, virtual-statx, local-socketpair, own-exe, ptrace stop-retirement, getcwd and tree-owner export fixes to the desktop-apps step; the verification round has not run.
+On 2026-12-08 the pre-build jobs are in progress: the mirror (2605/2605 files; `check` passes) and both font-bearing kernels are done, the compiler and minimal-runtime images are repinned at Ginux `8571c100`, and build 1 has advanced through the busybox, Fedora unpack/effects/rootfs, Acorn apk base/effects/rootfs, source/licence, cgroup, virtual-statx, local-socketpair, own-exe, ptrace stop-retirement, getcwd, clone-shape and mixed-owner export fixes into the desktop-apps build; the verification round has not run.
 
 On 2026-12-07 the owner paused new topics: the in-flight ones (04, 09, 10, 11, 12 phase 1, 14, 16's recab parts, 21 parts 2/4/3) are finished, committed and pushed. Then work stops until a new go.
 
