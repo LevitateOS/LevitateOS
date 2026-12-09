@@ -43,7 +43,7 @@ Not blockers for a first release, listed as known limits in the notes: stage 4 (
 
 The sections below are the research of 2026-11-11 and are kept as background; where they disagree with this list, this list wins.
 
-> 2026-11-15: section A3 (the P14 "public update channel" with Pages, per-distro keys, trial and fallback) and "base and desktop systems" as image contents are superseded by docs/release-engineering.md: signed releases named 1.0, 1.1, ... published at github.com/LevitateOS/releases (repository not created yet), `recupdate`, `recab update`, `recupdate apply` and the Updater app, one Ed25519 key on the owner's machine, and the desktop as Recipe group recipes (docs/product-handoff.md §2.4). All of it is in source, never built or run.
+> 2026-11-15 (corrected 2026-12-09): section A3 (the P14 "public update channel" with Pages, per-distro keys, trial and fallback) and "base and desktop systems" as image contents are superseded by docs/release-engineering.md: signed releases named 1.0, 1.1, ... published at github.com/LevitateOS/releases, `recupdate`, `recab update`, `recupdate apply` and the Updater app, one Ed25519 key on the owner's machine, and the desktop as Recipe group recipes (docs/product-handoff.md §2.4). LevitateOS 1.0 and AcornOS 1.0 were published there on 2026-11-18; 1.1 is not published. The 1.0-to-1.1 update path ran once by hand and no committed scenario runs it yet.
 
 Research of 2026-11-11. The question: what has to be true before the two
 systems can be offered for download, and before they can be marketed.

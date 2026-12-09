@@ -75,8 +75,9 @@ whatever was in it. `recab boot-other` starts the other root once. The boot
 default is the root that last finished starting, so a root that fails to start
 is left behind and the machine boots the previous one.
 
-A mutable installation has one root and no recab; it is updated by the
-Updater app (`recupdate apply`).
+A mutable installation has one root. `recab` is installed there, but its A/B
+commands and services do not run; the system is updated by the Updater app
+(`recupdate apply`).
 
 ## 4. Installing
 
@@ -144,75 +145,49 @@ installer, recab, Recipe, the desktop apps or public wording about the OSes.
 
 ## 7. State of things
 
-Everything written since 2026-11-15 is unbuilt and has not run on a machine:
-no image has been built since, no installed system has used it, and by the
-owner's rule nothing was run to prove it. It compiles; that is all that was
-checked.
+LevitateOS 1.0 and AcornOS 1.0 were published on 2026-11-18 at
+[`LevitateOS/releases`](https://github.com/LevitateOS/releases), systems have
+been installed from them, the source store
+[`LevitateOS/sources`](https://github.com/LevitateOS/sources) exists (the 1.0
+source backfill is incomplete), and the website is live at
+[levitateos.org](https://levitateos.org). 1.0 is a preview: on the
+default A/B install `/etc` is read-only, so Wi-Fi networks, passwords, users,
+printers, the time zone and the host name cannot be saved from the running
+system; guest login without a password is on; and there is no CPU microcode,
+disk encryption, Secure Boot, swap or zram. The
+[1.0 release notes](https://levitateos.org/releases/levitateos/1.0/) list every
+limit.
 
-In source, unbuilt:
+Work since 1.0 is in source and not in a release:
 
-- recab with the locked/unlocked contract and the commands in section 3
-  (`status`, `copy`, `boot-other`, `started`, `compare`, `health`, `init`,
-  `verify-installation`, `install-unit`, `update`). Its old lifecycle and
-  updater are removed.
-- Shipped software is installed through Recipe. The image holds only the
-  base. The desktop, Firefox, audio, network, printing and the rest are group
-  recipes ([`recipes/`](recipes/)) with their own configuration, and the
-  installer installs each OS's default set (`[desktop].recipes` in
-  `distro.toml`) from the release's category parts, which recsetup downloads
-  into Recipe's package cache during the installation (the ISO carries the
-  recipes and the list, not the packages;
-  [`docs/release-engineering.md`](docs/release-engineering.md), section 11).
-  Each group has a receipt and can be removed.
-- Recipe writes "for everyone" installs into the other root on an A/B
-  installation and into the one root on a mutable one.
-- Releases and updates, as designed in
-  [`docs/release-engineering.md`](docs/release-engineering.md): a signed
-  manifest per release, `recupdate` (check, download, daily notice), `recab
-  update` for A/B installations, `recupdate apply` and the Updater app for
-  mutable ones, "Check for updates" in every app, and
-  `cargo xtask release publish|refresh|status|resign|revoke` with the signer
-  `levitate-release-key` ([`docs/release-keys.md`](docs/release-keys.md)). The base is an entry Recipe owns,
-  and system groups change only with a release.
-- Steam for LevitateOS (`steam`, with the 32-bit libraries in `lib32`).
-- A `codecs` recipe for LevitateOS (the full FFmpeg codec library; written 2026-11-16, never run).
-- reclogin ([`tools/reclogin`](tools/reclogin)), the login screen for both
-  OSes: a root program and a greeter with no rights that draws straight to
-  the display, password login through PAM, Wayland and X sessions, the guest
-  account, automatic login, an on-screen keyboard. Designed in
-  [`docs/reclogin.md`](docs/reclogin.md) and
-  [`docs/reclogin-technical.md`](docs/reclogin-technical.md). Three
-  independent reads of the code led to 47 fixes; none of it has
-  run on a console or display. Its prebuilts are published for both OSes
-  (`login-screen-86d815752d902d81`, LevitateOS;
-  `login-screen-ffd914bc27cad91d`, AcornOS), and the switch from SDDM is
-  written: the `login-screen` group recipe installs reclogin in both default
-  sets, and no group installs SDDM any more.
-- recab and the Recab app reach only an A/B installation, the Updater app
-  only a mutable one.
-- Recipe pinned to a Ginux that includes upstream's work through gates 25 and
-  26; Recipe's acceptance suite passed on it before the work above.
-- The LevitateOS image generates its CA trust bundles; Firefox ships one
-  bookmark; the Plasma panel has the Recipe app where Discover was.
-- Recipe, Recab, Recdirstat and the Updater have their own icons.
-- The agent app is removed from the desktop apps; they keep only a "Copy for
-  agent" button. The install hub is gone; the install screen is the terminal
-  plus the guide.
+- `/etc` is writable on A/B: one shared settings layer stored on `/var`, a
+  "shipped settings" boot entry per root, and `recab settings restore`.
+- Guest login is off by default, and the guest's polkit rule sorts before
+  every other rule.
+- The release-media gate keeps the test SSH hook and the forced `video=`
+  token out of release images.
+- The update chain has signed channel freshness and expiry, a list of
+  withdrawn keys, `recab` guards against overwriting the other root, a publish
+  gate that refuses without a clean gate report, and provenance checks.
+- `recab`, the Recab app and the Updater app are in the base, so updates
+  deliver them; `recab` is present on both kinds of installation and its A/B
+  commands run only on an A/B one.
+- [`docs/support-policy.md`](docs/support-policy.md) states the support period,
+  the release cadence and the target time to fix a problem.
+
+None of that has run on a booted image yet, and 1.1 is not published. A
+LevitateOS 1.0 system is behind on Fedora and Firefox fixes, because Firefox's
+own updater is off and the browser and the base change only with a signed
+release. [`docs/production-readiness-audit-levitateos-2026-12-09.md`](docs/production-readiness-audit-levitateos-2026-12-09.md)
+records what is still open, and [`docs/release-readiness.md`](docs/release-readiness.md)
+gives the release procedure.
 
 Not there yet:
 
-- A published release. The repository
-  [`LevitateOS/releases`](https://github.com/LevitateOS/releases) exists and is
-  empty.
+- LevitateOS 1.1 and AcornOS 1.1, and no process that schedules the next
+  release.
+- CPU microcode, disk encryption, Secure Boot, swap or zram.
 - A recipe for NVIDIA's proprietary driver.
-- reclogin as the login screen of a built image. The switch is written (see
-  above), but no image has been built with it and it has not run.
-
-The defects recorded in section 5 of the handoff (the install's Boot step on
-both OSes among them) were seen on ISOs built before this work. Whether it
-clears them is unknown until an image is built and installed. A system
-installed before releases existed cannot be updated; it is installed again
-from a release ISO.
 
 ## 8. Credits and licences
 

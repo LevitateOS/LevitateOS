@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-The latest release of each operating system, LevitateOS and AcornOS, is supported. Releases are listed at https://github.com/LevitateOS/releases/releases and described at https://levitateos.org. The first releases (1.0) are previews. Older releases get a fix only by moving to the latest one.
+The latest release of each operating system, LevitateOS and AcornOS, is supported. Releases are listed at https://github.com/LevitateOS/releases/releases and described at https://levitateos.org. The first releases (1.0) are previews. Older releases get a fix only by moving to the latest one. The support period of a release line, the release cadence and the target time to fix a problem are in [`docs/support-policy.md`](docs/support-policy.md).
 
 ## Reporting a vulnerability
 
@@ -22,7 +22,7 @@ Include:
 
 ## What to expect
 
-This is a small project. We read every report and answer it, usually within a few days, and we tell you whether we accept it as a vulnerability. We make no promise about how long a fix takes; we fix the serious ones first and publish the fix as a new release. We credit you in the release notes if you wish.
+This is a small project. We read every report and answer it, usually within a few days, and we tell you whether we accept it as a vulnerability. We fix the serious ones first and publish the fix as a new release. The target times are in [`docs/support-policy.md`](docs/support-policy.md): within 7 days of the upstream fix for an urgent one, otherwise in the next monthly release. We credit you in the release notes if you wish.
 
 Problems in software we package but do not write (the Linux kernel, Fedora or Alpine packages, Ginux) are fixed upstream. We pick the fix up in the next release, and we may forward your report.
 
@@ -51,4 +51,4 @@ What revocation cannot do:
 
 If a release key is stolen: the owner re-signs every release on offer with another key (`cargo xtask release resign`), publishes a list that withdraws the stolen key (`cargo xtask release revoke`), signs a new channel, and announces it here and in the release notes. The step-by-step runbook is in `docs/release-keys.md`.
 
-Every channel file carries `issued` and `expires` dates (45 days apart) and is re-signed before it expires. A system that sees an expired channel, one older than a channel it saw before, or one dated after its own clock says so, because someone may be hiding newer releases from it. The current release and how to check it by hand are at https://levitateos.org/security/channel.
+Every channel file from the 1.1 channel on carries `issued` and `expires` dates (45 days apart) and is re-signed before it expires. The 1.0 channel file has neither date, and 1.0 systems check only the signature and the serial. A system that sees an expired channel, one older than a channel it saw before, or one dated after its own clock says so, because someone may be hiding newer releases from it. The current release and how to check it by hand are at https://levitateos.org/security/channel.

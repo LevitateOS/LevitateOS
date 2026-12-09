@@ -25,7 +25,7 @@ On 2026-12-07 the owner paused new topics: the in-flight ones (04, 09, 10, 11, 1
 | 01 Per-machine state | done | 44047d9d, c5f03f08 | |
 | 02 Release key and channel trust | done | 44047d9d, c5f03f08 | the owner installs the signer and encrypts the key before the 1.1 publish; `2026-11` signs 1.1; private vulnerability reporting is still off |
 | 03 Security update process | part | 44047d9d (phase 1 and X1) | phases 2–3 not started |
-| 04 Source and licence compliance | done | c7dc7805, c5f03f08 | LevitateOS/sources creation, collection and the 1.0 backfill are in progress; the sources repo is not created yet |
+| 04 Source and licence compliance | done | c7dc7805, c5f03f08 | LevitateOS/sources exists and holds 2 buckets, about 1020 assets; collection is done. The 1.0 backfill is blocked by two 1.0 release gaps (the missing runtime OCI images and the gone firefox/libyuv sources) for an owner decision |
 | 05 Durable pinned inputs | done | 44047d9d, c5f03f08 | mirror synced 2605/2605; `check` passes; the `--upstream` scan last passed at 2604 |
 | 06 Repo licences and trademark | done | 9f8925f9, 44047d9d, c5f03f08 | rec-apps FILES rows wait for the prebuilt republish |
 | 07 Recipe catalog trust | not started | | |

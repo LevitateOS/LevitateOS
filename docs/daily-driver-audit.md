@@ -2,6 +2,8 @@
 
 > 2026-11-15: blocker 6 ("no update can reach an installed computer"), the update rows of the tables and the picture of the desktop as image contents are superseded: updates are designed in docs/release-engineering.md and exist in source (`recupdate`, `recab update`, Updater app, daily notice), and the desktop, Firefox and the rest are Recipe group recipes (docs/product-handoff.md §2.4). Steam is a LevitateOS-only recipe, written and never run. Nothing here was built or run, so the audit's other findings stand.
 
+> 2026-12-09: further superseded. LevitateOS 1.0 and AcornOS 1.0 were published on 2026-11-18, so desktop ISOs have been built, installed and booted in virtual machines. The "no channel, no keys" update row is fixed: signed releases, the channel, the release keys and the source mirror exist. The A/B settings row is fixed in code for 1.1: `/etc` is one writable layer shared by both roots, stored on `/var`. The desktop-session, install-from-ISO and maintenance-app rows advanced with 1.0; see docs/release-readiness.md and docs/production-readiness-audit-levitateos-2026-12-09.md for the current status. Nothing has run on real hardware.
+
 Audit of 2026-11-11, superproject `4e1c0c8`. The question: how far are
 LevitateOS (Plasma) and AcornOS (LXQt) from a desktop a person can install on
 their own computer and live on for months.
