@@ -210,7 +210,7 @@ Usable without them, but a person would notice within a week.
   blocker.
 - No hibernation (decided); no hang watchdog, so a trial that freezes does not
   fall back; no rescue path when both slots fail other than reinstalling; no
-  backup or snapshot of `/home`.
+  snapshot of `/home` (file backups go through the `backup` recipe).
 - The three maintenance apps have never run in an image or against the real
   `recipe` and `recab`. Of 231 listed gaps, 61 are done, 91 partly, 79 open
   (`gui-ux-gaps.md`). The apps have no agent of their own; their failure views
