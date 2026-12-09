@@ -145,9 +145,10 @@ packages = [
   "dbus-common",
   "dbus-daemon",
   "dbus-broker",
-  # Locale + console essentials.
+  # Locale + console essentials. Every glibc locale ships in the one
+  # archive (glibc-all-langpacks); recsetup offers each of its UTF-8 names.
   "glibc",
-  "glibc-minimal-langpack",
+  "glibc-all-langpacks",
   "kbd",
   # The console keymaps loadkeys loads.
   # Common runtime libs used by copied binaries.
@@ -156,22 +157,9 @@ packages = [
   "procps-ng",
   # Shared libraries the packages above load. The lock resolves them as
   # dependencies, so naming them is redundant.
-  # What the install docs configure: time zones under /usr/share/zoneinfo and
-  # compiled locales. NetworkManager is the `network` group's (recipes/).
+  # What the install docs configure: time zones under /usr/share/zoneinfo
+  # (tzdata); locales come from glibc-all-langpacks' archive.
   "tzdata",
-  "glibc-langpack-cs",
-  "glibc-langpack-de",
-  "glibc-langpack-en",
-  "glibc-langpack-es",
-  "glibc-langpack-fi",
-  "glibc-langpack-fr",
-  "glibc-langpack-it",
-  "glibc-langpack-nb",
-  "glibc-langpack-nl",
-  "glibc-langpack-pt",
-  "glibc-langpack-ru",
-  "glibc-langpack-sr",
-  "glibc-langpack-sv",
   # WiFi regulatory data and iw; NetworkManager's WiFi over wpa_supplicant is
   # the `network` group's.
   "wireless-regdb",
