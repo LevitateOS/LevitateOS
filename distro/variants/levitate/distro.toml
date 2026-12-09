@@ -110,6 +110,9 @@ packages = [
   "kmod",
   "util-linux",
   "util-linux-core",
+  # Compressed RAM swap: zram-generator makes a zstd zram device from the
+  # configuration installed-system.rhai writes, used before any disk swap.
+  "zram-generator",
   # Disks, filesystems and the boot loader.
   "e2fsprogs",
   "dosfstools",
@@ -175,10 +178,10 @@ packages = [
   "iw",
   # Firmware the kernel's drivers load from /usr/lib/firmware (.xz, which the
   # kernel reads through FW_LOADER_COMPRESS_XZ): graphics, WiFi and Bluetooth,
-  # laptop audio, and linux-firmware for the rest. No CPU microcode: nothing
-  # puts it in front of the initramfs yet.
+  # laptop audio, and linux-firmware for the rest.
   "linux-firmware",
   "amd-gpu-firmware",
+  "amd-ucode-firmware",
   "intel-gpu-firmware",
   "nvidia-gpu-firmware",
   "iwlwifi-dvm-firmware",
@@ -192,6 +195,10 @@ packages = [
   "alsa-sof-firmware",
   "intel-audio-firmware",
   "cirrus-audio-firmware",
+  # CPU microcode, loaded early from the initramfs (recinit prepends the
+  # early-microcode archive); late loading is off, so nothing reads these
+  # from the root at run time.
+  "microcode_ctl",
   # pam_systemd.so: without it logind registers no session, whatever desktop
   # a group recipe installs.
   "systemd-pam",
