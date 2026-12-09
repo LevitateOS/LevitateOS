@@ -59,7 +59,7 @@ and [`docs/package-recipe-format.md`](docs/package-recipe-format.md).
 
 Software that ships above the minimal base, the desktop included, is
 installed through Recipe too, so it can be removed or swapped like any other.
-The installer installs the default set; see section 7 for what has run.
+The installer installs the default set; see section 7 for the state of things.
 
 ## 3. The two roots
 
