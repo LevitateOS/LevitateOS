@@ -244,7 +244,7 @@ pub fn run(args: &[String]) -> Result<()> {
     );
     step(
         "provenance",
-        provenance(&root, &manifest, flag(&options, "--allow-dirty"), flag(&options, "--allow-unpushed")),
+        provenance(&root, &mut manifest, flag(&options, "--allow-dirty"), flag(&options, "--allow-unpushed")),
     );
     step("mirror", crate::tasks::mirror::publish_gate(&root, flag(&options, "--skip-mirror-check")));
     let serial = manifest["serial"].as_u64().unwrap_or(0);
@@ -448,8 +448,9 @@ fn take_signatures(dir: &Path, manifest: &Value, release_bytes: &[u8], release: 
     Ok(())
 }
 
-/// Step 2: the manifest's `source` names committed, pushed source.
-fn provenance(root: &Path, manifest: &Value, allow_dirty: bool, allow_unpushed: bool) -> Result<()> {
+/// Step 2: the manifest's `source` names committed, pushed source. `--allow-unpushed` is
+/// recorded in the signed manifest as `source.unpushed`, like the other overrides.
+fn provenance(root: &Path, manifest: &mut Value, allow_dirty: bool, allow_unpushed: bool) -> Result<()> {
     let source = &manifest["source"];
     ensure!(
         source.is_object(),
@@ -493,6 +494,7 @@ fn provenance(root: &Path, manifest: &Value, allow_dirty: bool, allow_unpushed: 
              to publish anyway",
             missing.join("; ")
         );
+        manifest["source"]["unpushed"] = Value::Array(missing.iter().map(|m| Value::String(m.clone())).collect());
         eprintln!("[warn] publishing with unpushed source because of --allow-unpushed: {}", missing.join("; "));
     }
     Ok(())

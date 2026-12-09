@@ -123,9 +123,10 @@ true` in the signed manifest; the release notes must then say so). The
   never refuses, when the channel is expired, older than one it saw before,
   dated after its own clock, or has no dates: someone may be hiding newer
   releases from it. `release.json` itself has no `channel` object.
-- Withdrawn keys: `channels/revoked.json` (+ `.sig`), `{"schema": 1,
+- Withdrawn keys: `channels/revoked.json` (+ `.sig`), `{"kind": "revoked", "schema": 1,
   "serial": N, "date": "YYYY-MM-DD", "revoked": [{"name", "key", "reason"}]}`,
-  signed by a root key. Systems join three lists: the floor in their base
+  signed by a root key. The `kind` field separates the list from a release manifest: a
+  release manifest is never a revocation list. Systems join three lists: the floor in their base
   (`/usr/share/levitate/release-keys/revoked.json`), the newest list they
   verified before (`/var/lib/recupdate/revoked.json`), and the published one.
   A list with a lower serial than one already known, or not signed by a root

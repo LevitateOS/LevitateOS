@@ -169,7 +169,7 @@ that release's base trusts it.
 **First list of withdrawn keys (the floor).** With the root key in place,
 before the build of the first release after 1.1, publish an empty list so
 every base from then on carries one:
-write `revoked.json` as `{"schema": 1, "serial": 1, "date": "<today>",
+write `revoked.json` as `{"kind": "revoked", "schema": 1, "serial": 1, "date": "<today>",
 "revoked": []}` on the offline machine, sign it with
 `levitate-release-key sign /media/stick/2026-12.root.age revoked.json`, then
 `cargo xtask release revoke --publish revoked.json` on the dev machine. It

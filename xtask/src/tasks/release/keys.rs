@@ -60,20 +60,50 @@ impl PubKey {
     }
 }
 
-/// The public keys committed in `distro/keys/release/`.
+/// The public keys committed in `distro/keys/release/`: `git ls-files` only, so an
+/// untracked `.pub` left in the folder is never read as a committed key.
 pub fn committed(root: &Path) -> Result<Vec<PubKey>> {
-    let dir = root.join(KEYS_DIR);
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["ls-files", "-z", "--cached", "--", KEYS_DIR])
+        .output()
+        .context("running git ls-files for the release keys")?;
+    ensure!(
+        output.status.success(),
+        "git ls-files for {KEYS_DIR} failed: {}",
+        String::from_utf8_lossy(&output.stderr).trim()
+    );
+    let prefix = format!("{KEYS_DIR}/");
     let mut keys = Vec::new();
-    for entry in fs::read_dir(&dir).with_context(|| format!("reading {}", dir.display()))? {
-        let path = entry?.path();
-        let Some(name) = path.file_name().and_then(|n| n.to_str()).and_then(|n| n.strip_suffix(".pub")) else {
+    for entry in output.stdout.split(|b| *b == 0) {
+        let path = match std::str::from_utf8(entry).ok().filter(|p| !p.is_empty()) {
+            Some(path) => path,
+            None => continue,
+        };
+        let Some(name) = path.strip_prefix(&prefix) else {
             continue;
         };
-        let text = fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+        if name.contains('/') {
+            continue;
+        }
+        let Some(name) = name.strip_suffix(".pub") else {
+            continue;
+        };
+        // The tracked file must still be a regular file on disk.
+        let disk = root.join(KEYS_DIR).join(format!("{name}.pub"));
+        ensure!(
+            std::fs::symlink_metadata(&disk)
+                .with_context(|| format!("reading {}", disk.display()))?
+                .is_file(),
+            "{} is tracked but is not a regular file on disk",
+            disk.display()
+        );
+        let text = fs::read_to_string(&disk).with_context(|| format!("reading {}", disk.display()))?;
         keys.push(PubKey::parse(name, &text)?);
     }
     keys.sort_by(|a, b| a.name.cmp(&b.name));
-    ensure!(!keys.is_empty(), "no public key in {}", dir.display());
+    ensure!(!keys.is_empty(), "no public key in {}", root.join(KEYS_DIR).display());
     Ok(keys)
 }
 
@@ -165,7 +195,13 @@ pub fn union(a: &[PubKey], b: &[PubKey]) -> Vec<PubKey> {
 }
 
 /// The withdrawn keys of a revocation list (`revoked.json`): name and raw key.
+/// A file whose kind is not "revoked" (such as a release manifest) is refused: without this,
+/// a root-signed release served as `revoked.json` would parse as a list.
 pub fn revoked_entries(list: &Value) -> Result<Vec<PubKey>> {
+    ensure!(
+        list["kind"] == "revoked",
+        "not a list of withdrawn keys (its kind is not \"revoked\"); a release manifest is not a revocation list"
+    );
     let mut out = Vec::new();
     for entry in list["revoked"].as_array().into_iter().flatten() {
         let name = entry["name"].as_str().context("a revoked entry has no name")?;

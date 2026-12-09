@@ -110,6 +110,7 @@ fn add(root: &Path, name: &str, options: &super::Options) -> Result<()> {
         "reason": option(options, "--reason").unwrap_or(""),
     }));
     let list = json!({
+        "kind": "revoked",
         "schema": 1,
         "serial": serial,
         "date": time::format(time::now()),
@@ -143,6 +144,7 @@ fn publish(root: &Path, file: &Path, options: &super::Options) -> Result<()> {
         (|| {
             let signer = verify_list(root, &bytes, &sig, &file.display().to_string())?;
             let list: Value = serde_json::from_slice(&bytes).with_context(|| format!("{} is not JSON", file.display()))?;
+            ensure!(list["kind"] == "revoked", "{} is not a list of withdrawn keys (its kind is not \"revoked\"); a release manifest is not a revocation list", file.display());
             ensure!(list["schema"] == 1, "{} must have \"schema\": 1", file.display());
             let serial = list["serial"].as_u64().context("the list has no serial")?;
             keys::revoked_entries(&list)?;
