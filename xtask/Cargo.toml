@@ -19,7 +19,7 @@ install-split-pane = { path = "../distro/builder/install-split-pane" }
 recinit = { path = "../tools/recinit" }
 which = { workspace = true }
 regex = "1"
-quick-xml = "0.37"
+quick-xml = "0.41"
 sha2 = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
