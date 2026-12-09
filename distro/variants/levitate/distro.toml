@@ -116,6 +116,9 @@ packages = [
   # Disks, filesystems and the boot loader.
   "e2fsprogs",
   "dosfstools",
+  # Disk encryption (LUKS2): the installed initramfs unlocks the roots and
+  # /var from this binary, copied into it with its libraries.
+  "cryptsetup",
   "systemd-boot-unsigned",
   "iputils",
   "curl",

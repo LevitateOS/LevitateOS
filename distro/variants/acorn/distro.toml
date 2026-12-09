@@ -118,6 +118,9 @@ packages = [
   "util-linux",
   "e2fsprogs",
   "dosfstools",
+  # Disk encryption (LUKS2): the installed initramfs unlocks the roots and
+  # /var from this binary, copied into it with its libraries.
+  "cryptsetup",
   "systemd-boot",
   # The EFI stub (linuxx64.efi.stub) the ISO's UKIs are built on; a UEFI
   # binary, not a userspace program.
