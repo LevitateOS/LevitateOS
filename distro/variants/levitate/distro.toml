@@ -110,6 +110,7 @@ packages = [
   "kmod",
   "util-linux",
   "util-linux-core",
+  "util-linux-script",
   # Compressed RAM swap: zram-generator makes a zstd zram device from the
   # configuration installed-system.rhai writes, used before any disk swap.
   "zram-generator",
