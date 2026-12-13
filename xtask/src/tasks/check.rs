@@ -77,7 +77,32 @@ pub fn run() -> Result<()> {
     // prebuilt and moving the pins is part of changing the apps (DSK2-01).
     sweep.step(
         "rec-apps pins the current desktop-apps prebuilt keys",
-        rec_apps_pins(&root),
+        prebuilt_pins(
+            &root,
+            "recipes/rec-apps.rhai",
+            distro_builder::prebuilt::Family::DesktopApps,
+            &[("levitate", "desktop-apps-levitate.tar.gz"), ("acorn", "desktop-apps-acorn.tar.gz")],
+        ),
+    );
+    // The login screen (recipes/login-screen.rhai) and the XLibre display server
+    // (recipes/xlibre.rhai) are pinned the same way.
+    sweep.step(
+        "login-screen pins the current login-screen prebuilt keys",
+        prebuilt_pins(
+            &root,
+            "recipes/login-screen.rhai",
+            distro_builder::prebuilt::Family::LoginScreen,
+            &[("levitate", "login-screen-levitate.tar.gz"), ("acorn", "login-screen-acorn.tar.gz")],
+        ),
+    );
+    sweep.step(
+        "xlibre pins the current display-server prebuilt key",
+        prebuilt_pins(
+            &root,
+            "recipes/xlibre.rhai",
+            distro_builder::prebuilt::Family::DisplayServer,
+            &[("acorn", "display-server-acorn.tar.gz")],
+        ),
     );
     sweep.step("testing/gate.toml: every consumer follows its producer", crate::tasks::gate::check_matrix(&root));
     if let Some(note) = crate::tasks::gate::last_note() {
@@ -195,43 +220,44 @@ impl Sweep {
     }
 }
 
-/// `recipes/rec-apps.rhai` must pin, per C library, the desktop-apps prebuilt
-/// release the current `tools/gui` tree (and the apps-build root it compiles
-/// in) keys to. The pin in each SOURCES url is `desktop-apps-<key16>`.
-fn rec_apps_pins(root: &Path) -> Result<()> {
-    let text = std::fs::read_to_string(root.join("recipes/rec-apps.rhai"))
-        .context("reading recipes/rec-apps.rhai")?;
+/// `recipe` (a file under the repo root) must pin, per distro, the prebuilt release of
+/// `family` that the current tree keys to. The pin in each SOURCES url is
+/// `<family>-<key16>`, written before the distro's `asset` name.
+fn prebuilt_pins(
+    root: &Path,
+    recipe: &str,
+    family: distro_builder::prebuilt::Family,
+    assets: &[(&str, &str)],
+) -> Result<()> {
+    let text = std::fs::read_to_string(root.join(recipe)).with_context(|| format!("reading {recipe}"))?;
+    let name = family.name();
+    let prefix = format!("{name}-");
     let mut stale = Vec::new();
-    for (distro, asset) in [
-        ("levitate", "desktop-apps-levitate.tar.gz"),
-        ("acorn", "desktop-apps-acorn.tar.gz"),
-    ] {
+    for (distro, asset) in assets {
         let at = text
             .find(asset)
-            .with_context(|| format!("rec-apps.rhai has no {asset} source"))?;
+            .with_context(|| format!("{recipe} has no {asset} source"))?;
         let before = &text[..at];
         let key_at = before
-            .rfind("desktop-apps-")
-            .with_context(|| format!("rec-apps.rhai's {asset} source names no desktop-apps key"))?
-            + "desktop-apps-".len();
+            .rfind(&prefix)
+            .with_context(|| format!("{recipe}'s {asset} source names no {name} key"))?
+            + prefix.len();
         let pinned = before
             .get(key_at..key_at + 16)
-            .with_context(|| format!("rec-apps.rhai's {asset} source names no 16-digit key"))?;
-        let variant = distro_contract::load(root, distro)?;
-        let current = distro_builder::prebuilt::desktop_apps_key(root, &variant)?;
+            .with_context(|| format!("{recipe}'s {asset} source names no 16-digit key"))?;
+        let current = distro_builder::prebuilt::key_for(root, family, distro, None)?;
         if pinned != current.short() {
-            stale.push(format!(
-                "{distro}: pinned {pinned}, current {}",
-                current.short()
-            ));
+            stale.push(format!("{distro}: pinned {pinned}, current {}", current.short()));
         }
     }
     if stale.is_empty() {
         return Ok(());
     }
+    let distros: Vec<&str> = assets.iter().map(|(distro, _)| *distro).collect();
     bail!(
-        "rec-apps.rhai pins a stale desktop-apps prebuilt ({}). Publish the current one (`cargo xtask prebuilt publish desktop-apps <distro>` for levitate and acorn) and move the SOURCES pins in recipes/rec-apps.rhai to the new keys",
-        stale.join("; ")
+        "{recipe} pins a stale {name} prebuilt ({}). Publish the current one (`cargo xtask prebuilt publish {name} <distro>` for {}) and move the SOURCES pins in {recipe} to the new keys",
+        stale.join("; "),
+        distros.join(" and ")
     )
 }
 
