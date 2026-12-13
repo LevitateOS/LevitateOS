@@ -58,7 +58,7 @@ time is repetition and serialisation at the largest scales:
 | PERF-BOOT-04 | Medium (encrypted default) | LUKS Argon2id parameters are the install machine's benchmark, uncapped; design doc: seconds and up to ~1 GiB per slot tried | Open (S, owner/security decision): cap pbkdf budget at format time to a chosen number |
 | PERF-BOOT-05 | Medium | Maximal built-in kernel (559 `=y` / 310 `=m`), 21.5 MB image; every driver's probes run on every boot | Open (L, product decision in kconfig header) |
 | PERF-BOOT-06 | Medium idle | CUPS+Avahi+Bluetooth enabled from boot on printer/Bluetooth-less machines | **Reverted same-day**: socket/D-Bus activation (`a571165`) was undone by concurrent work (`8adad27`, "D-Bus finds them only through their unit aliases") — activation does not find the services in this image. Idle cost stands; proper fix needs alias verification on a built image |
-| PERF-BOOT-07 | Low–Med tail | Unconditional `udevadm settle` in the dm-change drop-in serialises sysinit behind coldplug drain even on plain disks | **Fixed**: guarded on `/dev/mapper/control` (builder `0413ebc`) |
+| PERF-BOOT-07 | Low–Med tail | Unconditional `udevadm settle` in the dm-change drop-in serialises sysinit behind coldplug drain even on plain disks | **Fixed**: the first guard (`/dev/mapper/control`, builder `0413ebc`) had no effect, since `CONFIG_BLK_DEV_DM=y` makes that node exist on every disk; the trigger and `settle` now run only when a `/sys/block/dm-*` entry exists (both init systems) |
 | PERF-BOOT-08 | Low, high tail | 1 s poll × full `blkid` scan per iteration in live-media discovery (30 s worst case) | Open (S): backoff poll |
 | PERF-BOOT-09 | Low, high tail | Root/`/var` fsck unbounded (other-root is capped at 60 s); also note recinit is under concurrent edit — coordinate template changes | Open (S): `timeout -k 5 120` like the other-root path |
 | PERF-BOOT-10 | Low | Every kbd keymap (637 maps, 3.1 MB source) compiled into every installed initramfs; boot loads one + `us` | Open (M): allowlist chosen keymap + `us` at install time |
@@ -127,11 +127,11 @@ off-switch notice does zero network, signature CPU negligible.
 | ID | Impact | Finding | Status |
 |---|---|---|---|
 | PERF-REC-01 | High | ~640 serial pinned downloads for Plasma-class installs, fresh ureq agent (TLS) per pin per attempt | Open (M): bounded-parallel fetch + per-host shared agent |
-| PERF-REC-02 | High tail | Retry tail: 4 attempts × 30 s connect + 1/3/9 s pauses ≈ 133 s before mirror 1, ×3 sources ≈ 400 s worst case (404 itself fails over instantly) | **Partly fixed**: connect 15 s, pauses [1,2,4] (recipe `43d3762`); mirror-after-attempt-2 still open |
+| PERF-REC-02 | High tail | Retry tail: 4 attempts × 30 s connect + 1/3/9 s pauses ≈ 133 s before mirror 1, ×3 sources ≈ 400 s worst case (404 itself fails over instantly) | **Partly fixed**: connect 15 s, now one shared constant for every download client; the pauses [1,2,4] were reverted: HEAD keeps 4 attempts with pauses [1,3,9] s (`retry.rs`), so the retry tail is unchanged; mirror-after-attempt-2 still open |
 | PERF-REC-03 | Med–High small runs | Per-domain-run fixed cost: 7+ CLI/sudo spawns, mkfs+loop+overlay per run, two inject tars incl. worker binary copy; overlay-less hosts copy whole trees | Open (L; template-image cache is M) |
 | PERF-REC-04 | High compiles | ptrace mediation serialises syscalls through one supervisor; `vcpus = jobs` caps domains at 1–2 vCPUs (clone-snapshot failures above) → `-j1`/`-j2` compiles | Open (XL upstream in ginux `native_clone`; Recipe-side jobs/vcpus decoupling is S–M interim — see PERF-BUILD-01/02) |
 | PERF-REC-05 | Med–High | Repeated hashing: download re-read to verify; warm-store double-hash (cache not populated on hit); journal staging serial re-hash (see PERF-UPD-04) | Open (S–M): hash-while-write; `remember()` on warm hit; batch or identity-verify in journal |
-| PERF-REC-06 | Medium | `sync_all` per download (~640 for Plasma) | **Fixed**: dropped for download + metadata stores (recipe `43d3762`) |
+| PERF-REC-06 | Medium | `sync_all` per download (~640 for Plasma) | **Partly fixed**: no flush after a download (a damaged file fails its SHA-256 check and is fetched again); the metadata store's `sync_all` was restored (`fetch_response`, no pinned hash to catch a cut-short file) |
 | PERF-REC-07 | Medium | Serial per-host `getent` subprocess per graph node, 10 s deadline each, no memoisation | Open (S): resolve once per process |
 | PERF-REC-08 | Medium tail | Whole-filesystem `syncfs` ×2 per system change (see PERF-UPD-06) | Open (M) |
 | PERF-REC-09 | Low–Med | `ldconfig -X -i` full scan on every system change, even library-free ones | Open (S): skip when no lib-dir inputs changed |
@@ -174,8 +174,8 @@ streaming (no 3.3 GB temp tar); deterministic EROFS UUID/timestamp;
 |---|---|---|---|
 | PERF-DSK-01 | High (tool) | Recdirstat auto-scans home + recipe store at open, single-threaded, then `findMess`/`composition` on the GUI thread | Open (M): defer/trim auto-scan, ionice threads, move post-processing off GUI thread |
 | PERF-DSK-02 | Medium | Recipe GUI: 8 sequential `recipe` subprocesses before Browse paints; re-runs on every re-activation after 20 s | Open (M; S-partial: defer storage/history, paint after list+installed) |
-| PERF-DSK-03 | Med–Low idle | Greeter 3 s ping + 3 s DRM rescan forever (1,200/hr each) | **Fixed**: rescan 30 s, ping 10 s / pong 25 s (reclogin `b964b03`) |
-| PERF-DSK-04 | Low–Med idle | reclogind 2 s desktop-check for the whole session (1,800 wakeups/hr) | **Fixed**: 30 s watchdog (reclogin `b964b03`) |
+| PERF-DSK-03 | Med–Low idle | Greeter 3 s ping + 3 s DRM rescan forever (1,200/hr each) | **Reverted** at reclogin HEAD: ping 3 s / pong 10 s are back (13 s hung-greeter detection); the relaxation of `b964b03` is not in effect |
+| PERF-DSK-04 | Low–Med idle | reclogind 2 s desktop-check for the whole session (1,800 wakeups/hr) | **Changed**: the desktop check was 2 s, then 30 s (`b964b03`), which left a worker that hangs after its desktop ended unnoticed for 30 s; it is now 5 s (`DESKTOP_LOOK_MS`) |
 | PERF-DSK-05 | Low–Med idle | CUPS+Avahi+Bluetooth resident from boot | **Reverted** (see PERF-BOOT-06) |
 | PERF-DSK-06 | Low | Session-start poll sleeps (100 ms × 3 s bus, 50 ms × 10 s VT) — bounded, only bites when genuinely slow | Open (S, optional) |
 | PERF-DSK-07 | Low | Default desktop download ~551 MiB scoped pins (desktop-libs 296 + plasma 140 + firefox 93…); runtime cost is the daemons above, not the bytes | No action on perf grounds (product decision) |
@@ -194,12 +194,12 @@ polling timers at all.
 |---|---|
 | Boot-menu timeout 5 s → 2 s, both writers (PERF-BOOT-01) | recab `a4f0fda`, recupdate `d75e1a2` |
 | Hardlinked inodes hashed once per capture (PERF-UPD-09) | recab `a4f0fda` |
-| Greeter rescan 30 s; ping 10 s/pong 25 s; session watchdog 30 s (PERF-DSK-03/04) | reclogin `b964b03` |
-| No `udevadm settle` without device-mapper (PERF-BOOT-07) | builder `0413ebc` |
-| Release archives zstd `-7` instead of `-19` (PERF-BUILD-12) | builder `0413ebc` |
+| ~~Greeter rescan 30 s; ping 10 s/pong 25 s~~ reverted (PERF-DSK-03); session desktop check 5 s (PERF-DSK-04) | reclogin `b964b03`, later reverted in part |
+| No `udevadm settle` without device-mapper (PERF-BOOT-07): `0413ebc` guarded on `/dev/mapper/control`, which always exists, so it changed nothing; now guarded on `/sys/block/dm-*` | builder `0413ebc`, then the dm_change fix |
+| ~~Release archives zstd `-7` instead of `-19`~~ reverted to `-19` by owner decision (PERF-BUILD-12; builder `2e36530`) | builder `0413ebc` |
 | CUPS socket-activated, Avahi/Bluetooth D-Bus-activated on Fedora (PERF-BOOT-06/PERF-DSK-05) | recipes `a571165` — **reverted same-day** by `8adad27` (see PERF-BOOT-06) |
 | Dev-profile opt-level 3 for builder/recipe/recinit/reciso/recuki (PERF-BUILD-07) | superproject `905e93aa` |
-| Download buffer 1 MiB; per-download `sync_all` dropped (×2); connect timeout 15 s; retry pauses [1,2,4] (PERF-REC-02/06/11) | recipe `43d3762` |
+| Download buffer 1 MiB; no flush per download (metadata `sync_all` restored); connect timeout 15 s; the retry pauses [1,2,4] were reverted to [1,3,9] (PERF-REC-02/06/11) | recipe `43d3762` |
 
 ## 4. Handoff, in payoff order
 
@@ -271,7 +271,7 @@ the remaining S/M items (commits in each submodule, pushed):
 | All UKIs built in parallel (PERF-BUILD-13 part) | reciso `05edcd3` |
 | `Run::lines` cursor walk, one prefix drop (PERF-UPD-11) | gui `4e4bf88` |
 | Intel microcode concatenates blob-shaped names only (PERF-BOOT-03 partial) | recinit `338d8d3` |
-| LUKS format + recovery key: fixed pbkdf budget 1 GiB / parallel 4 / 2000 ms (PERF-BOOT-04, PERF-INST-05 cap half) | recpart `562a7aa` |
+| LUKS format + recovery key: pbkdf memory 1 GiB / parallel 4 / 2000 ms written out. These equal cryptsetup's LUKS2 defaults, so they changed nothing: unlock time is still benchmarked on the installing machine (PERF-BOOT-04, PERF-INST-05 stay open) | recpart `562a7aa` |
 
 Deliberately **not** done in round 2, with reasons (the §4 list stands
 for these):

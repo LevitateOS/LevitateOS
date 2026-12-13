@@ -5,7 +5,8 @@
 # --flavour <flavour> --driver <driver>` (defaults: ab, base, tools). A consumer follows its
 # producer: an installed-system cell comes after an `install` cell with the same mode and
 # flavour (and driver = "ui" for `session`, which needs the user the install screen made).
-# `cargo xtask check` fails when one does not, naming both lines. `distro = [...]` limits a
+# `cargo xtask check` fails when one does not, naming both lines, and when a cell's scenario
+# can only run with --install-run. `distro = [...]` limits a
 # cell to those distros. Other topics add their scenarios here; the gate needs no code change.
 
 [levels.nightly]
@@ -49,8 +50,11 @@ cells = [
   { scenario = "encrypted",             mode = "mutable" },
   { scenario = "update" },
   { scenario = "update-bridge" },
+  # The same hop as `update`, for the settings: 1.0's read-only /etc, both steps of the update,
+  # the settings shared by both roots after it. Installs the published 1.0 (a desktop medium)
+  # itself, from the files `update` above downloaded.
+  { scenario = "machine-state-1.0",     mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "machine-state",         mode = "ab" },
-  { scenario = "machine-state-1.0",     mode = "ab", distro = ["levitate", "acorn"] },
   { scenario = "settings-fallback",     mode = "ab" },
   { scenario = "other-root-guard",      mode = "ab" },
   { scenario = "machine-state-update",  mode = "ab" },
@@ -65,11 +69,10 @@ cells = [
   { scenario = "interrupted-change",    mode = "mutable" },
   { scenario = "guest-session",         mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "busybox-reproducible" },
-  # Left out: the scenarios that install the published 1.0 first (loader-refresh*,
-  # late-update-from-1.0, release-1.0-cache-workaround) and the fresh-install
-  # ESP scenarios; add them when their topics put them in the gate.
-  # machine-state-1.0 is in: it is the 1.0-to-next hop the shipped 1.0
-  # recupdate/recab must survive, so a release report must prove it.
+  # Left out: loader-refresh* and the fresh-install ESP scenarios; add them when their
+  # topics put them in the gate. late-update-from-1.0 and release-1.0-cache-workaround
+  # cannot be cells: they need an install of the published 1.0 named with --install-run,
+  # which the gate does not pass (`cargo xtask check` refuses them).
 ]
 
 # Step 4: Recipe's e2e suites with Ginux, in tools/recipe: `cargo test --release --features

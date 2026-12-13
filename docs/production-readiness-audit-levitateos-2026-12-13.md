@@ -160,7 +160,7 @@ Submodules were pushed first, then superproject pointers in `726e74fb`
 | Duplicate symbol in one kconfig fragment fails (IMG2-02) | distro-builder `kernel.rs` | builder `a14d6d0` |
 | LevitateOS live image without `microcode.img` fails the build (IMG2-01) | distro-builder `release.rs` | builder `a14d6d0` |
 | chrony no longer polls Fedora's pool (IMG-06) | distro-builder `installed-system.rhai` | builder `a14d6d0` |
-| No mDNS on the firewall public zone (IMG-04) | recipes `firewall.rhai` | recipes `997646e` |
+| mDNS on the firewall public zone: removed in `997646e`, restored afterwards (printers answer discovery by multicast to UDP 5353, which conntrack does not treat as a reply; avahi needs it) (IMG-04) | recipes `firewall.rhai` | recipes `997646e`, then the restore |
 | Standalone Recipe lock: zip 9.7.3, url 2.5.9, serde_json 1.0.157 (UPD-02) | tools/recipe `Cargo.lock` only | recipe `a17e346` |
 | Auth-dialog icons are the apps' own; absolute `/usr/bin/lsblk`; GUI states set-aside retention and locked-boot account loss; bounded reads/timeouts on recab status/short runs, Recipe refresh, release check (DSK2-04, DSK-04/07/08, REC-37) | tools/gui | gui `15bd12c` |
 | Network grants described as ports (DOC-04): FAQ + Recipe page; 1.0 remedies marked not yet tested (DOC-14) | docs/content, docs/website | content `ccf679c`, website `f704c71` |
@@ -293,8 +293,10 @@ In dependency order. Items 1–5 are the road to a publishable 1.1.
 
 ## 5. Verification (run once, after all edits above were written)
 
-Done so far, in order: `cargo check --workspace --all-targets` clean
-(after both fix rounds; one builder compile-error trio from the perf
+Done so far, in order: `cargo check --workspace --all-targets` was clean
+for the uncommitted tree only; the commits pinned by `1220c647..e726c1c9`
+(recupdate `f4794a1`, install-tests `d9d901d`, some of recab `aefb8a8`) did
+not compile, fixed in `af6fb495` (after both fix rounds; one builder compile-error trio from the perf
 round was fixed in builder `93abc38`); `cargo xtask gen` clean (only
 `docs/content/src/tool-help.ts` changed, committed); PVR verified live
 (`{"enabled":true}` on both repos, corrected `SECURITY.md` live).

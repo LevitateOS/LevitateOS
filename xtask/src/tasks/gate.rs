@@ -484,13 +484,26 @@ fn produces(producer: &Cell, consumer: &Cell, distros: &[String]) -> bool {
             .all(|d| producer.runs_on(d))
 }
 
-/// `cargo xtask check`'s step: the matrix parses, and every consumer follows its producer.
+/// `cargo xtask check`'s step: the matrix parses, every consumer follows its producer, and no
+/// cell needs an `--install-run`, which the gate never passes.
 pub fn check_matrix(root: &Path) -> Result<()> {
     let matrix = load_matrix(root)?;
     let distros = distro_contract::distro_ids(root);
     let mut problems = Vec::new();
     for level in &matrix.levels {
         for (index, cell) in level.cells.iter().enumerate() {
+            if cell.scenario.needs_published_1_0_run() {
+                problems.push(format!(
+                    "level {}: {} on line {} boots an install of the published 1.0 that only --install-run names, and \
+                     the gate passes none, so the cell can never pass; take it out, or make the scenario install the \
+                     published 1.0 itself, as {} does",
+                    level.name,
+                    cell.label(),
+                    cell.line,
+                    ScenarioId::MachineState10.key()
+                ));
+                continue;
+            }
             if !cell.scenario.input().install_run {
                 continue;
             }
