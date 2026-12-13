@@ -303,11 +303,14 @@ ember set), scripts/format/renders pass; the story checks fail
 variably (17 with the old code, 12 with the new one-session code) at
 load averages of 22–31 from concurrent kernel builds — a timing-flake
 signature, not a proven regression either way; re-run quiet before the
-gate. The full `cargo xtask check` sweep was still running under the
-same contention at documentation time (its rec-apps pin step is
-expected red by design until a fresh prebuilt is published). See the
-performance audit (`docs/performance-audit-levitateos-2026-12-13.md`
-§6–7). No image was built and nothing was booted for this audit.
+gate. The full `cargo xtask check` sweep never got past the cargo
+build lock behind concurrent kernel builds in this tree (two attempts,
+both cancelled by server restarts with no step completed; its rec-apps
+pin step is expected red by design until a fresh prebuilt is
+published). A targeted clippy over the changed crates was launched as
+the substitute. See the performance audit
+(`docs/performance-audit-levitateos-2026-12-13.md` §6–7). No image was
+built and nothing was booted for this audit.
 
 ## 6. Counts and prior-audit disposition
 
