@@ -16,6 +16,8 @@ allow = [
     "Zlib",
     # Mozilla trust-root data shipped by webpki-roots.
     "CDLA-Permissive-2.0",
+    # The bzip2 library (libbz2-rs-sys), which the zip crate uses.
+    "bzip2-1.0.6",
 ]
 confidence-threshold = 0.8
 
