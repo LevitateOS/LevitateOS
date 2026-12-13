@@ -902,6 +902,16 @@ fn render_body(notes: &Value, os_name: &str, limits: &Value, iso_sha512: &str) -
         out.push_str(paragraph);
         out.push_str("\n\n");
     }
+    for (name, title) in [("new", "What is new"), ("fixed", "What was fixed")] {
+        let items = list(name);
+        if !items.is_empty() {
+            out.push_str(&format!("### {title}\n\n"));
+            for item in items {
+                out.push_str(&format!("- {item}\n"));
+            }
+            out.push('\n');
+        }
+    }
     out.push_str("### What is in the ISO\n\n");
     for item in list("contents") {
         out.push_str(&format!("- {item}\n"));
@@ -909,6 +919,13 @@ fn render_body(notes: &Value, os_name: &str, limits: &Value, iso_sha512: &str) -
     out.push_str("\n### Install\n\n");
     for (index, item) in list("install").into_iter().enumerate() {
         out.push_str(&format!("{}. {item}\n", index + 1));
+    }
+    let updating = list("updating");
+    if !updating.is_empty() {
+        out.push_str("\n### Updating from 1.0\n\n");
+        for item in updating {
+            out.push_str(&format!("- {item}\n"));
+        }
     }
     out.push_str("\n### Known limits\n\n");
     for id in list("limits") {
