@@ -61,3 +61,21 @@ lto = true
 # release verification, the download store); unoptimized SHA-256 is too slow.
 [profile.dev.package.sha2]
 opt-level = 3
+
+# The same for the crates that walk and hash the trees (PERF-BUILD-07):
+# optimizing the crate itself, as with sha2 above, keeps dev builds
+# incremental in their dependencies.
+[profile.dev.package.distro-builder]
+opt-level = 3
+
+[profile.dev.package.levitate-recipe]
+opt-level = 3
+
+[profile.dev.package.recinit]
+opt-level = 3
+
+[profile.dev.package.reciso]
+opt-level = 3
+
+[profile.dev.package.recuki]
+opt-level = 3
