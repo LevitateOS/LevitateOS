@@ -187,6 +187,15 @@ the other root is simply overwritten on the next try. If the updated root does
 not start, the machine boots the previous root again: that is the existing
 rule, with nothing added for updates.
 
+Step 3 is done by the Recipe of the running system, and Recipe up to 0.2.0 (in
+1.0) loses the set-user-ID and set-group-ID bits of the files it writes: `sudo`,
+`su`, `pkexec`. The boot files of step 4 are the new release's, and its
+initramfs has the new root's own Recipe give the bits back once, before the root
+is locked (`recipe --system --root / repair-modes`; `tools/recinit/README.md`).
+The other root is looked through when it boots itself. The repair comes too late
+for one case: 1.0's Recipe takes its own damage for an administrator's edit and
+refuses to replace such a file of a group (`docs/v1.0.0-issues.md`, issue 2).
+
 ### (b) Mutable, through its own updater app
 
 A mutable system has one root, so the same Recipe operation applies to `/`:
@@ -197,6 +206,10 @@ A mutable system has one root, so the same Recipe operation applies to `/`:
    old files until they restart, so the app asks for a restart at the end.
 3. The new kernel is added as the default boot entry, and the previous kernel
    stays as a second entry.
+
+The new entry's initramfs is the new release's, so the repair described under
+(a) runs at the restart here too. Between an update from 1.0 and that restart
+`sudo` does not work, and the previous kernel's entry has no repair.
 
 If the apply is interrupted (power loss), Recipe's record of what it was doing
 lets the next run finish it; the updater offers that on its first screen. A
