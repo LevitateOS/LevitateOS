@@ -60,8 +60,16 @@ pub fn run(bless: bool, skip_scripts: bool) -> Result<()> {
     if !skip_scripts {
         for dir in &workspace.packages {
             let name = dir.strip_prefix(&root).unwrap_or(dir).display().to_string();
+            // Only the scripts the package defines, as the sweep does: a
+            // package dropping one must not fail here while passing there.
+            let defined = crate::tasks::check::package_scripts(dir).ok();
             for script in ["typecheck", "lint", "format:check"] {
-                step(format!("{script} {name}"), bun_run(dir, script));
+                if defined
+                    .as_ref()
+                    .is_none_or(|defined| defined.iter().any(|s| s == script))
+                {
+                    step(format!("{script} {name}"), bun_run(dir, script));
+                }
             }
         }
     }
@@ -213,8 +221,15 @@ fn story(launch: &Launch, spec: &Story) -> Result<()> {
         }
         Ok(())
     })();
-    live.finish().map_err(capture_error)?;
-    checked
+    // The story's own verdict wins over a teardown failure: a failed
+    // assertion must not be masked by the kill/reap also failing.
+    let finish_err = live.finish().err().map(capture_error);
+    match (checked, finish_err) {
+        (Err(e), Some(f)) => bail!("{e:#}; teardown also failed: {f:#}"),
+        (Err(e), None) => Err(e),
+        (Ok(()), Some(f)) => Err(f),
+        (Ok(()), None) => Ok(()),
+    }
 }
 
 /// `<dir>/<columns>x<rows>/<page>.txt`: render each page at that size (on `distro`)
