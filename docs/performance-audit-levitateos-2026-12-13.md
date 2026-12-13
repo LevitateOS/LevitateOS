@@ -329,9 +329,10 @@ for these):
   blocked on the cargo build lock behind a concurrent kernel build in
   this tree (load averages 22–31) and were cancelled by server
   restarts before any sweep step completed — the log shows only
-  lock-wait lines. A targeted clippy over the crates this session
-  changed (`-D warnings`) was launched as the substitute; its result
-  belongs here when it lands. The sweep's rec-apps pin step remains
+  lock-wait lines. The substitute targeted clippy over the crates this
+  session changed (`levitate-recipe`, `levitate-xtask`, `recab`,
+  `recupdate`, `distro-builder`, `--all-targets -D warnings`) completed
+  **clean, exit 0**. The sweep's rec-apps pin step remains
   **expected red by design** until a fresh desktop-apps prebuilt is
   published (§4 of the production audit). Nothing in this audit claims
   the sweep green; re-run it on a quiet machine before the gate.

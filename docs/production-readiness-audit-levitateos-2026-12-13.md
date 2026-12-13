@@ -307,8 +307,9 @@ gate. The full `cargo xtask check` sweep never got past the cargo
 build lock behind concurrent kernel builds in this tree (two attempts,
 both cancelled by server restarts with no step completed; its rec-apps
 pin step is expected red by design until a fresh prebuilt is
-published). A targeted clippy over the changed crates was launched as
-the substitute. See the performance audit
+published). A targeted clippy over the changed crates (`-D warnings`,
+five crates) completed clean (exit 0) as the substitute. See the
+performance audit
 (`docs/performance-audit-levitateos-2026-12-13.md` §6–7). No image was
 built and nothing was booted for this audit.
 
