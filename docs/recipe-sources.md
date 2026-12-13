@@ -193,7 +193,9 @@ files.
 - A person's `refresh` keeps the index in their own cache
   (`$XDG_CACHE_HOME/recipe/sources/NAME-KEY/index.json`, the key made from
   the address and branch, so two stores naming different sources alike do not
-  mix). Root keeps its own under `/var/cache/recipe`. Listing needs no
+  mix). Root keeps the system's in the package root
+  (`/var/lib/recipe/indexes/NAME-KEY/`), readable by everyone; a person reads the
+  newer of that one and their own. Listing needs no
   privilege. A failed refresh leaves the kept index in use and keeps the
   reason beside it.
 - The output gains `sources` (per source: `name`, `title`, `kind` `remote` or

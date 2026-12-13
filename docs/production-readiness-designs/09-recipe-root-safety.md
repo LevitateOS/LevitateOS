@@ -85,7 +85,7 @@ So a power cut during `recipe --system install` on a mutable root leaves a mixed
 
 ### REC-28: Recipe's bins come before `/usr/bin`
 
-`data/profile.sh` puts the system profile (`/usr/lib/recipe/profile/bin` on A/B, `/var/lib/recipe/profile/bin` elsewhere) before `$PATH`. A non-root user's own profile goes in front of that. The file's comment says this is on purpose: "a user's own software wins". Nothing tells the user when a package's `bin/NAME` hides a distro command.
+`data/profile.sh` puts the system profile (`/usr/lib/recipe/profile/bin`, and `/var/lib/recipe/profile/bin` before it on a system without an A/B pair) before `$PATH`. A non-root user's own profile goes in front of that. The file's comment says this is on purpose: "a user's own software wins". Nothing tells the user when a package's `bin/NAME` hides a distro command.
 
 ### REC-30: user packages may not contain symlinks
 

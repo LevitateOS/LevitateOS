@@ -298,7 +298,9 @@ self-contained program and fits a standalone release.
   non-root user only their own store, so `rg`, installed by root into
   `/var/lib/recipe`, is not found by `tester`. This is fine on LevitateOS,
   where the locked system has its own path, but on a standalone host
-  "for this computer" must also add `/var/lib/recipe/profile/bin`.
+  "for this computer" must also add `/var/lib/recipe/profile/bin`. Done:
+  `data/profile.sh` adds it there, and `/usr/lib/recipe/profile/bin` (the
+  software of `recipe --system`) after it.
 - **A stray `.artifacts`.** Publication writes
   `<current directory>/.artifacts/ginux-export` (`src/publication.rs`
   line 58), so `recipe install` leaves that folder in whatever directory it
