@@ -19,3 +19,8 @@ CONFIG_UNWINDER_ORC=n
 CONFIG_UNWINDER_FRAME_POINTER=y
 CONFIG_STACK_VALIDATION=n
 CONFIG_LIVEPATCH=n
+# Return thunks and call-depth tracking also make objtool rewrite every
+# object (and fail the same way on composites), so they are off too;
+# retpoline thunks (compiler-generated, no rewrite) stay on.
+CONFIG_MITIGATION_RETHUNK=n
+CONFIG_MITIGATION_CALL_DEPTH_TRACKING=n
