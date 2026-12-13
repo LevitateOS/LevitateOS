@@ -3,3 +3,14 @@
 
 # Separate kmalloc caches (hardening). 7.x names it KMALLOC_PARTITION_CACHES.
 CONFIG_RANDOM_KMALLOC_CACHES=y
+
+# Frame-pointer unwinder instead of the defconfig ORC unwinder. Objtool's
+# ORC rewrite (elf_write in place) fails under Ginux mediation on the giant
+# composite objects (i915.o, amdgpu.o: "elf_update failed: cannot write
+# data to file"), which stops every source kernel build at drivers/gpu.
+# Without ORC generation objtool has nothing to rewrite. EmberOS-only
+# deviation from the shared policy until Ginux mediates large in-place
+# rewrites; revisit when the kernel bumps.
+CONFIG_UNWINDER_ORC=n
+CONFIG_UNWINDER_FRAME_POINTER=y
+CONFIG_STACK_VALIDATION=n
