@@ -27,7 +27,7 @@ These are targets, not promises. This is a small project, and an urgent release 
 
 A release line is supported until its **support end**: the date by which we promise to have moved it to the next upstream base. After that date it receives no more fixes, because the base it is built from no longer receives upstream fixes.
 
-- A release records that date in `/etc/os-release` as `SUPPORT_END`, and `recupdate check` reports whether support is okay, ending (30 days or less) or ended. The 1.0 releases carry no such field; for them, this page and the release notes are the record.
+- A release whose variant declares a support end records it in `/etc/os-release` as `SUPPORT_END`, and `recupdate check` reports whether support is okay, ending (30 days or less) or ended. LevitateOS declares one (2027-07-01 for the Fedora 45 line, below); the other variants declare theirs release by release. The 1.0 releases carry no such field; for them, this page and the release notes are the record.
 - The tools show a notice when a line is ending or ended, beside the notice for a newer release. Nothing blocks you from using the system; the notice says what to do.
 - To stay supported, update to the latest release. If no newer release exists yet when a line ends, this page and the release notes say when the next one is planned.
 

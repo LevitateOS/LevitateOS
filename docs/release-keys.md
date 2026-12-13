@@ -121,7 +121,9 @@ key with `--key` (xtask refuses to guess between several).
 
 GitHub writes to `LevitateOS/releases` should not use the everyday `gh` login
 that agent sessions share (D11). Make a fine-grained token on GitHub scoped
-to `LevitateOS/releases` alone, with contents and releases write, and store it
+to `LevitateOS/releases` and `LevitateOS/sources`, with contents and releases
+write on both (publish uploads the sources and pushes the channel and a tag
+as well as the release assets; see `docs/release-runbook.md`), and store it
 encrypted:
 
 ```
@@ -134,8 +136,8 @@ and `revoke --publish` find `gh-token.age` there (or `--token FILE`, or
 and pass it as `GH_TOKEN` to every `gh` and `git` call of that run only. `git`
 pushes over https through `gh`'s credential helper. Without a token file the
 run uses the everyday `gh` login and says so. Then take write access to
-`LevitateOS/releases` away from the everyday login and turn on branch
-protection for `main` there.
+`LevitateOS/releases` and `LevitateOS/sources` away from the everyday login
+and turn on branch protection for `main` in both.
 
 ## Ceremonies
 

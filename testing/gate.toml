@@ -47,6 +47,7 @@ cells = [
   { scenario = "update" },
   { scenario = "update-bridge" },
   { scenario = "machine-state",         mode = "ab" },
+  { scenario = "machine-state-1.0",     mode = "ab", distro = ["levitate", "acorn"] },
   { scenario = "settings-fallback",     mode = "ab" },
   { scenario = "other-root-guard",      mode = "ab" },
   { scenario = "machine-state-update",  mode = "ab" },
@@ -62,8 +63,10 @@ cells = [
   { scenario = "guest-session",         mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "busybox-reproducible" },
   # Left out: the scenarios that install the published 1.0 first (loader-refresh*,
-  # late-update-from-1.0, machine-state-1.0, release-1.0-cache-workaround) and the fresh-install
+  # late-update-from-1.0, release-1.0-cache-workaround) and the fresh-install
   # ESP scenarios; add them when their topics put them in the gate.
+  # machine-state-1.0 is in: it is the 1.0-to-next hop the shipped 1.0
+  # recupdate/recab must survive, so a release report must prove it.
 ]
 
 # Step 4: Recipe's e2e suites with Ginux, in tools/recipe: `cargo test --release --features

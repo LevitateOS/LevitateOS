@@ -64,6 +64,14 @@ pub fn run() -> Result<()> {
         }
         Err(e) => sweep.step("workflow actions pinned by commit", Err(e)),
     }
+    // The desktop apps the ISO installs through Recipe (rec-apps) come from a
+    // pinned prebuilt release; a pin behind the current tools/gui tree would
+    // silently ship older apps than the base-built ones. Publishing a new
+    // prebuilt and moving the pins is part of changing the apps (DSK2-01).
+    sweep.step(
+        "rec-apps pins the current desktop-apps prebuilt keys",
+        rec_apps_pins(&root),
+    );
     sweep.step("testing/gate.toml: every consumer follows its producer", crate::tasks::gate::check_matrix(&root));
     if let Some(note) = crate::tasks::gate::last_note() {
         sweep.note(&note);
@@ -178,6 +186,46 @@ impl Sweep {
         }
         Ok(())
     }
+}
+
+/// `recipes/rec-apps.rhai` must pin, per C library, the desktop-apps prebuilt
+/// release the current `tools/gui` tree (and the apps-build root it compiles
+/// in) keys to. The pin in each SOURCES url is `desktop-apps-<key16>`.
+fn rec_apps_pins(root: &Path) -> Result<()> {
+    let text = std::fs::read_to_string(root.join("recipes/rec-apps.rhai"))
+        .context("reading recipes/rec-apps.rhai")?;
+    let mut stale = Vec::new();
+    for (distro, asset) in [
+        ("levitate", "desktop-apps-levitate.tar.gz"),
+        ("acorn", "desktop-apps-acorn.tar.gz"),
+    ] {
+        let at = text
+            .find(asset)
+            .with_context(|| format!("rec-apps.rhai has no {asset} source"))?;
+        let before = &text[..at];
+        let key_at = before
+            .rfind("desktop-apps-")
+            .with_context(|| format!("rec-apps.rhai's {asset} source names no desktop-apps key"))?
+            + "desktop-apps-".len();
+        let pinned = before
+            .get(key_at..key_at + 16)
+            .with_context(|| format!("rec-apps.rhai's {asset} source names no 16-digit key"))?;
+        let variant = distro_contract::load(root, distro)?;
+        let current = distro_builder::prebuilt::desktop_apps_key(root, &variant)?;
+        if pinned != current.short() {
+            stale.push(format!(
+                "{distro}: pinned {pinned}, current {}",
+                current.short()
+            ));
+        }
+    }
+    if stale.is_empty() {
+        return Ok(());
+    }
+    bail!(
+        "rec-apps.rhai pins a stale desktop-apps prebuilt ({}). Publish the current one (`cargo xtask prebuilt publish desktop-apps <distro>` for levitate and acorn) and move the SOURCES pins in recipes/rec-apps.rhai to the new keys",
+        stale.join("; ")
+    )
 }
 
 fn clone_error(e: &anyhow::Error) -> anyhow::Error {

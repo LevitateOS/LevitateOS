@@ -18,6 +18,11 @@ release_notes = "https://levitateos.org/releases/levitateos/1.0"
 home_url = "https://levitateos.org"
 bug_report_url = "https://github.com/LevitateOS/LevitateOS/issues"
 support_url = "https://levitateos.org/docs/troubleshooting/"
+# Support end (docs/support-policy.md): Fedora 46 is expected about May 2027
+# and LevitateOS moves to it within 8 weeks of general availability, well
+# before Fedora 45's expected end of life (about December 2027). Written to
+# /etc/os-release as SUPPORT_END; recupdate check reports ok/ending/ended.
+support_end = "2027-07-01"
 
 # The base facts this variant differs in (`distro_profile::Profile`). The
 # builder writes them into the image's /etc/os-release as REC_* fields, which

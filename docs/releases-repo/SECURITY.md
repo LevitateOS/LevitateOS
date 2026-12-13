@@ -30,7 +30,7 @@ A `.sig` file may hold more than one line. Each line is one base64 Ed25519 signa
 
 `channels/revoked.json` (+ `.sig`) lists withdrawn release keys: `{"kind": "revoked", "schema": 1, "serial": N, "date": "YYYY-MM-DDTHH:MM:SSZ", "revoked": [{"name", "key", "reason"}]}`, signed by a root key. A signature by a key in that list does not count, whatever its date. Installed systems whose base carries a root key fetch this file on every check and remember the newest one they verified. No root key exists yet, so this file is not published yet: releases up to 1.1 trust only the release key `2026-11`, and a key can only be retired, not withdrawn, until a release carries a root key. <!-- true while distro/keys/release holds no *.root.pub; change when one is added -->
 
-`stable.json` carries `"channel": {"name": "stable", "issued": "<RFC 3339>", "expires": "<RFC 3339>"}`, 45 days apart. The owner re-signs it before it expires. A channel past its `expires` date is stale: someone may be serving an old copy. The current release and how to check it are at https://levitateos.org/security/channel.
+From the 1.1 channel on, `stable.json` carries `"channel": {"name": "stable", "issued": "<RFC 3339>", "expires": "<RFC 3339>"}`, 45 days apart (the 1.0 channel file has neither date). The owner re-signs it before it expires. A channel past its `expires` date is stale: someone may be serving an old copy. The current release and how to check it are at https://levitateos.org/security/channel.
 
 A release may also carry `bridge.json` + `bridge.json.sig`: a byte copy of its `release.json` signed by an old key alone, for systems on 1.0 that trust only that key. See `docs/release-keys.md` in LevitateOS/LevitateOS.
 

@@ -209,9 +209,16 @@ fn problem(u: &Uses) -> Option<String> {
     None
 }
 
-/// The workflow files: the superproject's and each submodule's (but [`UPSTREAM`]).
+/// The workflow files: the superproject's and each submodule's (but [`UPSTREAM`]),
+/// plus the templates kept for the releases and sources repositories under
+/// `docs/` (they ship as those repositories' workflows, so the pin rule
+/// applies to them here, where they can be checked).
 fn workflow_files(root: &Path) -> Result<Vec<PathBuf>> {
-    let mut dirs = vec![root.join(".github/workflows")];
+    let mut dirs = vec![
+        root.join(".github/workflows"),
+        root.join("docs/releases-repo/.github/workflows"),
+        root.join("docs/sources-repo/.github/workflows"),
+    ];
     let modules =
         std::fs::read_to_string(root.join(".gitmodules")).context("reading .gitmodules")?;
     for line in modules.lines() {
