@@ -16,7 +16,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use super::inspect::{CaptureError, Shot, Size, Wait, capture};
+use super::inspect::{CaptureError, LiveCapture, Shot, Size, Wait, capture};
 use super::{Launch, Tools};
 use crate::cli::{Distro, INSPECT_SIZE, INSPECT_WAIT};
 use install_tests::pty::parse_keys;
@@ -43,7 +43,7 @@ const WAIT: Wait = Wait {
 /// exits non-zero, which a capture already reports.)
 const BROKEN: &[&str] = &["Terminal too small", "Invalid hook call"];
 
-pub fn run(bless: bool) -> Result<()> {
+pub fn run(bless: bool, skip_scripts: bool) -> Result<()> {
     let root = crate::util::repo::repo_root()?;
     crate::tasks::check::install_js_workspace(&root)?;
     let workspace = Workspace::load(&root)?;
@@ -57,10 +57,12 @@ pub fn run(bless: bool) -> Result<()> {
         }
     };
 
-    for dir in &workspace.packages {
-        let name = dir.strip_prefix(&root).unwrap_or(dir).display().to_string();
-        for script in ["typecheck", "lint", "format:check"] {
-            step(format!("{script} {name}"), bun_run(dir, script));
+    if !skip_scripts {
+        for dir in &workspace.packages {
+            let name = dir.strip_prefix(&root).unwrap_or(dir).display().to_string();
+            for script in ["typecheck", "lint", "format:check"] {
+                step(format!("{script} {name}"), bun_run(dir, script));
+            }
         }
     }
 
@@ -180,31 +182,39 @@ fn capture_error(error: CaptureError) -> anyhow::Error {
 /// expected text once that step's keys are typed.
 fn story(launch: &Launch, spec: &Story) -> Result<()> {
     let start = launch.start(Some(spec), None)?;
-    let mut keys = Vec::new();
-    let mut typed = String::new();
-    let last = spec.steps.len().saturating_sub(1);
-    if spec.steps.is_empty() {
-        let shot = capture(launch, &start.args, &start.env, &keys, FULL, WAIT).map_err(capture_error)?;
-        return healthy(&shot);
-    }
-    for (index, step) in spec.steps.iter().enumerate() {
-        keys.extend(parse_keys(&step.keys)?);
-        typed.push_str(&step.keys);
-        if step.expect.is_none() && index != last {
-            continue;
+    // One session for the whole story: each step's keys are pressed once,
+    // as the story goes, instead of respawning the app and replaying
+    // every key so far at each checked step (thousands of wasted settles).
+    let mut live =
+        LiveCapture::start(launch, &start.args, &start.env, FULL, WAIT).map_err(capture_error)?;
+    let checked = (|| -> Result<()> {
+        let mut typed = String::new();
+        let last = spec.steps.len().saturating_sub(1);
+        if spec.steps.is_empty() {
+            let shot = live.press(&[]).map_err(capture_error)?;
+            return healthy(&shot);
         }
-        let shot = capture(launch, &start.args, &start.env, &keys, FULL, WAIT).map_err(capture_error)?;
-        healthy(&shot)?;
-        if let Some(expect) = &step.expect
-            && !install_tests::story::shows(&shot.plain, expect) {
-                bail!(
-                    "step {} (keys so far '{typed}'): expected '{expect}' on screen:\n{}",
-                    index + 1,
-                    shot.plain
-                );
+        for (index, step) in spec.steps.iter().enumerate() {
+            let keys = parse_keys(&step.keys)?;
+            typed.push_str(&step.keys);
+            let shot = live.press(&keys).map_err(capture_error)?;
+            if step.expect.is_none() && index != last {
+                continue;
             }
-    }
-    Ok(())
+            healthy(&shot)?;
+            if let Some(expect) = &step.expect
+                && !install_tests::story::shows(&shot.plain, expect) {
+                    bail!(
+                        "step {} (keys so far '{typed}'): expected '{expect}' on screen:\n{}",
+                        index + 1,
+                        shot.plain
+                    );
+                }
+        }
+        Ok(())
+    })();
+    live.finish().map_err(capture_error)?;
+    checked
 }
 
 /// `<dir>/<columns>x<rows>/<page>.txt`: render each page at that size (on `distro`)

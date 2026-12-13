@@ -37,8 +37,11 @@ pub fn run(cli: crate::cli::Cli) -> Result<()> {
         Cmd::Gen { check } => crate::tasks::generate::run(check),
         Cmd::Check { what: None } => crate::tasks::check::run(),
         Cmd::Check {
-            what: Some(CheckCmd::Tui { bless }),
-        } => crate::tasks::tui::check::run(bless),
+            what: Some(CheckCmd::Tui {
+                bless,
+                skip_scripts,
+            }),
+        } => crate::tasks::tui::check::run(bless, skip_scripts),
         Cmd::Check {
             what: Some(CheckCmd::Licences { distro, dir }),
         } => crate::tasks::licence_check::run(distro.id(), dir),

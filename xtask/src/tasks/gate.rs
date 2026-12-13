@@ -997,9 +997,10 @@ fn gate_run(args: &[String]) -> Result<()> {
             c.arg("check");
             c
         }),
-        ("cargo xtask check tui", "check-tui", {
+        ("cargo xtask check tui --skip-scripts", "check-tui", {
             let mut c = xtask(&root)?;
-            c.args(["check", "tui"]);
+            // The sweep above just ran the package scripts; don't pay them twice.
+            c.args(["check", "tui", "--skip-scripts"]);
             c
         }),
         ("cargo deny check licenses advisories", "deny", {

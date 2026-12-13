@@ -247,6 +247,93 @@ pub fn capture(
     Ok(result)
 }
 
+/// A capture session kept open across key presses: [`capture`] respawns
+/// the app and replays every key for each shot, which is how the story
+/// check paid thousands of settles. A story instead starts one of these,
+/// presses each step's keys once as it goes, and reads the screen after
+/// each settle — the same settle-per-key discipline, one spawn total.
+pub struct LiveCapture {
+    session: PtySession,
+    argv: Vec<String>,
+    label: String,
+    wait: Wait,
+}
+
+impl LiveCapture {
+    pub fn start(
+        launch: &Launch,
+        args: &[String],
+        extra_env: &[(String, String)],
+        size: Size,
+        wait: Wait,
+    ) -> std::result::Result<Self, CaptureError> {
+        let argv = launch.argv(args);
+        let label = format!("inspect {}", launch.app.name);
+        let env = [launch.env(), extra_env].concat();
+        let session = PtySession::spawn(&label, &launch.app.dir, &argv, &env, size.columns, size.rows)
+            .map_err(|e| CaptureError {
+                message: format!("{e:#}"),
+                shot: None,
+            })?;
+        let mut live = Self {
+            session,
+            argv,
+            label,
+            wait,
+        };
+        live.settle(true)?;
+        Ok(live)
+    }
+
+    fn shot(&self) -> Shot {
+        Shot {
+            plain: plain_text(self.session.screen()),
+            formatted: self.session.screen().contents_formatted(),
+            transcript: self.session.transcript().to_vec(),
+        }
+    }
+
+    fn settle(&mut self, first: bool) -> std::result::Result<(), CaptureError> {
+        match self.session.settle(self.wait.settle, self.wait.timeout, first) {
+            Ok(Settled::Quiet) => Ok(()),
+            Ok(Settled::Exited(status)) => Err(CaptureError {
+                message: format!(
+                    "{}: `{}` exited ({status:?}) before the capture finished",
+                    self.label,
+                    self.argv.join(" ")
+                ),
+                shot: Some(self.shot()),
+            }),
+            Err(e) => Err(CaptureError {
+                message: format!("{e:#}"),
+                shot: Some(self.shot()),
+            }),
+        }
+    }
+
+    /// Type `keys` one at a time (settling after each, as [`capture`] does),
+    /// then read the screen. With no keys, just read it.
+    pub fn press(&mut self, keys: &[Vec<u8>]) -> std::result::Result<Shot, CaptureError> {
+        for key in keys {
+            self.session
+                .send_key(key)
+                .map_err(|e| CaptureError {
+                    message: format!("{e:#}"),
+                    shot: Some(self.shot()),
+                })?;
+            self.settle(false)?;
+        }
+        Ok(self.shot())
+    }
+
+    pub fn finish(self) -> std::result::Result<(), CaptureError> {
+        self.session.finish().map_err(|e| CaptureError {
+            message: format!("{e:#}"),
+            shot: None,
+        })
+    }
+}
+
 fn write(path: &Path, bytes: &[u8]) -> Result<()> {
     fs::write(path, bytes).with_context(|| format!("writing '{}'", path.display()))
 }

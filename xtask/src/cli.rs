@@ -778,6 +778,10 @@ pub enum CheckCmd {
         /// Rewrite snapshots from what the apps render now.
         #[arg(long)]
         bless: bool,
+        /// Skip the per-package typecheck/lint/format scripts (the full
+        /// `cargo xtask check` sweep just ran them).
+        #[arg(long)]
+        skip_scripts: bool,
     },
     /// The licence files of a built system, from a release run's system tree (no VM):
     /// AcornOS packages' licence folders and INDEX.txt, LevitateOS's %license files, and the

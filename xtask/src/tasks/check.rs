@@ -38,9 +38,16 @@ pub fn run() -> Result<()> {
     let root = crate::util::repo::repo_root()?;
     let mut sweep = Sweep::default();
 
+    // Clippy below typechecks the whole workspace; a separate full
+    // `cargo check` paid that typecheck twice. Plain check remains for
+    // levitate-recipe, which clippy excludes (its own repo lints it).
     sweep.step(
-        "cargo check --workspace --all-targets",
-        command(&root, "cargo", &["check", "-q", "--workspace", "--all-targets"]),
+        "cargo check -p levitate-recipe --all-targets",
+        command(
+            &root,
+            "cargo",
+            &["check", "-q", "-p", "levitate-recipe", "--all-targets"],
+        ),
     );
     // tools/recipe is linted by its own repo.
     sweep.step(
