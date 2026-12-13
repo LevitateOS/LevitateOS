@@ -1675,14 +1675,14 @@ fn render_pins(
         let header = section_header(l);
         let built = has_build.get(l).copied().unwrap_or(false);
         let kept = written.fragments.get(l);
-        if !os_specific && l == libc && set.is_some() {
+        if !os_specific && l == libc && let Some(pkgs) = set {
             let what = if l == "glibc" {
                 format!("Fedora {release}")
             } else {
                 format!("Alpine {release}")
             };
             fragments.push(format!("{l}: {what}, locked {pinned_on}."));
-            sections.push((header.to_string(), format_body(set.unwrap())));
+            sections.push((header.to_string(), format_body(pkgs)));
         } else if (os_specific || l != libc) && built {
             match (
                 kept.filter(|f| f.starts_with(&format!("{l}: "))),
@@ -1713,10 +1713,8 @@ fn render_pins(
         }
         sections.push((header.clone(), body.clone()));
     }
-    if os_specific {
-        if let Some(pkgs) = set {
-            sections.push((own_os_header, format_body(pkgs)));
-        }
+    if os_specific && let Some(pkgs) = set {
+        sections.push((own_os_header, format_body(pkgs)));
     }
     let version = fragments
         .iter()
@@ -1789,13 +1787,13 @@ fn render_os_facts(root: &Path) -> Result<String> {
             PackageBackend::Rpm => "rpm",
             PackageBackend::Apk => "apk",
         };
-        if c.profile.has_desktop() {
-            if let Some(prev) = by_format.insert(format, c.identity.os_id.clone()) {
-                bail!(
-                    "two desktop variants ({prev} and {}) use the {format} package format; os-facts.rhai `of(format)` maps one desktop variant per format",
-                    c.identity.os_id
-                );
-            }
+        if c.profile.has_desktop()
+            && let Some(prev) = by_format.insert(format, c.identity.os_id.clone())
+        {
+            bail!(
+                "two desktop variants ({prev} and {}) use the {format} package format; os-facts.rhai `of(format)` maps one desktop variant per format",
+                c.identity.os_id
+            );
         }
         text.push_str(&format!(
             "    // {name}: distro/variants/{id}/distro.toml\n\

@@ -117,10 +117,10 @@ impl PackageSeeds {
     /// The seeds for `backend` on `os_id` (per-OS override if declared, else the
     /// C library's seeds).
     pub fn for_target(&self, backend: PackageBackend, os_id: Option<&str>) -> Vec<String> {
-        if let Some(os) = os_id {
-            if let Some(list) = self.by_os.get(os) {
-                return list.clone();
-            }
+        if let Some(os) = os_id
+            && let Some(list) = self.by_os.get(os)
+        {
+            return list.clone();
         }
         match backend {
             PackageBackend::Rpm => self.glibc.clone(),
