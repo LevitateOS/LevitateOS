@@ -140,7 +140,9 @@ Recipe's receipt, the boot default, the person's changes, init health, the
 login screen, a refused damaged base and a refused lower serial. Without
 `--from-release` it runs from **serial 1** and from the serial the public
 channel names (once when they are the same); both are required for a release,
-because every 1.0 machine takes its first update with its own 1.0 code. One
+because every 1.0 machine takes its first update with its own 1.0 code. From
+serial 1 it does and checks both steps (`docs/release-engineering.md`, section 6):
+the base with 1.0's tools, then the groups with this build's. One
 from-release alone: `--from-release <os>-<serial>`. The published releases are
 downloaded once into `.artifacts/releases-cache/<os>-<serial>/` and checked
 against `distro/keys/release/*.pub`.

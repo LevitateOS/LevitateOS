@@ -44,6 +44,9 @@ cells = [
   # run), then what the base A/B install above feeds, then the mutable one.
   { scenario = "release-media" },
   { scenario = "install-guards" },
+  # Disk encryption, the install screen's default: makes its own installs, like the two above.
+  { scenario = "encrypted",             mode = "ab" },
+  { scenario = "encrypted",             mode = "mutable" },
   { scenario = "update" },
   { scenario = "update-bridge" },
   { scenario = "machine-state",         mode = "ab" },

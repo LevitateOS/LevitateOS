@@ -192,9 +192,7 @@ Step 3 is done by the Recipe of the running system, and Recipe up to 0.2.0 (in
 `su`, `pkexec`. The boot files of step 4 are the new release's, and its
 initramfs has the new root's own Recipe give the bits back once, before the root
 is locked (`recipe --system --root / repair-modes`; `tools/recinit/README.md`).
-The other root is looked through when it boots itself. The repair comes too late
-for one case: 1.0's Recipe takes its own damage for an administrator's edit and
-refuses to replace such a file of a group (`docs/v1.0.0-issues.md`, issue 2).
+The other root is looked through when it boots itself.
 
 ### (b) Mutable, through its own updater app
 
@@ -232,6 +230,51 @@ has, with Recipe's way forward; the user session shows one notice per entry.
 This matters most after a base move (AcornOS from one Alpine branch to the
 next).
 
+### Updating from 1.0 takes two steps
+
+1.0's Recipe takes its own damage for an administrator's edit: it refuses to
+replace a group's file that lost its set-user-ID bit (`pkexec`, `Xorg.wrap`), and
+the update would stop between the base and the boot files. So it never touches a
+group. Every release carries its group recipes in `usr/lib/recipe/system-recipes/`
+and ships `usr/lib/recipe/release-recipes/`, the folder 1.0's Recipe reads them
+from, empty. That Recipe then says of each group "not in the release's recipes; it
+stays as it is", and the update is:
+
+1. **With 1.0's tools**, as (a) or (b): the new base and the new boot files. The
+   machine restarts into the new base with the groups of 1.0, and the initramfs
+   gives every file its lost bit back, in the base and in the groups.
+2. **With the new tools**, the same update action again (`recab update`, or
+   `recupdate apply`), and a restart. The fixed Recipe writes the base once more,
+   because 1.0's left files to the groups that the new base has newer, and updates
+   the groups.
+
+A root's release is **partly installed** while the root holds a package that a
+release's recipe made and the root's own release carries another recipe of that
+name (`recipe --system release-state`). Only while that is so, or while an
+interrupted `apply-release` has not finished, is the installed serial accepted
+again without `--reinstall`; a complete release is up to date. The same rule
+lets an interrupted mutable update go on after its base is written.
+
+`recupdate check` names the programs that are left, the notice at login, the
+Updater, the Recab app and recweb say "partly installed" and offer the update, and
+nothing starts by itself. When the channel cannot be reached, the second step uses
+the release the first one downloaded, its signature and hashes checked again; the
+groups' packages still come from their pinned addresses, the mirror or a cache.
+Until the second step, Recipe refuses to install, update or remove a program
+when that would change one of the groups that are left, and says to finish the
+update first. A change waiting in Recipe's A/B record is written after the groups
+there (before the base in any other update). A group the release does not have stays as it is. A group whose file
+the person edited stops the second step with the file's name, as in any update;
+the rest is updated, and the release stays partly installed until that is solved.
+
+Between the two steps the new base's Recab app and Updater run on the Qt of 1.0's
+groups, which is older than the one they were built with. They are built without
+Qt's version mark (`QT_NO_VERSION_TAGGING`) so that glibc loads them there. The
+notice at login names the command as well.
+
+A new install is complete at once, and an update between releases from 1.1 on is
+one step.
+
 ### (c) The apps themselves
 
 Recipe, Recdirstat and the recab app each get a "Check for updates" button.
@@ -268,7 +311,7 @@ Recipe alone and Recipe replaces its own files.
    copy of the recipes pinned to its package snapshot or making up the system
    (every package group for its OS, apps such as konsole included, every other
    `system` or `library` recipe, and all their dependencies), in the base at
-   `/usr/lib/recipe/release-recipes/`, and a system uses
+   `/usr/lib/recipe/system-recipes/`, and a system uses
    that copy: to install a group later, and to decide that nothing newer is
    offered between releases. The public catalog never updates a system group
    on an installed system. Apps and tools keep updating from the catalog.
@@ -297,7 +340,7 @@ Files:
 | Channel pointer | `https://raw.githubusercontent.com/LevitateOS/releases/main/channels/<os>/stable.json` and `.sig` |
 | Fetched release | `/var/cache/recupdate/<serial>/` holding `release.json`, `release.json.sig`, `base.tar.zst`, `boot.tar.zst`, `recipes.tar.zst` |
 | Last daily check | `/var/lib/recupdate/available.json` (world-readable; the answer of the last `check`) |
-| The release's group recipes | `/usr/lib/recipe/release-recipes/<name>.rhai` (base files; the same recipes as `recipes.tar.zst`) |
+| The release's group recipes | `/usr/lib/recipe/system-recipes/<name>.rhai` (base files; the same recipes as `recipes.tar.zst`). `/usr/lib/recipe/release-recipes/`, their place in 1.0, is an empty folder in every later release (section 6, "Updating from 1.0 takes two steps") |
 
 Manifest additions to section 2: `"schema": 1`, and `recipes` is an archive
 like the others: `{ "url", "sha256", "size", "revision" }`. It holds the group
@@ -328,7 +371,7 @@ it; `fetch-parts --from` and a resumed `apply` use only the lists on disk. A
 
 - `recupdate check [--json]`: no privileges. JSON:
   `{"schema":1,"os":"levitateos","installed":{"version":"1.0","serial":3},
-  "available":null | {"version":"1.1","serial":4,"date":"2026-12-01","notes":"<url>","download_bytes":123},
+  "available":null | {"version":"1.1","serial":4,"date":"2026-12-01","notes":"<url>","download_bytes":123,"unfinished":[]},
   "interrupted":null | {"version":"1.1","serial":4},
   "automatic":true | false,
   "checked_at":"<RFC 3339>",
@@ -336,7 +379,12 @@ it; `fetch-parts --from` and a resumed `apply` use only the lists on disk. A
   "stale":null | {"reason":"<text>","since":"<RFC 3339>"|null,"message":"<text for the user>"}},
   "revocations":"checked" | "unchecked",
   "revocation_list":{"date":"<date of the newest list known>","notes":["<ignored list or entry>"]}}`. `interrupted` names a release whose `apply`
-  on a mutable install did not finish; running `apply` again finishes it. `automatic` is
+  on a mutable install did not finish; running `apply` again finishes it. `available` with the
+  installed serial is the installed release itself, only partly installed, and `unfinished` names its
+  programs that still have to be updated (`[]` for a newer release; a recupdate before 1.1 writes no such
+  field). `date` and `notes` are then null when the release's files are gone, and `download_bytes` counts
+  what is not downloaded yet. A newer release takes its place. `channel` is null when the
+  channel could not be reached and the answer comes from the downloaded release. `automatic` is
   false while `/etc/recupdate.conf` says `check = off` (`RECUPDATE_CONFIG` names another
   file for tests); the field says whether the daily check runs, not whether this run was
   automatic. A settings file that `check` cannot read counts as on (it runs
@@ -344,7 +392,8 @@ it; `fetch-parts --from` and a resumed `apply` use only the lists on disk. A
   Exit 0 whether or not something is available;
   non-zero with the reason on stderr when the check itself failed.
 - `recupdate fetch [--json]`: root. Downloads and verifies into the cache
-  folder; resumes partial files. With `--json`, JSON lines (below).
+  folder; resumes partial files. It refuses the installed serial, unless that release is only
+  partly installed or `--reinstall` is given. With `--json`, JSON lines (below).
 - `recupdate notice`: root, run once a day by a timer (systemd) or a periodic
   job (OpenRC): runs the check and writes `available.json`. It reads
   `/etc/recupdate.conf` first (mode 0644, so the unprivileged `check` can read it too):
@@ -355,8 +404,8 @@ it; `fetch-parts --from` and a resumed `apply` use only the lists on disk. A
   server is down, it keeps the last report, sets its `automatic` again and adds
   `"attempted_at"`.
 - `recupdate notify-user`: run at session start for each user: reads
-  `available.json` and sends one desktop notification per new serial, and one
-  per new channel error or stale reason.
+  `available.json` and sends one desktop notification per new serial, one for a
+  partly installed release, and one per new channel error or stale reason.
 - `recupdate apply [--json]`: root, mutable installs only (refuses on A/B and
   names `recab update`): fetch if needed, then Recipe applies the release to
   `/`, then the new kernel becomes the default boot entry and the previous one
@@ -375,10 +424,15 @@ in either tool reads a variable that names a program.
 
 Recipe: `recipe --system [--root DIR] apply-release <fetched release folder>`.
 It replaces the entry `base` from `base.tar.zst`, installs the release's
-revision of every group recipe the root holds from `recipes.tar.zst`, runs the
+revision of every group recipe the root holds from the new base's
+`usr/lib/recipe/system-recipes/` (else `recipes.tar.zst`), runs the
 effects once, and writes the root's `usr/lib/levitate/release.json`. It checks
 each archive against the manifest's SHA-256 itself; it does not check the
-signature (the callers above did, and the folder is root-owned).
+signature (the callers above did, and the folder is root-owned). A serial that is
+not newer is refused, unless it is the installed one and not complete, or
+`--reinstall` is given. `recipe --system [--root DIR] release-state --json` says
+which: `{"schema_version":1,"root":"/","os":"levitateos","version":"1.1","serial":2,
+"unfinished":["desktop-libs"],"complete":false}`.
 
 JSON lines, the same for `recupdate fetch|apply --json` and
 `recab update --json`, one object per line on stdout:

@@ -38,8 +38,8 @@ From the release after 1.0 on, `release publish` publishes only what the local g
 3. `cargo xtask gate check <distro>` says whether publish will take it; then `cargo xtask release publish <distro>` without `--dir` publishes the release folder of that report (its ISO sha256 checked again) and writes `verification` {gate, kind, report, commit} into the signed `release.json`. `--allow-unverified "<reason>"` publishes without the gate and records `{gate: overridden, reason}` instead.
 
 No signed release after 1.0 may be published without the set-user-ID repair in its initramfs (`docs/v1.0.0-issues.md`, issue 2): without it every system updated from 1.0 is left without a working `sudo`, `su` and `pkexec`. Before publishing, for each distro:
-- `cargo xtask test update <distro> --mode ab --from-release <os>-1` and the same with `--mode mutable` pass; the scenario compares the mode of every set-user-ID and set-group-ID file with Recipe's receipt after the restart. Neither has been run with this check.
-- Issue 2's open part has an answer: 1.0's Recipe refuses to update a group that holds a set-user-ID file once the group's recipe changes (`desktop-libs` with `pkexec` on LevitateOS, `xlibre` with `Xorg.wrap` on AcornOS; both recipes have changed since 1.0), and the update stops there.
+- `cargo xtask test update <distro> --mode ab --from-release <os>-1` and the same with `--mode mutable` pass; the scenario does both steps of an update from 1.0 (the base with 1.0's tools, then the groups with the new ones; `docs/release-engineering.md`, section 6) and compares the mode of every set-user-ID and set-group-ID file with Recipe's receipt after each restart. Neither has been run with these checks.
+- The built base has an empty `usr/lib/recipe/release-recipes/`: with a recipe in it, 1.0's Recipe updates groups itself and stops at `pkexec` or `Xorg.wrap`.
 
 Defaults taken unless the owner says otherwise: Recipe's version is 0.2.0 (published 2026-11-17, decision 3 closed); ISO byte-determinism is not a release requirement; the release is built from `LevitateOS/ginux:main` (decision 5 closed, it already carries every merged upstream PR); no analytics; support through GitHub issues only; "daily driver" wording stays out of the first release.
 
@@ -380,7 +380,7 @@ it only where it says so.
 
 ## Known issue on 1.0 systems: group files upstream dropped
 
-LevitateOS 1.0 and AcornOS 1.0 install a group (`printing`, `audio`, ...) from its pinned URLs. Alpine deletes superseded builds from a branch, so on AcornOS 1.0 some of those URLs already answer 404 (23 on 2026-12-07); Fedora's release tree moves to the archive host at Fedora 45's end of life. The 1.0 Recipe has no mirror fallback (`release-engineering.md` section 13), and 1.0's release recipes carry the old URLs. Two routes reach these systems. Both are checked in VMs first (scenarios `release-1.0-cache-workaround` and `late-update-from-1.0`); publish them on both 1.0 release pages as a known issue once they pass (D9, D13 of the design).
+LevitateOS 1.0 and AcornOS 1.0 install a group (`printing`, `audio`, ...) from its pinned URLs. Alpine deletes superseded builds from a branch, so on AcornOS 1.0 some of those URLs already answer 404 (23 on 2026-12-07); Fedora's release tree moves to the archive host at Fedora 45's end of life. The 1.0 Recipe has no mirror fallback (`release-engineering.md` section 13), and 1.0's release recipes carry the old URLs. One route reaches these systems without an update. It is checked in VMs first (scenario `release-1.0-cache-workaround`); publish it on both 1.0 release pages as a known issue once it passes (D9 of the design).
 
 **Now, without an update.** Every system group's pins are in the signed parts of the release the machine runs. As root, with the category that holds the group (`recupdate fetch-parts --list` shows them; `printing` is in `system`):
 
@@ -393,21 +393,7 @@ rm -rf /var/cache/recipe-parts           # the cache is not needed afterwards
 
 `fetch-parts` checks the release signature and each part's hash; Recipe checks each file by its pin. `/var` is used because `/usr` is read-only on A/B installs. This is command-line only: the GUI's pkexec path does not pass the variable. On AcornOS it covers every system group; on LevitateOS, the default set. After the `rm`, recupdate's record `/var/cache/recupdate/parts/1/parts-<category>.done` stays, so running the workaround again for another group of the same category unpacks nothing; remove that record first (`rm /var/cache/recupdate/parts/1/parts-system.done`).
 
-**A late update from 1.0.** The update runs the booted 1.0 Recipe, which has no mirror. If upstream dropped a file the new release pins before a 1.0 system updates, `recab update` (or `recupdate apply`) stops at step 3 and leaves the booted root unchanged. The remedy, as root (`<serial>` is the folder `recupdate fetch` printed, `<os>` is `levitateos` or `acornos`). `RECUPDATE_RELEASE_FILE` is needed because the 1.0 `fetch-parts` otherwise accepts only the serial the system was built from:
-
-```sh
-cd /var/cache/recupdate/<serial>
-for part in $(grep -o '"parts-[^"/.]*"' release.json | tr -d '"' | sort -u); do
-  curl -fL -o "$part.tar.zst" "https://github.com/LevitateOS/releases/releases/download/<os>-<serial>/$part.tar.zst"
-done
-RECUPDATE_RELEASE_FILE=/var/cache/recupdate/<serial>/release.json \
-  RECUPDATE_RECIPE_CACHE_DIR=/var/cache/recipe-parts \
-  recupdate fetch-parts --from /var/cache/recupdate/<serial>
-RECIPE_CACHE_DIR=/var/cache/recipe-parts recab update      # or recupdate apply on a mutable install
-rm -rf /var/cache/recipe-parts
-```
-
-A 1.0 base has no `gh`; the loop downloads each part `release.json` lists (`parts-<category>.tar.zst`) with curl. Without curl, the same loop with `wget -O "$part.tar.zst" "<the same URL>"` in place of the curl line does it.
+**A late update from 1.0.** The update's first step runs the booted 1.0 Recipe, which has no mirror, but it writes the base alone and downloads no group's file, so a file upstream dropped does not stop it. The second step runs the new Recipe, which falls back to the mirror. Nothing has to be done by hand (`late-update-from-1.0` checks it).
 
 Once a system runs a release with the mirror Recipe, later updates and group installs fall back to the mirror by themselves.
 
