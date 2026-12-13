@@ -225,8 +225,8 @@ In dependency order. Items 1–5 are the road to a publishable 1.1.
    the 1.1 base. Sign 1.1 with `2026-11` per the owner's plan, then
    encrypt the signer as planned.
 5. **Release identity and the 1.0 source question (UPD-03/G2/G3).**
-   Raise `os_version`/`release_serial` to 1.1/2 *before* any further
-   build or source upload; write `levitateos-1.1.json` (with an
+   ~~Raise `os_version`/`release_serial` to 1.1/2~~ — done mid-session
+   by concurrent work (`03f056d3`); write `levitateos-1.1.json` (with an
    "updating from 1.0" list and the limits that remain — guest off after
    update, mixed roots after rollback) and drop fixed limits from it;
    publish 1.1 with the gate report; withdraw the 1.0 ISOs (keep
@@ -345,3 +345,27 @@ shipped capability; "GUI fixes shipped" for Recipe/Recdirstat (DSK2-01);
 "runbook token scoped to releases alone suffices" (UPD-05); the
 270-line limits file describing current code rather than the 1.0 media
 (it describes 1.0, which is exactly the publish hazard INS-05/DOC-06).
+
+## 7. Review addendum (Muse Spark 1.3 swarm, same day)
+
+Five adversarial Spark reviewers went over the fix-wave commits per
+area. Full detail in the performance audit §8; the production-relevant
+residue:
+
+- **Blocker (tree state):** concurrent uncommitted edits currently
+  revert PERF-BOOT-01's timeout fix and several other landed items in
+  the working tree (recab/recupdate/recparent/recipe/gui dirty sets).
+  Commits are correct; the tree is not the commits. Reconcile before
+  any build — see performance audit §8 for the item list.
+- **Blocker (standalone commit):** recupdate `3cdff6b` does not compile
+  alone (`Installed.previous` Option consumer missing); the tree
+  compiles only with the concurrent uncommitted `apply.rs` fix.
+  Commit that fix with the concurrent work.
+- **Major:** `SUPPORT_END` has no GUI surface (CLI + notify only);
+  notify suppresses support warnings while the channel is unhealthy.
+- **Fixed in review follow-ups:** story/teardown error precedence,
+  kconfig trim, dm-glob quoting, duplicate-UKI refusal, `--disk-key`
+  existence guards (commits cited in performance audit §8).
+- Everything else in §4's handoff stands unchanged. The review found
+  no additional production blockers beyond the tree-state item and
+  the already-listed G1–G8.

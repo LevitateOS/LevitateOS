@@ -336,3 +336,53 @@ for these):
   **expected red by design** until a fresh desktop-apps prebuilt is
   published (§4 of the production audit). Nothing in this audit claims
   the sweep green; re-run it on a quiet machine before the gate.
+
+## 8. Review addendum (Muse Spark 1.3 swarm, same day)
+
+Five adversarial reviewers (Spark 1.3) reviewed the fix-wave commits
+per area. Verdicts: cross-cutting NOT CLEAN (1 blocker, tree state);
+Recipe CHANGES-REQUESTED (1 blocker, 1 major); builder/update FAIL
+as-committed (2 blockers, both already fixed at HEAD in the concurrent
+tree); recab CHANGES-REQUESTED (1 major); xtask/gui no ship-blocker
+(1 latent medium). Consolidated disposition:
+
+**Fixed in review follow-up commits (clean files):** story/teardown
+error precedence + script-set filter (superproject `68b87c29`, rebased
+`6e4dddd7`); kconfig name trim + dm-glob quoting (builder `068d334`);
+duplicate UKI filename refusal (reciso `6f8e8e0`); `--disk-key`
+existence guards (tui `f1c99f2`).
+
+**Already fixed in the concurrent working tree / later commits**
+(verified by reviewers; land with that work, do not re-do): heap
+download buffer (REV-REC-02), metadata `sync_all` restore, `run.cpp`
+reentrancy revert to remove-before-emit with explanatory comment
+(REV-01), `--iter-time` rename (REV-BLD-02, recpart HEAD `dac60b8`),
+memo `ctime` hardening (REV-BLD-03, builder dirty), recupdate
+`download_hashed` wiring in `fetch.rs` (REV-BLD-07), recab
+quiet-strip in `as_safe` + timeout revert (REV-RECAB-01/03, recab
+dirty `entry.rs`).
+
+**Still open, needs landing with the concurrent tree or a follow-up:**
+REV-REC-01 hash-mismatch message wording (breaks two e2e assertions —
+restore `"SHA256 integrity check failed for '…'"` + expected/got in
+`download.rs`); REV-BLD-01 `3cdff6b` standalone compile break (its
+`apply.rs` consumer fix is uncommitted in tools/recupdate — commit it
+with that work; tree compiles only with it present); REV-XCUT-02
+`SUPPORT_END` has no GUI surface (`kit/release.cpp` parse/draw);
+REV-XCUT-03/REV-BLD-10 notify else-if suppression + shared memory
+slot; REV-XCUT-04 `refresh()` stale support fields; REV-XCUT-05/
+REV-BLD-04 impossible-date validation; REV-RECAB-02 stale "5 seconds"
+text in `ab.rs`; REV-RECAB-05 worker recheck `ino` comparison;
+REV-RECAB-06 pathless worker error; REV-REC-04 retry dead constants;
+REV-REC-06 DNS lowercase keying; REV-05 fingerprint memcmp hardening
+(install-tests `mod.rs` now also carries concurrent edits).
+
+**Blocker carried forward (REV-XCUT-01):** the concurrent dirty tree
+reverts PERF-BOOT-01 (`timeout 2` → `5`) in `tools/recab/src/entry.rs`
+and `tools/recupdate/src/boot.rs` working copies. At the commits the
+fix is correct; in the tree it is currently undone. Reconcile when the
+concurrent work lands and re-verify `git status` before any build —
+the production audit's concurrent-work warning, now realized. The
+reclogin ping/rescan relaxations (PERF-DSK-03) were likewise reverted
+at reclogin HEAD `a2b4f28` (13 s hung-greeter detection restored;
+30 s session watchdog stands).
