@@ -352,17 +352,19 @@ Five adversarial Spark reviewers went over the fix-wave commits per
 area. Full detail in the performance audit §8; the production-relevant
 residue:
 
-- **Blocker (tree state):** concurrent uncommitted edits currently
-  revert PERF-BOOT-01's timeout fix and several other landed items in
-  the working tree (recab/recupdate/recparent/recipe/gui dirty sets).
-  Commits are correct; the tree is not the commits. Reconcile before
-  any build — see performance audit §8 for the item list.
-- **Blocker (standalone commit):** recupdate `3cdff6b` does not compile
-  alone (`Installed.previous` Option consumer missing); the tree
-  compiles only with the concurrent uncommitted `apply.rs` fix.
-  Commit that fix with the concurrent work.
-- **Major:** `SUPPORT_END` has no GUI surface (CLI + notify only);
-  notify suppresses support warnings while the channel is unhealthy.
+- **Blocker (tree state, resolved):** concurrent work has since
+  landed wholesale (all submodules clean at review-fix time): the
+  boot timeout settled at 5 s in both writers by owner decision, and
+  `3cdff6b`'s consumer fix landed in recupdate `b5f9e94`. Tree and
+  commits agree again; still re-verify `git status` before any build.
+- **Major (fixed in review follow-up):** `SUPPORT_END` had no GUI
+  surface and notify suppressed support warnings while the channel was
+  unhealthy. Both fixed: gui `a650fab` (release card warning),
+  recupdate `7805277` (independent notify memory, strict dates,
+  refresh fields). The hash-mismatch e2e wording (REV-REC-01) and
+  worker `ino` recheck (REV-RECAB-05/06) also fixed there
+  (recipe `4f633bb`, recab `8f88960`); all compile-checked, GUI fully
+  built with cmake.
 - **Fixed in review follow-ups:** story/teardown error precedence,
   kconfig trim, dm-glob quoting, duplicate-UKI refusal, `--disk-key`
   existence guards (commits cited in performance audit §8).

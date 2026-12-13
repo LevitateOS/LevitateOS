@@ -32,7 +32,7 @@ where Recipe remembered to use it; EROFS/zstd choices are sane. What costs
 time is repetition and serialisation at the largest scales:
 
 - every boot pays a fixed boot-menu wait larger than the rest of boot
-  combined (PERF-BOOT-01, fixed in-session);
+  combined (PERF-BOOT-01, decided at 5 s — see §2);
 - a fresh A/B install writes the tree 2× and reads/hashes it 3×, all
   single-threaded SHA-256 after the `cp` (PERF-INST-01/03);
 - every update downloads and processes the full 913 MB base regardless of
@@ -52,7 +52,7 @@ time is repetition and serialisation at the largest scales:
 
 | ID | Impact | Finding | Status |
 |---|---|---|---|
-| PERF-BOOT-01 | High, +5 s every boot | `timeout 5` in both loader.conf writers (`tools/recab/src/entry.rs`, `tools/recupdate/src/boot.rs`) — more than the entire measured post-menu boot (≈3.9 s) | **Fixed: 2 s** (recab `a4f0fda`, recupdate `d75e1a2`) |
+| PERF-BOOT-01 | High, +5 s every boot | `timeout 5` in both loader.conf writers (`tools/recab/src/entry.rs`, `tools/recupdate/src/boot.rs`) — more than the entire measured post-menu boot (≈3.9 s) | **Decided 5 s, both writers** (owner: recab `ce4ed7f`, recupdate `b5f9e94` — briefly 2 s in `a4f0fda`/`d75e1a2`, then settled at 5 s consistently with the `ab.rs` user text; perf cost accepted) |
 | PERF-BOOT-02 | Medium | 2.28 MB of depmod metadata (27% of installed, 66% of live uncompressed initramfs) shipped while shipping zero `.ko` files (Dec 9); the busybox init never reads it | Open — `tools/recinit/src/modules.rs` is under concurrent edit (keyboard modules for the LUKS prompt); fix is "copy metadata only when resolved files non-empty", coordinate with that work |
 | PERF-BOOT-03 | Medium, unmeasured | Both-vendor uncompressed microcode prefix; ~half the bytes are dead on any given machine; absent from Dec 9 artifacts so current size unknown (parser cap 64 MiB) | Open (M): filter to supported families at build time; re-measure after next build |
 | PERF-BOOT-04 | Medium (encrypted default) | LUKS Argon2id parameters are the install machine's benchmark, uncapped; design doc: seconds and up to ~1 GiB per slot tried | Open (S, owner/security decision): cap pbkdf budget at format time to a chosen number |
@@ -159,7 +159,7 @@ immediate failover logic.
 | PERF-BUILD-09 | Medium | Gate cells fingerprint-hash the full ISO twice per cell (~103 cells ≈ 300 GB read) | Open (S): memoise by metadata identity like install disks |
 | PERF-BUILD-10 | Medium | Gate products+cells serial across 3 distros though lanes are independent (3× wall) | Open (M/L): parallel per-distro lanes, keep in-distro order |
 | PERF-BUILD-11 | Medium | `xtask check` runs `cargo check` then full clippy serially; gate then re-runs JS scripts via `check tui` | Open (S): drop check where clippy covers; `--skip-scripts` |
-| PERF-BUILD-12 | Medium | Release archives `zstd -19` serial over multi-GB, mostly-incompressible payloads | **Fixed**: `-7` (builder `0413ebc`); concurrent category compression still open (M) |
+| PERF-BUILD-12 | Medium | Release archives `zstd -19` serial over multi-GB, mostly-incompressible payloads | **Reverted to `-19`** by owner decision (builder `2e36530`, after `-7` in `0413ebc`); concurrent category compression still open (M) |
 | PERF-BUILD-13 | Low | mkfs.erofs threading flags unset; 3 UKIs built serially re-reading kernel+initrd; ISO staging copies GBs | Open (S ×3) |
 | PERF-BUILD-14 | Low | Overlay key includes builder-executable hash (any builder rebuild invalidates all overlays); serial licence `digest()` | Open (M/S) |
 
@@ -377,12 +377,21 @@ REV-RECAB-06 pathless worker error; REV-REC-04 retry dead constants;
 REV-REC-06 DNS lowercase keying; REV-05 fingerprint memcmp hardening
 (install-tests `mod.rs` now also carries concurrent edits).
 
-**Blocker carried forward (REV-XCUT-01):** the concurrent dirty tree
-reverts PERF-BOOT-01 (`timeout 2` → `5`) in `tools/recab/src/entry.rs`
-and `tools/recupdate/src/boot.rs` working copies. At the commits the
-fix is correct; in the tree it is currently undone. Reconcile when the
-concurrent work lands and re-verify `git status` before any build —
-the production audit's concurrent-work warning, now realized. The
-reclogin ping/rescan relaxations (PERF-DSK-03) were likewise reverted
-at reclogin HEAD `a2b4f28` (13 s hung-greeter detection restored;
-30 s session watchdog stands).
+**REV-XCUT-01 resolved by owner decision:** the concurrent work
+landed with the boot timeout settled at **5 s in both writers**
+(recab `ce4ed7f`, recupdate `b5f9e94`), matching the `ab.rs` user
+text — the tree/commit divergence is gone; the perf cost is accepted.
+Likewise REV-RECAB-01/04 (quiet stripped from safe entry, nooptions
+duplication) landed in `ce4ed7f`, REV-BLD-01's consumer and
+REV-BLD-07's wiring in recupdate `b5f9e94`, REV-BLD-03's ctime keys
+and the zstd `-19` restoration in builder `2e36530`, and the reclogin
+ping/rescan relaxations (PERF-DSK-03) were reverted at reclogin HEAD
+`a2b4f28` (13 s hung-greeter detection restored; 30 s session watchdog
+stands). Remaining from §8's open list after the review-fix round:
+REV-XCUT-02/03/04/05 and REV-BLD-04 (fixed: gui `a650fab`, recupdate
+`7805277`), REV-REC-01/06 (fixed: recipe `4f633bb`), REV-RECAB-05/06
+(fixed: recab `8f88960`), REV-BLD-07 edges (fixed in `7805277`),
+REV-RECAB-07 (accepted, safe direction), REV-05 (addressed by ctime
+keys in install-tests `2b85b4e`). Verified: `cargo check` clean for
+recab/recupdate/recipe/xtask/builder/reciso; full GUI cmake build
+clean. Still re-verify `git status` before any release build.
