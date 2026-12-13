@@ -818,7 +818,7 @@ pub fn workspace_packages(root: &Path) -> Result<Vec<PathBuf>> {
         .collect()
 }
 
-fn package_scripts(dir: &Path) -> Result<Vec<String>> {
+pub(crate) fn package_scripts(dir: &Path) -> Result<Vec<String>> {
     let manifest = dir.join("package.json");
     let json: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(&manifest).with_context(|| format!("reading {}", manifest.display()))?,
