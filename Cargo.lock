@@ -3096,6 +3096,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "recweb"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "clap",
+ "libc",
+ "portable-pty",
+ "serde",
+ "serde_json",
+ "sha1 0.10.7",
+]
+
+[[package]]
 name = "redox_syscall"
 version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"

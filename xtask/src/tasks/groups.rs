@@ -140,11 +140,16 @@ pub fn groups(distro: &Distro, check: bool) -> Result<()> {
         .into_iter()
         .max()
         .unwrap_or_default();
-    let cache = match backend {
-        PackageBackend::Rpm => root
+    let upstream = base_contract.upstream(backend);
+    let os_id = bundle.contract.identity.os_id.as_str();
+    let cache = match upstream {
+        distro_contract::PackageUpstream::Fedora => root
             .join(".artifacts/rpm-cache")
             .join(format!("fedora-{}", base_contract.release)),
-        PackageBackend::Apk => root
+        distro_contract::PackageUpstream::Rocky => root
+            .join(".artifacts/rpm-cache")
+            .join(format!("rocky-{}", base_contract.release)),
+        distro_contract::PackageUpstream::Alpine => root
             .join(".artifacts/apk-cache")
             .join(&base_contract.release),
     };
@@ -180,7 +185,7 @@ pub fn groups(distro: &Distro, check: bool) -> Result<()> {
         })
         .collect();
 
-    let groups = read_groups(&root.join("recipes"), libc)?;
+    let groups = read_groups(&root.join("recipes"), backend, libc, upstream, os_id)?;
     let mut problems: Vec<String> = Vec::new();
     let present: BTreeMap<&str, &Group> = groups
         .iter()
@@ -520,7 +525,7 @@ pub fn groups(distro: &Distro, check: bool) -> Result<()> {
     // out of [desktop] since the lock was written) is not part of today's
     // set: it is named, and `base lock` drops it.
     let mut listed: Vec<String> = base_contract.packages.clone();
-    listed.extend(base::group_seeds(&root, backend)?);
+    listed.extend(base::group_seeds_for(&root, backend, Some(os_id))?);
     let needed = universe.resolve(&listed, &BTreeSet::new())?;
     let orphans: Vec<&Row> = rows.iter().filter(|r| !needed.contains(&r.name)).collect();
     let today: BTreeMap<String, String> = rows
@@ -627,6 +632,8 @@ pub fn groups(distro: &Distro, check: bool) -> Result<()> {
         let text = render_pins(
             &g.name,
             libc,
+            upstream,
+            os_id,
             release,
             &pinned_on,
             assigned.get(g.name.as_str()),
@@ -1452,7 +1459,13 @@ fn literal_list(text: &str, opener: &str) -> Option<Vec<String>> {
     }
 }
 
-fn read_groups(dir: &Path, libc: &str) -> Result<Vec<Group>> {
+fn read_groups(
+    dir: &Path,
+    backend: PackageBackend,
+    libc: &str,
+    upstream: distro_contract::PackageUpstream,
+    os_id: &str,
+) -> Result<Vec<Group>> {
     let mut groups = Vec::new();
     let mut entries: Vec<PathBuf> = fs::read_dir(dir)?
         .filter_map(|e| e.ok().map(|e| e.path()))
@@ -1469,6 +1482,10 @@ fn read_groups(dir: &Path, libc: &str) -> Result<Vec<Group>> {
             continue;
         };
         let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let systems = base::declared_systems(&text);
+        if name != SHARED && !systems.is_empty() && !systems.iter().any(|s| s == os_id) {
+            continue;
+        }
         let need = |opener: &str| {
             literal_list(&text, opener)
                 .with_context(|| format!("{}: no literal `{opener} … ]`", path.display()))
@@ -1480,12 +1497,8 @@ fn read_groups(dir: &Path, libc: &str) -> Result<Vec<Group>> {
             .iter()
             .map(|s| format!("{s}.i686"))
             .collect();
-        let seeds = if libc == "glibc" {
-            declared.glibc.clone()
-        } else {
-            declared.musl.clone()
-        };
-        let added = if libc == "glibc" {
+        let seeds = declared.for_target(backend, Some(os_id));
+        let added = if libc == "glibc" && upstream == distro_contract::PackageUpstream::Fedora {
             added_glibc.clone()
         } else {
             Vec::new()
@@ -1554,12 +1567,13 @@ fn topo_order<'a>(present: &BTreeMap<&'a str, &'a Group>) -> Result<Vec<&'a str>
     Ok(order)
 }
 
-/// What an existing pins file says about each C library: the fragment of its
-/// second line and the lines of its section.
+/// What an existing pins file says about each target: the fragment of its
+/// second line and the lines of each section (shared `[glibc rpm]`/`[musl apk]`
+/// plus any OS-specific sections such as `[emberos glibc rpm]`).
 #[derive(Default)]
 struct Written {
     fragments: BTreeMap<&'static str, String>,
-    sections: BTreeMap<&'static str, String>,
+    sections: BTreeMap<String, String>,
 }
 
 /// The section header of a C library in a pins file.
@@ -1591,22 +1605,21 @@ fn read_written(text: &str) -> Written {
             }
         }
     }
-    for libc in ["glibc", "musl"] {
-        let header = section_header(libc);
-        let mut lines = text
-            .lines()
-            .skip_while(|l| *l != header)
-            .skip(1)
-            .take_while(|l| !l.is_empty() && !l.starts_with('['));
-        if let Some(first) = lines.next() {
-            let mut body = format!("{first}\n");
-            for l in lines {
-                body.push_str(l);
+    let mut current: Option<String> = None;
+    for line in text.lines() {
+        if line.starts_with('[') && line.ends_with(']') {
+            current = Some(line.to_string());
+            out.sections.entry(line.to_string()).or_default();
+        } else if let Some(ref header) = current {
+            if line.is_empty() {
+                current = None;
+            } else if let Some(body) = out.sections.get_mut(header) {
+                body.push_str(line);
                 body.push('\n');
             }
-            out.sections.insert(libc, body);
         }
     }
+    out.sections.retain(|_, v| !v.is_empty());
     out
 }
 
@@ -1616,13 +1629,16 @@ fn fragment_date(fragment: &str) -> Option<&str> {
     fragment.get(at..at + 10)
 }
 
-/// The text of `NAME.pins` (docs/recipe-format.md, section 2.7): this C
-/// library's section made from `set`, the other library's kept from
-/// `existing` when the group has a build there.
+/// The text of `NAME.pins` (docs/recipe-format.md, section 2.7): this target's
+/// section made from `set`, other targets' sections kept from `existing`.
+/// Fedora and Alpine write the shared `[glibc rpm]` and `[musl apk]` sections;
+/// Rocky Linux writes its OS-specific `[<os_id> glibc rpm]` section.
 #[allow(clippy::too_many_arguments)]
 fn render_pins(
     name: &str,
     libc: &str,
+    upstream: distro_contract::PackageUpstream,
+    os_id: &str,
     release: &str,
     pinned_on: &str,
     set: Option<&BTreeSet<String>>,
@@ -1632,44 +1648,49 @@ fn render_pins(
 ) -> String {
     let written = existing.map(read_written).unwrap_or_default();
     let set = set.filter(|s| !s.is_empty());
+    let format_body = |pkgs: &BTreeSet<String>| -> String {
+        let mut body = String::new();
+        for p in pkgs {
+            let k = &locked[p];
+            let licence = k.license.split_whitespace().collect::<Vec<_>>().join(" ");
+            body.push_str(&format!(
+                "{p} {} {} {} {} {}\n",
+                k.row.sha256,
+                k.bytes,
+                if k.seed { "var" } else { "-" },
+                k.row.url,
+                if licence.is_empty() {
+                    "-"
+                } else {
+                    licence.as_str()
+                },
+            ));
+        }
+        body
+    };
+    let os_specific = upstream == distro_contract::PackageUpstream::Rocky;
     let mut fragments = Vec::new();
-    let mut sections = Vec::new();
+    let mut sections: Vec<(String, String)> = Vec::new();
     for l in ["glibc", "musl"] {
+        let header = section_header(l);
         let built = has_build.get(l).copied().unwrap_or(false);
         let kept = written.fragments.get(l);
-        if l == libc && set.is_some() {
+        if !os_specific && l == libc && set.is_some() {
             let what = if l == "glibc" {
                 format!("Fedora {release}")
             } else {
                 format!("Alpine {release}")
             };
             fragments.push(format!("{l}: {what}, locked {pinned_on}."));
-            let mut body = String::new();
-            for p in set.into_iter().flatten() {
-                let k = &locked[p];
-                let licence = k.license.split_whitespace().collect::<Vec<_>>().join(" ");
-                body.push_str(&format!(
-                    "{p} {} {} {} {} {}\n",
-                    k.row.sha256,
-                    k.bytes,
-                    if k.seed { "var" } else { "-" },
-                    k.row.url,
-                    if licence.is_empty() {
-                        "-"
-                    } else {
-                        licence.as_str()
-                    },
-                ));
-            }
-            sections.push((l, body));
-        } else if l != libc && built {
+            sections.push((header.to_string(), format_body(set.unwrap())));
+        } else if (os_specific || l != libc) && built {
             match (
                 kept.filter(|f| f.starts_with(&format!("{l}: "))),
-                written.sections.get(l),
+                written.sections.get(header),
             ) {
                 (Some(f), Some(body)) => {
                     fragments.push(f.clone());
-                    sections.push((l, body.clone()));
+                    sections.push((header.to_string(), body.clone()));
                 }
                 _ => fragments.push(format!("{l}: not generated yet.")),
             }
@@ -1682,9 +1703,25 @@ fn render_pins(
             );
         }
     }
+    let own_os_header = format!("[{os_id} {libc} rpm]");
+    for (header, body) in &written.sections {
+        if header == "[glibc rpm]" || header == "[musl apk]" {
+            continue;
+        }
+        if os_specific && header == &own_os_header {
+            continue;
+        }
+        sections.push((header.clone(), body.clone()));
+    }
+    if os_specific {
+        if let Some(pkgs) = set {
+            sections.push((own_os_header, format_body(pkgs)));
+        }
+    }
     let version = fragments
         .iter()
         .filter_map(|f| fragment_date(f))
+        .chain(os_specific.then_some(pinned_on))
         .max()
         .unwrap_or(pinned_on)
         .replace('-', ".");
@@ -1692,8 +1729,8 @@ fn render_pins(
         "# {name}.pins: written by `cargo xtask base groups`; do not edit.\n# {}\nversion {version}\n",
         fragments.join(" ")
     );
-    for (l, body) in sections {
-        text.push_str(&format!("\n{}\n{body}", section_header(l)));
+    for (header, body) in sections {
+        text.push_str(&format!("\n{header}\n{body}"));
     }
     text
 }
@@ -1739,11 +1776,12 @@ fn render_os_facts(root: &Path) -> Result<String> {
         "// os-facts.rhai: written by `cargo xtask base groups`; do not edit.\n\
          // What a recipe needs to know about the system it is installed into (its name,\n\
          // website, desktop and palettes), from each variant's distro.toml (identity,\n\
-         // profile, look). `of(format)` takes PACKAGE_FORMAT: `rpm` or `apk`.\n\
+         // profile, look). `of_os(os_id)` looks up any variant by its os-release ID;\n\
+         // `of(format)` takes PACKAGE_FORMAT (`rpm` or `apk`) for desktop recipes.\n\
          \n\
-         fn of(format) {\n",
+         fn of_os(os_id) {\n",
     );
-    let mut formats = BTreeSet::new();
+    let mut by_format: BTreeMap<&str, String> = BTreeMap::new();
     for id in &ids {
         let bundle = distro_contract::load(root, id)?;
         let c = &bundle.contract;
@@ -1751,14 +1789,17 @@ fn render_os_facts(root: &Path) -> Result<String> {
             PackageBackend::Rpm => "rpm",
             PackageBackend::Apk => "apk",
         };
-        if !formats.insert(format) {
-            bail!(
-                "two variants use the {format} package format; os-facts.rhai has one entry per format"
-            );
+        if c.profile.has_desktop() {
+            if let Some(prev) = by_format.insert(format, c.identity.os_id.clone()) {
+                bail!(
+                    "two desktop variants ({prev} and {}) use the {format} package format; os-facts.rhai `of(format)` maps one desktop variant per format",
+                    c.identity.os_id
+                );
+            }
         }
         text.push_str(&format!(
             "    // {name}: distro/variants/{id}/distro.toml\n\
-             \x20   if format == \"{format}\" {{\n\
+             \x20   if os_id == \"{os_id}\" {{\n\
              \x20       return #{{\n\
              \x20           id: \"{os_id}\",\n\
              \x20           name: \"{name}\",\n\
@@ -1778,6 +1819,17 @@ fn render_os_facts(root: &Path) -> Result<String> {
             dark = palette(&c.look.dark),
         ));
     }
-    text.push_str("    throw \"os-facts.rhai: no facts for package format \" + format;\n}\n");
+    text.push_str(
+        "    throw \"os-facts.rhai: no facts for os id \" + os_id;\n\
+         }\n\
+         \n\
+         fn of(format) {\n",
+    );
+    for (format, os_id) in &by_format {
+        text.push_str(&format!(
+            "    if format == \"{format}\" {{ return of_os(\"{os_id}\"); }}\n"
+        ));
+    }
+    text.push_str("    return of_os(format);\n}\n");
     Ok(text)
 }

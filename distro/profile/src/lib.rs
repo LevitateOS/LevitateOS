@@ -75,8 +75,8 @@ fact! {
 }
 
 fact! {
-    /// The desktop the variant is meant to carry.
-    Desktop { Plasma => "plasma", Lxqt => "lxqt" }
+    /// The desktop the variant is meant to carry (`none` for a headless server variant).
+    Desktop { Plasma => "plasma", Lxqt => "lxqt", None => "none" }
 }
 
 fact! {
@@ -101,12 +101,19 @@ fact! {
 
 impl Desktop {
     /// The display manager's session for this desktop: `<session>.desktop`
-    /// under `/usr/share/wayland-sessions` or `/usr/share/xsessions`.
-    pub fn session(self) -> &'static str {
+    /// under `/usr/share/wayland-sessions` or `/usr/share/xsessions`, or
+    /// `None` for a headless variant.
+    pub fn session(self) -> Option<&'static str> {
         match self {
-            Desktop::Plasma => "plasma",
-            Desktop::Lxqt => "lxqt",
+            Desktop::Plasma => Some("plasma"),
+            Desktop::Lxqt => Some("lxqt"),
+            Desktop::None => None,
         }
+    }
+
+    /// Whether this variant carries a desktop environment.
+    pub fn is_present(self) -> bool {
+        self != Desktop::None
     }
 }
 
@@ -190,6 +197,11 @@ pub struct Profile {
 }
 
 impl Profile {
+    /// Whether this variant carries a desktop environment (vs a headless server).
+    pub fn has_desktop(&self) -> bool {
+        self.desktop.is_present()
+    }
+
     /// The `REC_*` lines of `/etc/os-release`, one per fact, each ending in a newline.
     pub fn os_release_lines(&self) -> String {
         [

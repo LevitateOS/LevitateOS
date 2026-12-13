@@ -2,39 +2,43 @@
 
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](LICENSE)
 
-This repository builds two operating systems, LevitateOS and AcornOS, and the
-tools they are made with.
+This repository builds three operating systems, LevitateOS, AcornOS and
+EmberOS, and the tools they are made with.
 
 ## 1. What this is
 
-LevitateOS and AcornOS are independent operating systems. Their userlands are
-built from Fedora 45 RPM packages (LevitateOS) and Alpine 3.24 APK packages
-(AcornOS). Those package sets are our parts supplier and nothing more. The
+LevitateOS, AcornOS and EmberOS are independent operating systems. Their
+userlands are built from Fedora 45 RPM packages (LevitateOS), Alpine 3.24 APK
+packages (AcornOS) and Rocky Linux 10 RPM packages (EmberOS). Those package
+sets are our parts supplier and nothing more. The
 kernel (built from pinned source), the installer, the `rec*` tools, A/B booting
 and Recipe are our own. `dnf` and `apk` never run, here or on an installed
 system.
 
 What differs is declared in each variant's `distro.toml`
 ([LevitateOS](distro/variants/levitate/distro.toml),
-[AcornOS](distro/variants/acorn/distro.toml)):
+[AcornOS](distro/variants/acorn/distro.toml),
+[EmberOS](distro/variants/ember/distro.toml)):
 
-| | LevitateOS | AcornOS |
-| --- | --- | --- |
-| Packages | Fedora RPM | Alpine APK |
-| C library | glibc | musl |
-| Init | systemd | OpenRC |
-| Admin tool | sudo | doas |
-| Desktop | Plasma | LXQt |
-| Kernel line | latest | LTS |
+| | LevitateOS | AcornOS | EmberOS |
+| --- | --- | --- | --- |
+| Packages | Fedora RPM | Alpine APK | Rocky Linux RPM |
+| C library | glibc | musl | glibc |
+| Init | systemd | OpenRC | systemd |
+| Admin tool | sudo | doas | sudo |
+| Desktop | Plasma | LXQt | none (headless server) |
+| Kernel line | latest | LTS | LTS |
 
 LevitateOS is the daily-driver workstation: software built for mainstream
 Linux runs on it. AcornOS is the small, strict system: the fewest parts that do
-the job. Each OS ships one release ISO.
+the job. EmberOS is the headless server: no desktop environment or login
+screen at all, administered over SSH, with `recweb` as its web console. Each OS
+ships one release ISO.
 
 ## 2. Recipe
 
 Software is acquired, built, installed and removed through Recipe
-([`tools/recipe`](tools/recipe)). There is no other package manager on either
+([`tools/recipe`](tools/recipe)). There is no other package manager on any
 system.
 
 A recipe is a readable Rhai file that says where a program comes from, how it
@@ -98,14 +102,14 @@ and on the website.
 | --- | --- |
 | [`distro/builder`](distro/builder) | Builds products: rootfs, EROFS images, ISOs. Holds `os-recipes/` and the install screen's split pane. |
 | [`distro/contract`](distro/contract) | The variant contract: its types, the loader and the product and scenario registry. |
-| [`distro/variants`](distro/variants) | `levitate` and `acorn`: one `distro.toml`, kernel config and branding each. |
+| [`distro/variants`](distro/variants) | `levitate`, `acorn` and `ember`: one `distro.toml`, kernel config and branding each. |
 | [`tools/recipe`](tools/recipe) | Recipe. |
 | [`tools/ginux`](tools/ginux) | Ginux, the isolation Recipe runs programs in (upstream's project, our fork). |
 | [`tools/recab`](tools/recab) | The two roots. |
 | [`tools/recstrap`](tools/recstrap), [`tools/recpart`](tools/recpart) | Install tools: extract the system and configure boot; plan and apply partitions. |
 | [`tools/recinit`](tools/recinit), [`tools/recuki`](tools/recuki), [`tools/reciso`](tools/reciso) | Build the initramfs, unified kernel images and the ISO. |
 | [`tools/recqemu`](tools/recqemu), [`tools/recguest`](tools/recguest), [`tools/recshuttle`](tools/recshuttle) | Scenario VMs under libvirt, the guest agent, and the SSH transport to a guest. |
-| [`tools/reclogin`](tools/reclogin) | The login screen of both OSes, installed by the `login-screen` group recipe (written, not built into an image yet; see [`docs/reclogin.md`](docs/reclogin.md)). |
+| [`tools/reclogin`](tools/reclogin) | The login screen of the desktop OSes, installed by the `login-screen` group recipe (written, not built into an image yet; see [`docs/reclogin.md`](docs/reclogin.md)). EmberOS has no login screen. |
 | [`tools/gui`](tools/gui) | The Qt desktop apps: Recipe, Recab, Recdirstat (in `disk/`) and Updater. |
 | [`tools/recupdate`](tools/recupdate) | Checks for, downloads and (on a mutable installation) applies a release. |
 | [`tools/tui`](tools/tui) | The terminal apps of the live ISO and installer. |
@@ -133,7 +137,7 @@ cargo xtask test all <distro>             # the scenarios
 cargo xtask status <distro>               # which scenarios pass, fail or are stale
 ```
 
-`<distro>` is `levitate` or `acorn`. With `just`: `just check`, `just build
+`<distro>` is `levitate`, `acorn` or `ember`. With `just`: `just check`, `just build
 ...`, `just test ...`, `just website-dev`.
 
 Image, kernel and ISO builds take hours. They happen only when the owner asks
@@ -145,7 +149,8 @@ installer, recab, Recipe, the desktop apps or public wording about the OSes.
 
 ## 7. State of things
 
-LevitateOS 1.0 and AcornOS 1.0 were published on 2026-11-18 at
+EmberOS is in development in source (not yet published). LevitateOS 1.0 and
+AcornOS 1.0 were published on 2026-11-18 at
 [`LevitateOS/releases`](https://github.com/LevitateOS/releases), systems have
 been installed from them, the source store
 [`LevitateOS/sources`](https://github.com/LevitateOS/sources) exists (the 1.0
@@ -193,7 +198,7 @@ Not there yet:
 
 - Ginux is Greg Kurtzer's project, [`gmkurtzer/ginux`](https://github.com/gmkurtzer/ginux).
   The `.hdae` skills come from his [`gmkurtzer/hdae`](https://github.com/gmkurtzer/hdae).
-- Fedora and Alpine supply the packages the two userlands are built from.
+- Fedora, Alpine and Rocky Linux supply the packages the three userlands are built from.
 - Our code is MIT OR Apache-2.0: [`LICENSE`](LICENSE) explains what is under
   which licence, with [`LICENSE-MIT`](LICENSE-MIT),
   [`LICENSE-APACHE`](LICENSE-APACHE) and the other texts in

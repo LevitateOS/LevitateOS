@@ -1,0 +1,172 @@
+# EmberOS variant contract. Its shape is `distro_contract::ConformanceContract`;
+# `distro_contract::load` reads and validates it. Paths are relative to the repo
+# root unless a comment says otherwise. The products and scenarios are
+# `distro_contract::registry`, the same for every variant, and every artifact
+# name (`<os_id>-x86_64-<product>.iso`, `<os_id>-live.efi`, ...) follows from
+# `os_id`.
+schema_version = 13
+
+[identity]
+os_name = "EmberOS"
+os_id = "emberos"
+os_version = "1.0"
+# The release serial: raise it by one, by hand, for every release (installed
+# systems compare serials, never os_version), and point release_notes at that
+# release's notes. docs/release-engineering.md, section 2.
+release_serial = 1
+release_notes = "https://levitateos.org/releases/emberos/1.0"
+home_url = "https://levitateos.org/ember/"
+bug_report_url = "https://github.com/LevitateOS/LevitateOS/issues"
+support_url = "https://levitateos.org/ember/docs/troubleshooting/"
+
+# The base facts this variant differs in (`distro_profile::Profile`). The
+# builder writes them into the image's /etc/os-release as REC_* fields, which
+# the install tools read on the target. EmberOS is a headless server edition
+# (`desktop = "none"`): no desktop environment, no display manager, no Qt GUI
+# apps. Both A/B (`recab`) and mutable (`recupdate`) install modes are
+# supported, with Recipe for all software above the base.
+[profile]
+packages = "rpm"
+init = "systemd"
+libc = "glibc"
+privilege = "sudo"
+desktop = "none"
+kernel_line = "lts"
+appearance = "dark"
+
+# Satin red palette, harmonised with LevitateOS (forest green) and AcornOS
+# (walnut brown) around the same warm ink-and-paper text (#F2EEE4). The
+# terminal installer apps, web console and website take their colours from here.
+[look.light]
+surface = "#E6DBDA"
+surface_raised = "#EFE6E5"
+surface_sunken = "#D9CBC9"
+text = "#241416"
+text_secondary = "#543E40"
+text_muted = "#6E5558"
+rule = "#C2AFAF"
+hairline = "#D1C2C1"
+accent = "#6D282E"
+highlight = "#214438"
+band = "#6D282E"
+on_band = "#F2EEE4"
+ok = "#2F6B3F"
+warn = "#7F5200"
+bad = "#B22F27"
+
+[look.dark]
+surface = "#1E1314"
+surface_raised = "#2A1B1D"
+surface_sunken = "#140C0D"
+text = "#F2EEE4"
+text_secondary = "#D0BEBE"
+text_muted = "#A89294"
+rule = "#4F383B"
+hairline = "#3A2729"
+accent = "#E4C0BE"
+highlight = "#C7D9BA"
+band = "#6D282E"
+on_band = "#F2EEE4"
+ok = "#A9CF9A"
+warn = "#F0B866"
+bad = "#F0A497"
+
+[sources.rootfs_source]
+recipe_script = "distro/builder/os-recipes/fedora-rpm-source-rootfs.rhai"
+preseed_recipe_script = "distro/builder/os-recipes/rocky-rpm-preseed.rhai"
+
+# What the rootfs takes from Rocky Linux 10; `cargo xtask base lock ember`
+# locks it with every dependency from Rocky's vault.
+[sources.rootfs_source.base]
+upstream = "rocky"
+release = "10.2"
+signing_key = "keys/RPM-GPG-KEY-Rocky-10"
+# The image writes its own os-release and branding marks; prevent rocky-release
+# and rocky-logos from being pulled into the rootfs.
+provided_elsewhere = ["system-release", "system-logos"]
+packages = [
+  # Root filesystem skeleton and core runtime.
+  "filesystem",
+  "setup",
+  "bash",
+  "bash-completion",
+  "coreutils",
+  "findutils",
+  "grep",
+  "gawk",
+  "sed",
+  "diffutils",
+  # System boot/service runtime.
+  "systemd",
+  "systemd-udev",
+  "iproute",
+  "kmod",
+  "util-linux",
+  "util-linux-core",
+  # Compressed RAM swap.
+  "zram-generator",
+  # Disks, filesystems and the boot loader.
+  "e2fsprogs",
+  "dosfstools",
+  "cryptsetup",
+  "systemd-boot-unsigned",
+  "iputils",
+  "curl",
+  "pciutils",
+  "usbutils",
+  # WiFi diagnostic binary only (no wireless-regdb, no NetworkManager-wifi:
+  # a headless server's base has no laptop WiFi stack). `iw` is in
+  # capabilities.txt, so the base carries it like LevitateOS's does.
+  "iw",
+  "hdparm",
+  "less",
+  "vim-minimal",
+  "vim-enhanced",
+  "which",
+  # Archives and server diagnostics.
+  "tar",
+  "gzip",
+  "smartmontools",
+  # Time sync and accounts.
+  "chrony",
+  "shadow-utils",
+  "sudo",
+  # SSH and D-Bus.
+  "openssh-server",
+  "openssh",
+  "openssh-clients",
+  "dbus",
+  "dbus-common",
+  "dbus-daemon",
+  "dbus-broker",
+  # Locale, console, PAM, audit and TLS roots.
+  "glibc",
+  "glibc-all-langpacks",
+  "kbd",
+  "pam",
+  "audit",
+  "procps-ng",
+  "tzdata",
+  "ca-certificates",
+  # Server firmware and CPU microcode (no laptop WiFi/Bluetooth/audio/desktop GPU bloat).
+  "linux-firmware",
+  "microcode_ctl",
+  # pam_systemd.so for logind session registration.
+  "systemd-pam",
+]
+
+# The default server software set (docs/product-handoff.md 2.4): headless group
+# recipes installed through Recipe with receipts so operators can remove or
+# replace any component. No desktop environment or Qt apps are shipped.
+[desktop]
+recipes = [
+  "network", "firewall", "manuals", "filesystems",
+]
+exclude = [
+  "rocky-logos",
+]
+preseed_recipe_script = "distro/builder/os-recipes/rocky-rpm-desktop-preseed.rhai"
+
+[[desktop.categories]]
+name = "server"
+recipes = ["network", "firewall", "manuals", "filesystems"]

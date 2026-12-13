@@ -23,13 +23,15 @@ cells = [
   { scenario = "other-root",          mode = "ab" },
   { scenario = "install",             mode = "mutable" },
   { scenario = "test-installed-boot", mode = "mutable" },
-  # desktop flavour, driven through the install screen (the person's path)
+  # desktop flavour, driven through the install screen (the person's path);
+  # EmberOS has no desktop or login screen, so those cells are limited to the
+  # desktop variants (desktop-boot itself is headless-safe and runs for all)
   { scenario = "desktop-boot" },
-  { scenario = "install",             mode = "ab",      flavour = "desktop", driver = "ui" },
-  { scenario = "login",               mode = "ab",      flavour = "desktop" },
-  { scenario = "session",             mode = "ab",      flavour = "desktop" },
-  { scenario = "install",             mode = "mutable", flavour = "desktop", driver = "ui" },
-  { scenario = "session",             mode = "mutable", flavour = "desktop" },
+  { scenario = "install",             mode = "ab",      flavour = "desktop", driver = "ui", distro = ["levitate", "acorn"] },
+  { scenario = "login",               mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
+  { scenario = "session",             mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
+  { scenario = "install",             mode = "mutable", flavour = "desktop", driver = "ui", distro = ["levitate", "acorn"] },
+  { scenario = "session",             mode = "mutable", flavour = "desktop", distro = ["levitate", "acorn"] },
 ]
 
 [levels.release]
@@ -57,7 +59,7 @@ cells = [
   { scenario = "update",                mode = "mutable" },
   { scenario = "update-bridge", mode = "mutable" },
   { scenario = "interrupted-change",    mode = "mutable" },
-  { scenario = "guest-session",         mode = "ab",      flavour = "desktop" },
+  { scenario = "guest-session",         mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "busybox-reproducible" },
   # Left out: the scenarios that install the published 1.0 first (loader-refresh*,
   # late-update-from-1.0, machine-state-1.0, release-1.0-cache-workaround) and the fresh-install

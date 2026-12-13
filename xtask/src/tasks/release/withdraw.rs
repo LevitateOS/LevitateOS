@@ -23,7 +23,7 @@ pub fn run(args: &[String]) -> Result<()> {
     let (positional, options) = parse(args, &["--assets", "--keep-assets", "--token", "--signer"], &["--dry-run"])?;
     ensure!(positional.len() == 2, "{}", super::USAGE);
     let os = positional[0].as_str();
-    ensure!(super::OSES.contains(&os), "unknown system {os:?}; the systems are levitateos and acornos");
+    ensure!(super::OSES.contains(&os), "unknown system {os:?}; the systems are levitateos, acornos and emberos");
     let serial: u64 = positional[1].parse().with_context(|| format!("{}: give a published serial number", positional[1]))?;
     let tag = format!("{os}-{serial}");
     let dry_run = flag(&options, "--dry-run");

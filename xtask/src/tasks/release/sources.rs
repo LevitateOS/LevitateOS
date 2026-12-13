@@ -53,7 +53,8 @@ fn os_of(distro: &str) -> Result<&'static str> {
     match distro {
         "levitate" => Ok("levitateos"),
         "acorn" => Ok("acornos"),
-        other => bail!("unknown distro {other:?}; the distros are levitate and acorn"),
+        "ember" => Ok("emberos"),
+        other => bail!("unknown distro {other:?}; the distros are levitate, acorn and ember"),
     }
 }
 
@@ -61,7 +62,8 @@ fn distro_of(os: &str) -> Result<&'static str> {
     match os {
         "levitateos" => Ok("levitate"),
         "acornos" => Ok("acorn"),
-        other => bail!("unknown system {other:?}; the systems are levitateos and acornos"),
+        "emberos" => Ok("ember"),
+        other => bail!("unknown system {other:?}; the systems are levitateos, acornos and emberos"),
     }
 }
 

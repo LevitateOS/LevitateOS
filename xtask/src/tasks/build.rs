@@ -21,6 +21,7 @@ pub fn run(what: BuildCmd) -> Result<()> {
             },
         ),
         BuildCmd::Erofs { product, distro } => erofs(product, &distro),
+        BuildCmd::Container { distro } => container(&distro),
     }
 }
 
@@ -96,6 +97,31 @@ fn erofs(product: ProductId, distro: &Distro) -> Result<()> {
         &Command::ProductPrepare { product, distro: distro.id().to_string(), output: prepared.clone() },
     )?;
     crate::util::distro_builder::run(&root, &Command::ProductErofs { prepared: prepared.clone() })?;
+    println!("built: {}", prepared.display());
+    Ok(())
+}
+
+/// Prepare the AcornOS `container` product and pack its OCI image (no ISO,
+/// no EROFS). Refused for any distro but `acorn` before anything builds.
+fn container(distro: &Distro) -> Result<()> {
+    if distro.id() != "acorn" {
+        return Err(crate::util::exit::usage(format!(
+            "the container image is AcornOS-only; '{}' has none",
+            distro.id()
+        )));
+    }
+    let root = crate::util::repo::repo_root()?;
+    let product = ProductId::Container;
+    let prepared = distro_contract::runs::prepared_dir(&root, distro.id(), product);
+    if prepared.exists() {
+        std::fs::remove_dir_all(&prepared)?;
+    }
+    std::fs::create_dir_all(&prepared)?;
+    crate::util::distro_builder::run(
+        &root,
+        &Command::ProductPrepare { product, distro: distro.id().to_string(), output: prepared.clone() },
+    )?;
+    crate::util::distro_builder::run(&root, &Command::ContainerPack { prepared: prepared.clone() })?;
     println!("built: {}", prepared.display());
     Ok(())
 }

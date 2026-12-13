@@ -90,3 +90,7 @@
 	path = tools/recboot
 	url = https://github.com/LevitateOS/recboot.git
 	branch = main
+[submodule "tools/recweb"]
+	path = tools/recweb
+	url = https://github.com/LevitateOS/recweb.git
+	branch = main

@@ -18,7 +18,7 @@ fn oses(root: &Path, which: Option<&str>) -> Result<Vec<String>> {
         Some(os) if super::OSES.contains(&os) => Ok(vec![os.to_owned()]),
         Some(distro) => {
             let bundle = distro_contract::load(root, distro)
-                .with_context(|| format!("{distro} is neither levitateos, acornos, all nor a distro id"))?;
+                .with_context(|| format!("{distro} is neither levitateos, acornos, emberos, all nor a distro id"))?;
             Ok(vec![bundle.contract.identity.os_id.clone()])
         }
     }

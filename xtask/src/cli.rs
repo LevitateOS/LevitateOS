@@ -432,6 +432,11 @@ pub enum BuildCmd {
         #[arg(value_parser = DistroParser)]
         distro: Distro,
     },
+    /// Pack the AcornOS minimal base as an OCI container image (no A/B, no boot).
+    Container {
+        #[arg(value_parser = DistroParser)]
+        distro: Distro,
+    },
 }
 
 /// `cargo xtask build <product> <distro> [--exact] [--no-prebuilt]`: a subcommand per release

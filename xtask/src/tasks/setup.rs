@@ -170,15 +170,18 @@ fn base_lock_check(root: &Path, distro: &Distro) -> Option<Check> {
     let contract = distro_contract::load(root, distro.id()).ok()?.contract;
     let base = &contract.sources.rootfs_source.base;
     let asked = base.release.clone();
-    let what = match contract.profile.packages {
-        distro_contract::profile::PackageBackend::Rpm => "Fedora",
-        distro_contract::profile::PackageBackend::Apk => "Alpine",
-    };
+    let upstream = base.upstream(contract.profile.packages);
+    let what = upstream.display_name();
     let fix = format!("cargo xtask base lock {}", distro.id());
     let name = format!("{} {what} locks", distro.id());
     let mut oldest: Option<i64> = None;
     let mut locked_on_oldest = String::new();
-    for layer in Layer::ALL {
+    let layers: &[Layer] = if contract.profile.has_desktop() {
+        &Layer::ALL
+    } else {
+        &[Layer::Base, Layer::Desktop]
+    };
+    for &layer in layers {
         let path = crate::tasks::base::lock_path(root, distro, contract.profile.packages, layer);
         let Ok(text) = std::fs::read_to_string(&path) else {
             return Some(Check::new(name, true, Err((format!("{} lock missing", layer.name()), fix))));

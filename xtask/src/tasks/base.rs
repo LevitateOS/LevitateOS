@@ -105,10 +105,64 @@ pub struct PackageSeeds {
     pub musl: Vec<String>,
     /// 32-bit seeds, glibc only (`lib32`).
     pub glibc_i686: Vec<String>,
+    /// Optional per-OS seed overrides (keyed by os-release `ID`, e.g. `emberos`).
+    pub by_os: BTreeMap<String, Vec<String>>,
     /// The declaration is a map from C library to seeds. A plain list (the
     /// same packages on every system, `desktop-runtime`) is pinned by its own
     /// generator, so its names are not read here.
     pub by_libc: bool,
+}
+
+impl PackageSeeds {
+    /// The seeds for `backend` on `os_id` (per-OS override if declared, else the
+    /// C library's seeds).
+    pub fn for_target(&self, backend: PackageBackend, os_id: Option<&str>) -> Vec<String> {
+        if let Some(os) = os_id {
+            if let Some(list) = self.by_os.get(os) {
+                return list.clone();
+            }
+        }
+        match backend {
+            PackageBackend::Rpm => self.glibc.clone(),
+            PackageBackend::Apk => self.musl.clone(),
+        }
+    }
+}
+
+/// The `systems: [...]` list declared inside `const ABOUT = #{ ... };`, or
+/// empty when the recipe declares no `ABOUT.systems` restriction.
+pub fn declared_systems(text: &str) -> Vec<String> {
+    const OPENER: &str = "const ABOUT = #{";
+    let start = if text.starts_with(OPENER) {
+        0
+    } else if let Some(i) = text.find(&format!("\n{OPENER}")) {
+        i + 1
+    } else {
+        return Vec::new();
+    };
+    let rest = &text[start + OPENER.len()..];
+    let mut body = String::new();
+    for line in rest.lines() {
+        let code = line.split("//").next().unwrap_or("");
+        body.push_str(code);
+        body.push('\n');
+        if code.trim() == "};" {
+            break;
+        }
+    }
+    let pattern = "systems:";
+    let mut from = 0;
+    while let Some(i) = body[from..].find(pattern).map(|i| i + from) {
+        let boundary = body[..i].chars().next_back().is_none_or(|c| !(c.is_alphanumeric() || c == '_'));
+        if boundary {
+            let after = &body[i + pattern.len()..];
+            if let (Some(open), Some(close)) = (after.find('['), after.find(']')) {
+                return quoted(&after[open..close]);
+            }
+        }
+        from = i + pattern.len();
+    }
+    Vec::new()
 }
 
 /// The quoted strings of `text`.
@@ -167,20 +221,29 @@ pub fn declared_packages(text: &str) -> Result<Option<PackageSeeds>> {
         }
         Vec::new()
     };
+    let mut by_os = BTreeMap::new();
+    for os in ["levitateos", "acornos", "emberos"] {
+        let list = field(os);
+        if !list.is_empty() {
+            by_os.insert(os.to_string(), list);
+        }
+    }
     Ok(Some(PackageSeeds {
         glibc: field("glibc"),
         musl: field("musl"),
         glibc_i686: field("glibc_i686"),
+        by_os,
         by_libc,
     }))
 }
 
 /// Every seed the group recipes of the public catalogue (`recipes/*.rhai`)
 /// name in `PACKAGES` for `backend`'s C library (`glibc` for RPM, `musl` for
-/// APK), each once, in file then list order: what the desktop lock resolves.
-/// A plain-list `PACKAGES` (`desktop-runtime`, pinned by its own generator)
-/// and the 32-bit seeds are not part of the locks.
-pub fn group_seeds(root: &Path, backend: PackageBackend) -> Result<Vec<String>> {
+/// APK), optionally filtered to recipes whose `ABOUT.systems` includes `os_id`,
+/// each once, in file then list order: what the desktop/default-set lock
+/// resolves. A plain-list `PACKAGES` (`desktop-runtime`, pinned by its own
+/// generator) and the 32-bit seeds are not part of the locks.
+pub fn group_seeds_for(root: &Path, backend: PackageBackend, os_id: Option<&str>) -> Result<Vec<String>> {
     let dir = root.join("recipes");
     let mut files: Vec<PathBuf> = fs::read_dir(&dir)
         .with_context(|| format!("reading {}", dir.display()))?
@@ -194,10 +257,13 @@ pub fn group_seeds(root: &Path, backend: PackageBackend) -> Result<Vec<String>> 
         let Some(declared) = declared_packages(&text).with_context(|| format!("{}", file.display()))? else {
             continue;
         };
-        let list = match backend {
-            PackageBackend::Rpm => declared.glibc,
-            PackageBackend::Apk => declared.musl,
-        };
+        if let Some(os) = os_id {
+            let systems = declared_systems(&text);
+            if !systems.is_empty() && !systems.iter().any(|s| s == os) {
+                continue;
+            }
+        }
+        let list = declared.for_target(backend, os_id);
         for seed in list {
             if !seeds.contains(&seed) {
                 seeds.push(seed);
@@ -205,9 +271,13 @@ pub fn group_seeds(root: &Path, backend: PackageBackend) -> Result<Vec<String>> 
         }
     }
     if seeds.is_empty() {
-        bail!("no group recipe in {} names a seed in its PACKAGES for this C library", dir.display());
+        bail!("no group recipe in {} names a seed in its PACKAGES for this target", dir.display());
     }
     Ok(seeds)
+}
+
+pub fn group_seeds(root: &Path, backend: PackageBackend) -> Result<Vec<String>> {
+    group_seeds_for(root, backend, None)
 }
 
 /// The lock file the rootfs recipes import.
@@ -434,59 +504,85 @@ fn render_kernel_deps_lock(rpms: &BTreeMap<String, Rpm>) -> Result<String> {
 }
 
 fn lock_rpm(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, check: bool) -> Result<()> {
+    use distro_contract::PackageUpstream;
     let base = &bundle.contract.sources.rootfs_source.base;
-    let release: u32 = base
-        .release
-        .parse()
-        .with_context(|| format!("base.release {:?} is not a Fedora release number", base.release))?;
+    let upstream = base.upstream(PackageBackend::Rpm);
+    let release = base.release.as_str();
+
+    let (repos, cache_dir, world_label) = match upstream {
+        PackageUpstream::Fedora => {
+            let num: u32 = release
+                .parse()
+                .with_context(|| format!("base.release {:?} is not a Fedora release number", base.release))?;
+            (
+                vec![
+                    format!("{MIRROR}/releases/{num}/Everything/x86_64/os/"),
+                    format!("{MIRROR}/updates/{num}/Everything/x86_64/"),
+                ],
+                root.join(".artifacts/rpm-cache").join(format!("fedora-{num}")),
+                format!("Fedora {num}"),
+            )
+        }
+        PackageUpstream::Rocky => (
+            vec![
+                format!("https://dl.rockylinux.org/vault/rocky/{release}/BaseOS/x86_64/os/"),
+                format!("https://dl.rockylinux.org/vault/rocky/{release}/AppStream/x86_64/os/"),
+            ],
+            root.join(".artifacts/rpm-cache").join(format!("rocky-{release}")),
+            format!("Rocky Linux {release}"),
+        ),
+        PackageUpstream::Alpine => bail!("RPM lock cannot run with Alpine upstream"),
+    };
 
     let mut newest: BTreeMap<String, Rpm> = BTreeMap::new();
-    for repo in [
-        format!("{MIRROR}/releases/{release}/Everything/x86_64/os/"),
-        format!("{MIRROR}/updates/{release}/Everything/x86_64/"),
-    ] {
+    for repo in &repos {
         eprintln!("[step] Read {repo}");
-        primary_index(&repo, &mut newest)?;
+        primary_index(repo, &mut newest)?;
     }
     // The excluded packages are not in the index: nothing can pull them in,
     // and a requirement on one of their names is met by the image.
     let excluded = &bundle.contract.desktop.exclude;
     if let Some(unknown) = excluded.iter().find(|n| !newest.contains_key(*n)) {
-        bail!("desktop.exclude names {unknown}, which Fedora {release} has no x86_64/noarch build of; remove it from distro.toml");
+        bail!("desktop.exclude names {unknown}, which {world_label} has no x86_64/noarch build of; remove it from distro.toml");
     }
     newest.retain(|name, _| !excluded.contains(name));
     let index = Index::new(newest);
-    let desktop_packages = &group_seeds(root, PackageBackend::Rpm)?;
+    let os_id = bundle.contract.identity.os_id.as_str();
+    let desktop_packages = &group_seeds_for(root, PackageBackend::Rpm, Some(os_id))?;
     let assumed_names = assumed_capabilities(&bundle.contract);
     let assumed: HashSet<&str> = assumed_names.iter().map(String::as_str).collect();
     let base_set = index.resolve(&base.packages, BTreeSet::new(), &assumed)?;
     let mut desktop_set = index.resolve(desktop_packages, base_set.clone(), &assumed)?;
     desktop_set.retain(|n| !base_set.contains(n));
-    // Resolved over the base alone, from the same index as the desktop: a
-    // package both need (Qt) is the same build in both locks.
-    let mut apps_build_set =
-        index.resolve(&bundle.contract.desktop.apps_build_packages, base_set.clone(), &assumed)?;
-    apps_build_set.retain(|n| !base_set.contains(n));
+    let mut layers: Vec<(Layer, BTreeSet<String>)> = vec![
+        (Layer::Base, base_set.clone()),
+        (Layer::Desktop, desktop_set),
+    ];
+    if bundle.contract.profile.has_desktop() {
+        // Resolved over the base alone, from the same index as the desktop: a
+        // package both need (Qt) is the same build in both locks.
+        let mut apps_build_set =
+            index.resolve(&bundle.contract.desktop.apps_build_packages, base_set.clone(), &assumed)?;
+        apps_build_set.retain(|n| !base_set.contains(n));
+        layers.push((Layer::AppsBuild, apps_build_set));
+    }
 
     let mut stale = 0;
-    for (layer, names) in
-        [(Layer::Base, &base_set), (Layer::Desktop, &desktop_set), (Layer::AppsBuild, &apps_build_set)]
-    {
+    for (layer, names) in &layers {
         let set: BTreeMap<String, Rpm> = names.iter().map(|n| (n.clone(), index.pkgs[n].clone())).collect();
-        let path = lock_path(root, distro, PackageBackend::Rpm, layer);
+        let path = lock_path(root, distro, PackageBackend::Rpm, *layer);
         let locked = read_locked(&path);
         let changes = report_changes(&locked, &set);
         if check {
             if changes == 0 {
-                println!("{} is current with Fedora {release} updates", rel(root, &path));
+                println!("{} is current with {world_label}", rel(root, &path));
             }
             stale += changes;
             continue;
         }
-        let cache = root.join(".artifacts/rpm-cache").join(format!("fedora-{release}"));
-        let files = download_verified(&cache, set.values())?;
+        let files = download_verified(&cache_dir, set.values())?;
         check_signatures(&bundle.path(&base.signing_key), &files)?;
-        fs::write(&path, render_lock(distro, release, layer, &set)?)
+        fs::write(&path, render_lock(distro, upstream, release, *layer, &set)?)
             .with_context(|| format!("writing {}", path.display()))?;
         println!("wrote {} ({} packages, {changes} changed)", rel(root, &path), set.len());
     }
@@ -547,7 +643,7 @@ impl Index {
         let missing: Vec<&String> = wanted.iter().filter(|n| !self.pkgs.contains_key(*n)).collect();
         if !missing.is_empty() {
             bail!(
-                "Fedora has no x86_64/noarch build of: {}",
+                "the RPM repositories have no x86_64/noarch build of: {}",
                 missing.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")
             );
         }
@@ -1047,16 +1143,32 @@ fn check_signatures(key: &Path, files: &[PathBuf]) -> Result<()> {
     Ok(())
 }
 
-fn render_lock(distro: &Distro, release: u32, layer: Layer, rpms: &BTreeMap<String, Rpm>) -> Result<String> {
+fn render_lock(
+    distro: &Distro,
+    upstream: distro_contract::PackageUpstream,
+    release: &str,
+    layer: Layer,
+    rpms: &BTreeMap<String, Rpm>,
+) -> Result<String> {
     let today = String::from_utf8(Command::new("date").arg("+%F").output()?.stdout)?;
+    let (repo_desc, release_expr) = match upstream {
+        distro_contract::PackageUpstream::Fedora => (
+            format!("Fedora {release} release and\n// updates repositories"),
+            release.to_string(),
+        ),
+        distro_contract::PackageUpstream::Rocky => (
+            format!("Rocky Linux {release} BaseOS and\n// AppStream repositories (vault)"),
+            format!("\"{release}\""),
+        ),
+        distro_contract::PackageUpstream::Alpine => unreachable!("RPM lock"),
+    };
     let mut text = format!(
-        "// Generated by `cargo xtask base lock {id}` from the Fedora {release} release and\n\
-         // updates repositories: {what}, as their requires and provides\n\
+        "// Generated by `cargo xtask base lock {id}` from the {repo_desc}: {what}, as their requires and provides\n\
          // resolve (no weak dependencies). Every RPM was checked against its\n\
          // repository checksum and the release signing key. Do not edit: rerun the\n\
          // command.\n\
          \n\
-         fn release() {{ {release} }}\n\
+         fn release() {{ {release_expr} }}\n\
          fn locked_on() {{ \"{date}\" }}\n\
          \n\
          // [name, NEVRA, URL, SHA256]\n\
