@@ -351,7 +351,7 @@ Work for Recipe and for the image, not a reason to bring in another tool.
 
 | Missing | Seen | Change |
 | --- | --- | --- |
-| 1.3 of 1.4 GB is Recipe's compiler image. Four of 75 recipes need it, and none can use it in a container so far | verified by reading all recipes | Leave it out. Recipe already downloads it on first use when it is not there |
+| 1.3 of 1.4 GB is Recipe's compiler image. Four of 75 recipes need it, and none can use it in a container so far | verified by reading all recipes | Left out in the builder since 2026-12-14. Recipe downloads it on first use when it is not there; the one the image names, 39aa16d2, is published |
 | No ordinary account | verified | `acorn`, uid 1000, home `/var/home/acorn` |
 | `docker exec acornoci rg` does not find what Recipe installed: the path is set only for login shells | verified | Add the account's programs at the end of the image's `PATH` |
 | recmcp | | Add it |

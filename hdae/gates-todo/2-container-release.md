@@ -19,6 +19,9 @@ The container image ships on the one release track: signed `release.json` entry,
 - Host verification: `podman`/`docker` import, run `sh`, check `NAME="AcornOCI"` and `ID=acornos`, CA bundle fetch works, `recab` absent, Recipe present.
 - Docs/website settled wording: independent, built from Alpine packages; AcornOCI has its own pages, with no A/B language.
 
+## Release condition (human decision 2026-12-14)
+The image leaves out Recipe's 1.3 GB compiler image. With the `root-reference` kept, Recipe downloads it on first use from `https://github.com/LevitateOS/prebuilt/releases/download/recipe-runtime-<first 16 hex>/image.oci.tar.zst`. Before AcornOCI is released, the compiler image that the image's `root-reference` names must be published (`cargo xtask prebuilt publish-runtime`, needs the owner's yes) and its URL must answer. Image 39aa16d2ae8ec236 was published on 2026-12-14 (owner approved) and an anonymous download gave back the same bytes; a later pin needs its own publish and check.
+
 ## Non-goals
 - No container updater, no registry GC policy, no Railway-specific manifest beyond generic OCI.
 - No LevitateOS container, no desktop container.
@@ -34,6 +37,7 @@ The container image ships on the one release track: signed `release.json` entry,
 - [ ] `mirror fetch --repo` to refill `.artifacts/store` from `LevitateOS/mirror`, then rebuild container.
 - [ ] Host import test (`podman load`/`docker`, `sh`, `os-release`, CA fetch, `recab` absent, `recipe` present).
 - [ ] Manifest + publish + GHCR wiring (explicitly later; needs release flow + built digest).
+- [x] Publish the compiler image named by the `root-reference` and check its URL answers (release condition above; done for 39aa16d2ae8ec236, check again when the pin moves).
 - [ ] Docs wording.
 - [ ] Human checkpoint review.
 

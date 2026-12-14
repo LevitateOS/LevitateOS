@@ -12,7 +12,7 @@ desktop. Runnable as `sh`, not booted as a machine.
 
 ## Outcomes
 - `cargo xtask build container acorn` produces a reproducible OCI layout tar (`acornoci.oci.tar`) from the same system part the ISO uses.
-- The image runs `sh`, carries `/etc/os-release` (`NAME="AcornOCI"`, `ID=acornos`), CA bundle, Recipe, and no recab/A-B state.
+- The image runs `sh`, carries `/etc/os-release` (`NAME="AcornOCI"`, `ID=acornos`), CA bundle, Recipe, and no recab/A-B state. It leaves out Recipe's 1.3 GB compiler image (human, 2026-12-14); about 140 MB, calculated, not built. Recipe downloads that image when a recipe needs it.
 - Release publishes the tar as a signed asset and pushes the same digest to GHCR.
 
 ## Scope
@@ -22,5 +22,6 @@ desktop. Runnable as `sh`, not booted as a machine.
 
 ## Non-goals
 - No LevitateOS container, no desktop-in-container, no Distrobox/toolbox image.
+- No compiler image inside AcornOCI (human, 2026-12-14).
 - No separate container updater, no registry automation beyond `release publish`.
 - No ISO/boot changes, no recab redesign, no Recipe behavior change.
