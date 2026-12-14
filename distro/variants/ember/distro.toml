@@ -18,6 +18,8 @@ release_notes = "https://levitateos.org/releases/emberos/1.0"
 home_url = "https://levitateos.org/ember/"
 bug_report_url = "https://github.com/LevitateOS/LevitateOS/issues"
 support_url = "https://levitateos.org/ember/docs/troubleshooting/"
+# No support_end yet: 1.0 is unreleased. Declare one (Rocky Linux 10 line,
+# docs/support-policy.md) with the first published release.
 
 # The base facts this variant differs in (`distro_profile::Profile`). The
 # builder writes them into the image's /etc/os-release as REC_* fields, which
@@ -72,6 +74,7 @@ warn = "#F0B866"
 bad = "#F0A497"
 
 [sources.rootfs_source]
+# Shared lock-agnostic RPM backend: the Fedora-named script serves Rocky too.
 recipe_script = "distro/builder/os-recipes/fedora-rpm-source-rootfs.rhai"
 preseed_recipe_script = "distro/builder/os-recipes/rocky-rpm-preseed.rhai"
 

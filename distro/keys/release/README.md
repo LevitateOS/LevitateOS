@@ -44,3 +44,4 @@ Cut-off: not set
 
 Bridge levitateos: not set
 Bridge acornos: not set
+Bridge emberos: not set (no EmberOS 1.0 published yet)
