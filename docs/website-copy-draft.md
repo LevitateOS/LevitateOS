@@ -316,7 +316,7 @@ Recipe looks for new versions when you ask, and updates one program at a time. I
 
 ## Just for you, or for everyone
 
-Programs you install for yourself go in your home folder and need no administrator rights. On LevitateOS, EmberOS and AcornOS, programs for everyone go into the copy of the system you aren't using, so the running one isn't touched.
+Programs you install for yourself go in your home folder and leave the system alone. On LevitateOS, EmberOS and AcornOS, programs for everyone go into the copy of the system you aren't using, so the running one isn't touched.
 
 ## Share your recipes
 
@@ -338,6 +338,7 @@ Want to see the script before you run it? Here's how.
 
 - Some recipes install software that isn't open source. The Recipe app tells you before you install it.
 - A recipe says which systems it works on, and Recipe checks that before it downloads anything.
+- Building a program needs an account that can use `sudo`. Most ready-made programs install from any account.
 - In AcornOCI, Recipe installs ready-made programs. Recipes that build from source don't work there yet.
 - There's no AI inside Recipe. You use your own agent, or none at all.
 
