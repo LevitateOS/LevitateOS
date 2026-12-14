@@ -177,8 +177,10 @@ Recipe's: `[a-z0-9._-]{1,128}`, optionally after `SOURCE:`, never starting with 
 | *for views:* `page_change` | `op`, `args` | `{run}`, or the refusal `ask-agent` (3.3) | no / yes / no / yes |
 
 - `show`, `install`, `update`, `remove` carry `_meta.ui.resourceUri`
-  `ui://recmcp/app`. `show` also carries Antigravity's `aux_pane` and `global`, so
-  it opens beside the chat there. `page_read` and `page_change` have
+  `ui://recmcp/app`. `show` also carries, in `_meta` beside
+  `ui` and not inside it, `"com.google.antigravity/ui":{"entrypoints":[{"type":"aux_pane","title":"AcornOCI"},{"type":"global","title":"AcornOCI"}]}`
+  ([source](https://antigravity.google/docs/mcp-apps)), so it opens beside the
+  chat there. `page_read` and `page_change` have
   `visibility: ["app"]`; `stop_run` and `run_status` both. The rest is `["model"]`.
 - **Two hosts show the agent the tools for views anyway.** `page_read` refuses
   every operation that changes something, and `page_change` follows 3.3 like
