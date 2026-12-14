@@ -50,7 +50,7 @@ SOURCES.txt, which is published with each release (section 7).
 3. ACORNOS ISO - BUILT FROM ALPINE PACKAGES
 -------------------------------------------
 AcornOS is an independent operating system. Its image is built from the
-Alpine Linux 3.24 APK packages pinned in distro/builder/os-recipes/sources/
+Alpine Linux 3.25 APK packages pinned in distro/builder/os-recipes/sources/
 and from LevitateOS's own programs, with a Linux kernel built from pinned
 kernel.org source (section 4). The packages are third-party software, each
 under its own license. Examples (the exact expressions are in SOURCES.txt):

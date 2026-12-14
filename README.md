@@ -8,7 +8,7 @@ EmberOS, and the tools they are made with.
 ## 1. What this is
 
 LevitateOS, AcornOS and EmberOS are independent operating systems. Their
-userlands are built from Fedora 45 RPM packages (LevitateOS), Alpine 3.24 APK
+userlands are built from Fedora 45 RPM packages (LevitateOS), Alpine 3.25 APK
 packages (AcornOS) and Rocky Linux 10 RPM packages (EmberOS). Those package
 sets are our parts supplier and nothing more. The
 kernel (built from pinned source), the installer, the `rec*` tools, A/B booting
