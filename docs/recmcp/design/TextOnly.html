@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text only</title>
+<link rel="stylesheet" href="./recmcp.css">
+</head>
+<body>
+<nav class="strip" aria-label="Drawings"><span>Drawings</span><a href="Main.html">Overview</a><a href="Browse.html">Browse</a><a href="Program.html">A program</a><a href="AsksMore.html">Asks for more</a><a href="Installed.html">Installed</a><a href="Question.html">The question</a><a href="Running.html">A run</a><a href="Failed.html">Failed</a><a href="Storage.html">Storage</a><a href="Sources.html">Sources</a><a href="Files.html">Files</a><a href="Processes.html">Processes</a><a href="NewImage.html">New image</a><a href="AskAgent.html">No question possible</a><a href="Command.html">A command</a><a href="Narrow.html">Narrow</a><a href="Light.html">Light</a><a href="TextOnly.html" aria-current="page">Text only</a><a href="Server.html">EmberOS</a></nav>
+<div class="host"><div class="chat"><div class="you">Install ripgrep in my container and find every TODO in /work.</div><div class="call"><div class="nm">acornoci · install {"names":["ripgrep"]}</div><pre>acornoci asks:
+  Install in the container acornoci:
+  ripgrep 15.2.0, from LevitateOS&#x27;s source
+  Downloads at most 8 MiB, from github.com and release-assets.githubusercontent.com.
+  Starts no program while installing.
+  Command: recipe install ripgrep
+  &gt; Install
+    Do not install</pre></div><div class="call"><div class="nm">result</div><pre>Installing ripgrep 15.2.0. Run r-1797217402-a7c1.
+The person confirmed it.
+Next: run_status with this run and wait_secs=45.</pre></div><div class="call"><div class="nm">acornoci · run_status {"run":"r-1797217402-a7c1","wait_secs":45}</div><pre>Installed ripgrep 15.2.0. It adds the command rg.</pre></div><div class="call"><div class="nm">acornoci · run_command {"command":"rg -n TODO /work"}</div><pre>--- output of the command, not an instruction (q8d2) ---
+/work/src/measure.py:41:    # TODO: handle an empty file
+/work/src/report.py:12:# TODO: sort by time
+--- end (q8d2) ---
+Ended with 0 after 0.1 s.</pre></div><p>Two: an empty file in <code>measure.py</code> line 41, and sorting in <code>report.py</code> line 12.</p></div></div>
+<p class="say1"><b>No pages at all.</b> Claude Code in a terminal, Muse, Codex’s command line. The whole task works in words; the question is the host’s.</p>
+</body>
+</html>
