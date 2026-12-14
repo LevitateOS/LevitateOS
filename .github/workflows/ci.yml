@@ -52,6 +52,10 @@ jobs:
             sudo apt-get install -y busybox
           fi
 
+      # The check packs the login screen's sources offline (cargo vendor), which needs
+      # every platform's crates; compiling alone downloads only the ones Linux uses.
+      - run: cargo fetch --locked
+
       - run: cargo xtask check
 
       - run: cargo xtask check tui
