@@ -1,8 +1,8 @@
 #!/bin/sh
-# Boot an AcornOS or LevitateOS rootfs with its real init under Ginux and judge
+# Boot an AcornOS, LevitateOS or EmberOS rootfs with its real init under Ginux and judge
 # its boot health. See README.md.
 #
-#   ginux-boot.sh acorn|levitate --rootfs DIR --ginux DIR [--timeout SECONDS] [--keep]
+#   ginux-boot.sh acorn|levitate|ember --rootfs DIR --ginux DIR [--timeout SECONDS] [--keep]
 #
 # --rootfs   the OS's rootfs-source tree; it is copied, never changed.
 # --ginux    a Ginux checkout containing $ginux_rev; built here.
@@ -18,7 +18,7 @@ ginux_rev=5cd5522409375a96e6c940afe9b3c69fd1f734f3
 poweroff_s=60
 
 usage() {
-    echo "usage: $0 acorn|levitate --rootfs DIR --ginux DIR [--timeout SECONDS] [--keep]" >&2
+    echo "usage: $0 acorn|levitate|ember --rootfs DIR --ginux DIR [--timeout SECONDS] [--keep]" >&2
     exit 2
 }
 die() {
@@ -29,7 +29,7 @@ die() {
 [ $# -ge 1 ] || usage
 os=$1
 shift
-case $os in acorn | levitate) ;; *) usage ;; esac
+case $os in acorn | levitate | ember) ;; *) usage ;; esac
 rootfs= ginux_dir= timeout=300 keep=
 while [ $# -gt 0 ]; do
     case $1 in

@@ -1,4 +1,4 @@
-# ginux-boot: AcornOS and LevitateOS booting under Ginux
+# ginux-boot: AcornOS, LevitateOS and EmberOS booting under Ginux
 
 Boots an OS's root filesystem with its real init as PID 1 under
 [Ginux](https://github.com/gmkurtzer/ginux), the way Ginux's Gate 9 boots
@@ -7,13 +7,14 @@ own: Ginux supervises every system call.
 
 A run passes when the instance powers itself off, recab's boot-health verdict
 says startup finished, and the services that failed are exactly the known gaps
-in `acorn/expect` or `levitate/expect`. Both OSes are judged by that one rule.
+in `acorn/expect`, `levitate/expect` or `ember/expect`. All OSes are judged by that one rule. EmberOS has no recorded baseline yet (see `ember/expect`).
 
 ## Running it
 
 ```bash
 testing/ginux-boot/ginux-boot.sh acorn --rootfs ROOTFS --ginux GINUX_CHECKOUT
 testing/ginux-boot/ginux-boot.sh levitate --rootfs ROOTFS --ginux GINUX_CHECKOUT
+testing/ginux-boot/ginux-boot.sh ember --rootfs ROOTFS --ginux GINUX_CHECKOUT
 ```
 
 - `--rootfs`: the product's `rootfs-source`, from a test-install-base release
@@ -34,7 +35,7 @@ No run of this version is recorded yet.
 
 ## How it works
 
-1. Copy the rootfs and stage it (`stage.sh`, the same for both OSes): Ginux's
+1. Copy the rootfs and stage it (`stage.sh`, the same for all OSes): Ginux's
    `/proc`, `/sys` and `/dev` fakes, the probe, and `<os>/hook.sh`, which has
    the OS's own init start the probe (a `::once` inittab line, or a systemd
    unit after `multi-user.target`).

@@ -26,7 +26,10 @@ cells = [
   { scenario = "test-installed-boot", mode = "mutable" },
   # desktop flavour, driven through the install screen (the person's path);
   # EmberOS has no desktop or login screen, so those cells are limited to the
-  # desktop variants (desktop-boot itself is headless-safe and runs for all)
+  # desktop variants (desktop-boot itself is headless-safe and runs for all).
+  # Wanted, not yet a scenario: EmberOS server checks (sshd enabled via the
+  # boot step, recweb socket on 9090 with the firewalld service closed by
+  # default, wired-only NetworkManager, default server set installs).
   { scenario = "desktop-boot" },
   { scenario = "install",             mode = "ab",      flavour = "desktop", driver = "ui", distro = ["levitate", "acorn"] },
   { scenario = "login",               mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },

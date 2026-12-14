@@ -1,0 +1,11 @@
+# EmberOS's known gaps under Ginux. Format: one `gap NAME REASON` line per
+# unit that recab's boot-health verdict lists as failed; `#` lines are
+# comments. A run passes when the failed units are exactly these: a listed gap
+# that no longer fails fails the run too, so remove its line.
+#
+# BASELINE NOT YET RECORDED: no EmberOS rootfs has been booted under Ginux
+# here. Run `ginux-boot.sh ember --rootfs <ember rootfs-source> ...`, take the
+# failed units from the FAIL lines, and record each with its reason (compare
+# levitate/expect for the shape: systemd credential/mount denials, journal
+# follow-ons, auditd with no kernel audit). Until then an ember run fails by
+# design, and its output is the recording material.

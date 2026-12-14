@@ -1,7 +1,7 @@
 schema_version = 1
 
 # Ginux's instance schema, in the shape of Ginux's Gate 9 instance; the same
-# for both OSes. `ginux native instance.toml ROOT` boots ROOT, so `root` is not
+# for all OSes. `ginux native instance.toml ROOT` boots ROOT, so `root` is not
 # used, but the schema requires it.
 [instance]
 id = "ginux-boot"
