@@ -337,15 +337,15 @@ person; no agent sits behind the page.
 
 Work for Recipe and for the image, not a reason to bring in another tool.
 
-**Recipe**
+**Recipe**, built on 2026-12-14 (Recipe `d8a59fc`)
 
-| Missing | Seen | Needed for |
+| What was missing | Now | Needed for |
 | --- | --- | --- |
-| A way to say "only if the recipe and the files it reads are still these" (`--approve`). Comparing digests right before the start leaves a moment in between | in work, brief 5 | REQ-24, completely |
-| `recipe list --json` says `runs_here: true` for recipes that need Ginux when this account cannot use Ginux; `go` then fails at the start | verified | REQ-14; `account_reason`, brief 5 |
-| `recipe info --json` has no `schema_version`, and not whether the recipe runs on the host or in Ginux | verified | Program page |
-| `recipe install` for one's own store with several names, as `update` has | one name today | one run per question |
-| `recipe --system` under a rootless id map | fails, verified | Containerfiles that install for the whole system |
+| A way to say "only if the recipe and the files it reads are still these" | `--approve NAME=DIGEST`, with `approval` of `recipe info --json` | REQ-24, completely |
+| `recipe list --json` gave no hint that this account cannot use Ginux; `go` then failed at the start | `account_reason`, and `runs_in` | REQ-14 |
+| `recipe info --json` without `schema_version`, and not whether the recipe runs on the host or in Ginux | both there | Program page |
+| `recipe install` for one's own store with several names | `recipe install A B`, each with its own outcome | one run per question |
+| `recipe --system` under a rootless id map | **still not possible**: no id can be shown to be free there. The error says so, and that an ordinary account can install for itself | Containerfiles that install for the whole system |
 
 **The image**
 

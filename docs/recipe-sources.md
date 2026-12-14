@@ -252,9 +252,10 @@ root's install on an image, which hands the file to recab.
    as a local recipe is run today. The engine and Ginux see no difference.
    The key is made from every file in the folder, so a change to a needed
    recipe gives a new folder and an installed one is never rewritten.
-5. With `--sha256 HASH`: stop unless the recipe file has that checksum. The
-   message says the recipe changed since it was looked at. This holds for a
-   recipe from a folder as well.
+5. With `--approve NAME=DIGEST`: stop unless every recipe that would run is named
+   with the digest `recipe info NAME --json` gives as `approval`, which covers the
+   recipe and every file it is compiled from. The message names each that is not.
+   This holds for a recipe from a folder as well.
 
 `install` and `update` fetch the index first and keep the copy under the
 package root. Any other command (`info`, `validate`, `inspect`) uses the kept
@@ -315,7 +316,7 @@ holds regardless:
 | `tools/recipe` | `recipe index`; the source files and `source` commands; `refresh`; `fetch`; `SOURCE:NAME`; `list --json` with `sources`; install and update from a remote source; three receipt fields |
 | new `recipes` repository | the catalog, `repo.toml`, CI that runs `recipe index` |
 | `distro/builder` | takes the catalog from the new repository; writes the copy and the source file into the image |
-| `gui/recipe` | reads `sources` and each recipe's `source`; passes `SOURCE:NAME` and `--sha256`; a refresh action; later a page of sources |
+| `gui/recipe` | reads `sources` and each recipe's `source`; passes `SOURCE:NAME`; a refresh action; later a page of sources |
 | `recipes/README.md`, `docs/package-recipe-format.md` | follow the move |
 
 ## Order of work
@@ -332,7 +333,7 @@ holds regardless:
    shipped source file.
 3. Install and update from a remote source, and the receipt fields.
    Built 2026-11-10. Tried against a source served from this computer: the
-   download with a needed recipe, a changed file refused, `--sha256`, the
+   download with a needed recipe, a changed file refused, `--sha256` (now `--approve`), the
    receipt, update when nothing changed and when the source changed, remove.
    The package itself was activated from a stand-in tree: no recipe was run
    to the end, because that needs root and a working Ginux. Not tried:
