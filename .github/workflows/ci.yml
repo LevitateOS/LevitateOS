@@ -52,6 +52,14 @@ jobs:
             sudo apt-get install -y busybox
           fi
 
+      # The third-party notices in a prebuilt's key read Rust's standard library from the
+      # rust-src of the Rust that Recipe's build image pins (tools/recipe/bootstrap/ginux-build-image.json).
+      - name: Install the pinned Rust's rust-src
+        run: |
+          version=$(sed -nE 's/.*"toolchain\/rust-([0-9.]+)-x86_64.*/\1/p' tools/recipe/bootstrap/ginux-build-image.json | head -1)
+          test -n "$version" || { echo "no Rust version in ginux-build-image.json" >&2; exit 1; }
+          rustup toolchain install "$version" --profile minimal --component rust-src
+
       # The check packs the login screen's sources offline (cargo vendor), which needs
       # every platform's crates; compiling alone downloads only the ones Linux uses.
       - run: cargo fetch --locked
