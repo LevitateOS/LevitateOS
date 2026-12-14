@@ -1,4 +1,4 @@
-# Architecture: AcornOS container
+# Architecture: AcornOCI
 
 ## Existing owners (do not duplicate)
 - Products/registry: `distro/contract/src/registry.rs` (`ProductId`, `ALL`, `is_iso`, `flavour`, `scenarios`), artifact names in `distro/contract/src/schema.rs`.
@@ -8,10 +8,10 @@
 - Release track: `docs/release-engineering.md` (manifest, `release publish`, channel, GHCR to be added as transport only).
 
 ## Container product shape
-- New `ProductId::Container`: Base flavour, prepared-not-ISO, no live session, no install screen, no scenarios, AcornOS-only (refused for `levitate`).
+- New `ProductId::Container`: Base flavour, prepared-not-ISO, no live session, no install screen, no scenarios, built from acorn only (refused for `levitate`).
 - Reuses the same `system` part (same rootfs recipe tree) the ISO installs; overlay is empty.
 - Container filter on the prepared tree before packing:
-  - keep: `etc/os-release`, CA bundle, `/bin/sh`, Recipe + `rec*` base tools except recab, release recipes, licences.
+  - keep: `etc/os-release` (`NAME` and `PRETTY_NAME` become AcornOCI, `ID` stays `acornos`), CA bundle, `/bin/sh`, Recipe + `rec*` base tools except recab, release recipes, licences.
   - drop: kernel modules (`usr/lib/modules`), firmware (`lib/firmware`, `usr/lib/firmware`), boot/UKI/loader bits, `usr/lib/recab/*` state, trial units, `recab` binary + GUI launchers, live/test hooks, EROFS markers.
   - no A/B: single root, no slot marker, no `recab` at all (approved: not present-inert).
 - OCI layout: one layer from the filtered tree (`write_tar` bytes), `config.json` with `architecture: amd64`, `os: linux`, `Env PATH`, `Cmd ["/bin/sh"]`, OCI annotations (org.opencontainers.image.* with LevitateOS URLs, version/serial/digest).
@@ -26,5 +26,6 @@
 
 ## Decisions
 - No recab at all in container (human, 2026-12-13), not present-but-inert.
-- GHCR (`ghcr.io/levitateos/acornos`) + `LevitateOS/releases` asset, same signed digest (human, 2026-12-13).
+- GHCR (`ghcr.io/levitateos/acornoci`) + `LevitateOS/releases` asset, same signed digest (human, 2026-12-13).
+- The product is AcornOCI, an operating system of its own, not a form of AcornOS (human, 2026-12-14).
 - Two gates with checkpoint review between them (human, 2026-12-13).

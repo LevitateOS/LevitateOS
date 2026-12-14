@@ -2,38 +2,41 @@
 
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](LICENSE)
 
-This repository builds three operating systems, LevitateOS, AcornOS and
-EmberOS, and the tools they are made with.
+This repository builds four operating systems, LevitateOS, EmberOS, AcornOCI
+and AcornOS, and the tools they are made with.
 
 ## 1. What this is
 
-LevitateOS, AcornOS and EmberOS are independent operating systems. Their
-userlands are built from Fedora 45 RPM packages (LevitateOS), Alpine 3.25 APK
-packages (AcornOS) and Rocky Linux 10 RPM packages (EmberOS). Those package
-sets are our parts supplier and nothing more. The
+LevitateOS, EmberOS, AcornOCI and AcornOS are independent operating systems.
+Their userlands are built from Fedora 45 RPM packages (LevitateOS), Rocky Linux
+10 RPM packages (EmberOS) and Alpine 3.25 APK packages (AcornOCI and AcornOS).
+Those package sets are our parts supplier and nothing more. The
 kernel (built from pinned source), the installer, the `rec*` tools, A/B booting
 and Recipe are our own. `dnf` and `apk` never run, here or on an installed
 system.
 
 What differs is declared in each variant's `distro.toml`
 ([LevitateOS](distro/variants/levitate/distro.toml),
-[AcornOS](distro/variants/acorn/distro.toml),
-[EmberOS](distro/variants/ember/distro.toml)):
+[EmberOS](distro/variants/ember/distro.toml),
+[AcornOS](distro/variants/acorn/distro.toml)). AcornOCI is built from AcornOS's:
 
-| | LevitateOS | AcornOS | EmberOS |
-| --- | --- | --- | --- |
-| Packages | Fedora RPM | Alpine APK | Rocky Linux RPM |
-| C library | glibc | musl | glibc |
-| Init | systemd | OpenRC | systemd |
-| Admin tool | sudo | doas | sudo |
-| Desktop | Plasma | LXQt | none (headless server) |
-| Kernel line | latest | LTS | LTS |
+| | LevitateOS | EmberOS | AcornOCI | AcornOS |
+| --- | --- | --- | --- | --- |
+| Packages | Fedora RPM | Rocky Linux RPM | Alpine APK | Alpine APK |
+| C library | glibc | glibc | musl | musl |
+| Init | systemd | systemd | none is started | OpenRC |
+| Admin tool | sudo | sudo | none (starts as root) | doas |
+| Desktop | Plasma | none (headless server) | none (container) | LXQt |
+| Kernel line | latest | LTS | the host's | LTS |
 
 LevitateOS is the daily-driver workstation: software built for mainstream
-Linux runs on it. AcornOS is the small, strict system: the fewest parts that do
-the job. EmberOS is the headless server: no desktop environment or login
-screen at all, administered over SSH, with `recweb` (the `web-console` group) as its web console. Each OS
-ships one release ISO.
+Linux runs on it. EmberOS is the headless server: no desktop environment or
+login screen at all, administered over SSH, with `recweb` (the `web-console`
+group) as its web console. AcornOCI is the container system: an OCI image for a
+container engine, with one root and nothing that boots
+(`cargo xtask build container acorn`). AcornOS is the small, strict desktop
+system: the fewest parts that do the job. LevitateOS, EmberOS and AcornOS each
+ship one release ISO.
 
 ## 2. Recipe
 
@@ -149,8 +152,8 @@ installer, recab, Recipe, the desktop apps or public wording about the OSes.
 
 ## 7. State of things
 
-EmberOS is in development in source (not yet published). LevitateOS 1.0 and
-AcornOS 1.0 were published on 2026-11-18 at
+EmberOS and AcornOCI are in development in source (not yet published).
+LevitateOS 1.0 and AcornOS 1.0 were published on 2026-11-18 at
 [`LevitateOS/releases`](https://github.com/LevitateOS/releases), systems have
 been installed from them, the source store
 [`LevitateOS/sources`](https://github.com/LevitateOS/sources) exists (the 1.0

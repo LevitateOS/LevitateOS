@@ -432,7 +432,8 @@ pub enum BuildCmd {
         #[arg(value_parser = DistroParser)]
         distro: Distro,
     },
-    /// Pack the AcornOS minimal base as an OCI container image (no A/B, no boot).
+    /// Build AcornOCI, the container system, from the AcornOS base (distro: acorn): an OCI image
+    /// archive, acornoci.oci.tar, with no A/B and no boot.
     Container {
         #[arg(value_parser = DistroParser)]
         distro: Distro,

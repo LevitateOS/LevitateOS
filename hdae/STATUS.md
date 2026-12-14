@@ -1,5 +1,7 @@
 # STATUS
 
+Product: AcornOCI (named 2026-12-14; built with `cargo xtask build container acorn`)
+
 Active skill: hdae-development
 Skill path: .agents/skills/hdae-development/references/hdae-method.md
 Reload after context shift: required

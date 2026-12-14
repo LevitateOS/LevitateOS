@@ -1,4 +1,4 @@
-# Plan: AcornOS container
+# Plan: AcornOCI
 
 ## Strategy
 Small direct changes in the existing owners, Base flavour reuse, no new framework.

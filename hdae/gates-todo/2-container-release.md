@@ -1,4 +1,4 @@
-# 2. AcornOS container release (signed asset + GHCR)
+# 2. AcornOCI release (signed asset + GHCR)
 
 ## Source
 Not applicable (follow-up of gate 1, accepted 2026-12-13).
@@ -11,13 +11,13 @@ they need a release flow and the built digest, and `release publish` refuses
 unverified gates. Nothing here publishes anything.
 
 ## Goal
-The container image ships on the one release track: signed `release.json` entry, asset in `LevitateOS/releases`, same digest pushed to `ghcr.io/levitateos/acornos`.
+The container image ships on the one release track: signed `release.json` entry, asset in `LevitateOS/releases`, same digest pushed to `ghcr.io/levitateos/acornoci`.
 
 ## Approved scope
 - `release.json`: `container: {url, sha256, size, digest}` beside `base`/`boot`/`iso`, signed with the release key.
 - `release publish`: upload OCI tar, verify digest, push GHCR tags (`:<version>`, `:stable`) with the same digest.
-- Host verification: `podman`/`docker` import, run `sh`, check `ID=acornos`, CA bundle fetch works, `recab` absent, Recipe present.
-- Docs/website settled wording: independent, built from Alpine packages; container page/section, no A/B language for container.
+- Host verification: `podman`/`docker` import, run `sh`, check `NAME="AcornOCI"` and `ID=acornos`, CA bundle fetch works, `recab` absent, Recipe present.
+- Docs/website settled wording: independent, built from Alpine packages; AcornOCI has its own pages, with no A/B language.
 
 ## Non-goals
 - No container updater, no registry GC policy, no Railway-specific manifest beyond generic OCI.
@@ -40,8 +40,8 @@ The container image ships on the one release track: signed `release.json` entry,
 ## Acceptance criteria
 - Fresh AcornOS release carries signed `container` entry with matching SHA-256/size/digest.
 - `LevitateOS/releases` holds the OCI tar asset; GHCR tags resolve to the same digest.
-- Imported image runs `/bin/sh`, `os-release` is AcornOS, `https` fetch works, `which recab` fails, `recipe --help` works.
-- Docs describe container as independent AcornOS base for Docker/Podman/Railway with no A/B.
+- Imported image runs `/bin/sh`, `os-release` names AcornOCI, `https` fetch works, `which recab` fails, `recipe --help` works.
+- Docs describe AcornOCI as an independent system for Docker/Podman/Railway with no A/B.
 
 ## Verification plan
 - `cargo check -p distro-builder -p xtask` -> success.

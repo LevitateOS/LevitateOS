@@ -101,12 +101,12 @@ fn erofs(product: ProductId, distro: &Distro) -> Result<()> {
     Ok(())
 }
 
-/// Prepare the AcornOS `container` product and pack its OCI image (no ISO,
-/// no EROFS). Refused for any distro but `acorn` before anything builds.
+/// Prepare the `container` product, AcornOCI, from the AcornOS base and pack its OCI image
+/// (no ISO, no EROFS). Refused for any distro but `acorn` before anything builds.
 fn container(distro: &Distro) -> Result<()> {
     if distro.id() != "acorn" {
         return Err(crate::util::exit::usage(format!(
-            "the container image is AcornOS-only; '{}' has none",
+            "the container image, AcornOCI, is built from acorn; '{}' has none",
             distro.id()
         )));
     }
