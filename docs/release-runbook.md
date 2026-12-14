@@ -49,9 +49,10 @@ Time: minutes.
   same key as v3.24).
 - LevitateOS: the same fields for its base distribution (Fedora number and key).
 - EmberOS: the same fields for Rocky Linux (minor release like `"10.3"` and
-  the `keys/RPM-GPG-KEY-Rocky-10` key). It is on 10.2 on purpose, because the
-  locks need the vault and 10.3 is not in it yet; it must move to 10.3 before
-  EmberOS 1.0 is released (docs/support-policy.md, EmberOS section).
+  the `keys/RPM-GPG-KEY-Rocky-10` key). It is on 10.3. `cargo xtask base lock` takes a release from the
+  vault when the vault has it and from `pub/rocky/<release>` until then, and prints which; the
+  pinned files must be in the mirror (`cargo xtask mirror`) before a lock on
+  `pub` is released (docs/support-policy.md, EmberOS section).
 
 Time: minutes.
 

@@ -503,6 +503,43 @@ fn render_kernel_deps_lock(rpms: &BTreeMap<String, Rpm>) -> Result<String> {
     Ok(text)
 }
 
+/// Where Rocky serves `release`: the vault, which keeps a minor release for
+/// good, once it has it; until then the current path `pub/rocky/<release>`,
+/// which drops superseded builds over time (every pinned file is kept in our
+/// own mirror, `cargo xtask mirror`). The vault answers for the release when
+/// its `repodata/repomd.xml` exists; only a real 404 means it is not there.
+/// Any other failure (network, 5xx, a missing `curl`) is an error, never a
+/// silent fall back to the other path.
+fn rocky_release_base(release: &str) -> Result<String> {
+    let vault = format!("https://dl.rockylinux.org/vault/rocky/{release}");
+    let probe = format!("{vault}/BaseOS/x86_64/os/repodata/repomd.xml");
+    let out = Command::new("curl")
+        .args(["-sSL", "--retry", "3", "-o", "/dev/null", "-w", "%{http_code}"])
+        .arg(&probe)
+        .output()
+        .context("running curl")?;
+    let code = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if !out.status.success() {
+        bail!(
+            "asking the Rocky vault for {probe} failed ({}): {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim()
+        );
+    }
+    match code.as_str() {
+        "200" => {
+            eprintln!("[step] Rocky {release}: the vault has it, locking on {vault}");
+            Ok(vault)
+        }
+        "404" => {
+            let current = format!("https://dl.rockylinux.org/pub/rocky/{release}");
+            eprintln!("[step] Rocky {release}: not in the vault yet (404), locking on {current}");
+            Ok(current)
+        }
+        other => bail!("asking the Rocky vault for {probe} answered HTTP {other}, neither 200 nor 404"),
+    }
+}
+
 fn lock_rpm(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, check: bool) -> Result<()> {
     use distro_contract::PackageUpstream;
     let base = &bundle.contract.sources.rootfs_source.base;
@@ -523,14 +560,17 @@ fn lock_rpm(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, che
                 format!("Fedora {num}"),
             )
         }
-        PackageUpstream::Rocky => (
+        PackageUpstream::Rocky => {
+            let base = rocky_release_base(release)?;
+            (
             vec![
-                format!("https://dl.rockylinux.org/vault/rocky/{release}/BaseOS/x86_64/os/"),
-                format!("https://dl.rockylinux.org/vault/rocky/{release}/AppStream/x86_64/os/"),
+                format!("{base}/BaseOS/x86_64/os/"),
+                format!("{base}/AppStream/x86_64/os/"),
             ],
             root.join(".artifacts/rpm-cache").join(format!("rocky-{release}")),
             format!("Rocky Linux {release}"),
-        ),
+            )
+        }
         PackageUpstream::Alpine => bail!("RPM lock cannot run with Alpine upstream"),
     };
 
@@ -1157,7 +1197,7 @@ fn render_lock(
             release.to_string(),
         ),
         distro_contract::PackageUpstream::Rocky => (
-            format!("Rocky Linux {release} BaseOS and\n// AppStream repositories (vault)"),
+            format!("Rocky Linux {release} BaseOS and\n// AppStream repositories"),
             format!("\"{release}\""),
         ),
         distro_contract::PackageUpstream::Alpine => unreachable!("RPM lock"),
