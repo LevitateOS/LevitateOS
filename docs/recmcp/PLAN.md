@@ -568,6 +568,10 @@ documentation. Everything here needs the owner's yes: the public repository, the
 published image, the website. The page has one line per host to copy, from what
 brief 1 saw working, and says next to it what REQ-29 says.
 
+recweb changes with this too: `recipes/web-console.rhai` names the published
+recweb build by address and `sha256`. It goes on installing the build from before
+the move until recweb is published again and the recipe names the new one.
+
 ### Brief 11. HTTP, later
 
 `recmcp --http ADDRESS` with the same tools. Only with a token of at least 32
