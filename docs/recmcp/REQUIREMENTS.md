@@ -136,7 +136,8 @@ docker run -d --init --restart unless-stopped --name acornoci --hostname acornoc
 
 The other hosts differ only after the `&&` (PLAN 3.7). `--init` cleans up after
 runs whose starter is gone. Software and files live in the volume, so a newer
-image is a new container on the same volume. *Unproven* under an engine.
+image is a new container on the same volume. Run with Podman without root; not yet
+with Docker.
 
 **REQ-8. One server per container.** A person with three containers adds three
 entries, `acornoci`, `api`, `scratch`, and their agent sees which is which: recmcp
@@ -173,7 +174,7 @@ outputs are in PLAN 3.2.
 | `update` | Updates the named programs, or all that ask for nothing new | yes | **the person** |
 | `remove` | Removes programs | yes, destructive | **the person** |
 | `change_sources` | Adds, removes or refreshes a source | yes | **the person**; refreshing: nobody |
-| `clean_up` | Deletes downloads, build leftovers or old logs | yes | the host's prompt |
+| `clean_up` | Deletes downloads, build leftovers or old logs | yes | the host's prompt; for one program **the person**, because its recipe's own cleanup runs |
 | `run_command` | Runs a command in the container | yes, destructive | **the person**, once or for one hour |
 | `write_file` | Writes a text file | yes, destructive | as `run_command` |
 | `stop_run` | Stops a run | yes | nobody: stopping is always allowed |

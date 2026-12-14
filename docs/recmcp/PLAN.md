@@ -168,7 +168,7 @@ Recipe's: `[a-z0-9._-]{1,128}`, optionally after `SOURCE:`, never starting with 
 | `install` | `names` (1 to 10) | `{runs:[…],programs:[{name,version}],confirmed_by}` | no / no / yes / yes |
 | `update` | `names?`; without: all that ask for nothing new | as `install`, and `left_out:[{name,why}]` | no / yes / yes / yes |
 | `remove` | `names`, `keep_files?` | as `install` | no / yes / yes / no |
-| `change_sources` | `action`: `add`, `remove`, `refresh`; `address?`, `folder?`, `name?` | `{run}` | no / yes / yes / yes |
+| `change_sources` | `action`: `add`, `remove`, `refresh`; `address?`, `branch?`, `folder?`, `name?` | `{run}` | no / yes / yes / yes |
 | `clean_up` | `what`: `downloads`, `build`, `logs`; `name?` | `{run}` | no / yes / yes / no |
 | `run_command` | `command`, `folder?` (`/work` if it exists, else home), `input?`, `wait_secs?` (0 to 45, 20 if absent), `pass?` (3.3) | as `run_status`, with `exit_code` when it ended | no / yes / no / yes |
 | `write_file` | `path`, `text` (to 256 KB), `expect_sha256?`; without it an existing file is refused, not replaced; `pass?` | `{path,bytes,sha256}` | no / yes / yes / no |
@@ -198,17 +198,20 @@ Recipe's: `[a-z0-9._-]{1,128}`, optionally after `SOURCE:`, never starting with 
 
 | Call | Question |
 | --- | --- |
-| reads, `show`, `containerfile`, `stop_run`, `clean_up`, `change_sources` with `refresh` | none |
-| `install`, `update`, `remove`, `change_sources` with `add` or `remove`, and the same through `page_change` | every call |
+| reads, `show`, `containerfile`, `stop_run`, `clean_up` without a name, `change_sources` with `refresh` | none |
+| `install`, `update`, `remove`, `change_sources` with `add` or `remove`, `clean_up` with a name (it runs the recipe's own `cleanup()`), and the same through `page_change` | every call |
 | `run_command`, `write_file` | every call that brings no valid pass |
 
 **What it says.** Built by recmcp from checked facts only, in this order: the
 container's name; what happens, with every program, version and source; for an
-install or update the programs that come along, the download's upper limit, and
-the hosts the recipe may reach; **what is new** compared with what is installed;
+install or update **every other recipe that also runs** because one needs it, also
+when it is installed already, the download's upper limit, and the hosts the
+recipes may reach; **what is new** compared with what is installed;
 for a removal the folders that stay; for a command its whole text; and the command
 line. At most 2 KB; a command longer than that is refused with the advice to
-write a file and run it.
+write a file and run it. Nothing in it can pass for recmcp's own words: other
+people's lines carry a mark, what is cut says so, a source counts as LevitateOS's
+by its address and not by its name, and an address must be plain ASCII.
 
 **How it is answered.** One required field, a choice without a preselection:
 `Install` / `Do not install` (or the fitting verb), for commands also `Run every
@@ -232,15 +235,19 @@ exists only in this process. The host sends the same `tools/call` again under a
 new id, with `inputResponses` and `requestState` in its `params`. That call is checked against all of them, and
 the number is used up. After a restart the person is asked again.
 
-**Older versions.** recmcp sends `elicitation/create` and waits. Codex may give up
-after 60 seconds; the run then has not started, and the text says so.
+**Older versions.** recmcp sends `elicitation/create` and waits. Some hosts
+give up on a call after about 60 seconds while the question stays open for ten
+minutes. Until a yes nothing has started; a late yes to a call the host took back
+starts nothing; and a page that got no answer says where to look.
 
 **The same recipe to the last moment.** The question is made from `recipe info
 --json` of every recipe that would run, and the yes is for their `approval`
 digests. With 2026-07-28 the second call reads them again, and any difference is
 a new question. In every case the run gets them as `--approve NAME=DIGEST` (brief
 5), so Recipe itself starts nothing if one has changed; the digest covers the
-recipe, its pins, its base and its modules.
+recipe, its pins, its base and its modules. `recipe cleanup NAME` takes
+`--approve` too. `recipe updates --upstream` runs the recipes' `latest()` without
+a question: it reads the addresses they name and changes nothing.
 
 **When the host does not offer questions** (it did not say `elicitation` with
 forms):
@@ -250,7 +257,8 @@ forms):
 | the agent's tools | go on. `confirmed_by` is `host`, and the text says "Your host's own approval was the only check". With `--strict`: refused |
 | `page_change`, for anything the first table asks about | always refused with kind `ask-agent` and the sentence for the agent |
 
-The page then sends `ui/message` with that sentence, made from the operation and
+The page then sends `ui/message` with that sentence (its content as a list, as the
+official library wants it, or one block where a host wants that), made from the operation and
 checked names only. Where the host refuses the message, the page shows it with
 "Copy".
 
@@ -356,7 +364,23 @@ Then, behind `&&`:
 | EmberOS | `ssh basalt recweb mcp` |
 
 A project folder is the person's choice: `-v "$PWD":/work`. The website says in the
-same place that the agent can then change that folder.
+same place that the agent can then change that folder. Podman without root needs
+`--userns=keep-id:uid=1000,gid=1000` with it, or the agent can only read there;
+recmcp says so. A container made with `--cap-drop=ALL` needs `exec -i -u acorn`.
+
+**Run so far** (14 December 2026, rootless Podman 6.1.4, AcornOCI 1.1 with recmcp
+and the new Recipe copied in): install, update, remove and stop; the host killed in
+the middle of an install; a restart and a replaced container, with the volume kept;
+`--cap-drop=ALL`, `--read-only`, `--network=none`; two hosts at once. Not run:
+Docker, Podman as root, a restart of the computer, a real chat program, an account
+on the computer with another id than 1000.
+
+**The image needs the new Recipe.** The one in AcornOCI 1.1 knows no `--approve`,
+and every install through recmcp ends there.
+
+**What the container cannot install.** recmcp offers 17 recipes. Not offered are
+those made for a whole system, and `python`, `cmake` and `ninja`, which are there
+for other recipes and put nothing in place for a person. `go` and `gxx` need Ginux.
 
 ## 4. Order
 
