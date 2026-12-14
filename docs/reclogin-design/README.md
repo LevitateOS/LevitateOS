@@ -7,7 +7,8 @@ their titles.
 
 Read them as markup: every position, size, colour and text is in the inline
 styles. The login content sits in a box 1420 wide and 800 high, at 250 from the
-left and 140 from the top, inside the frame art.
+left and 140 from the top, inside the frame art of the design canvas (the greeter itself shows
+one of three photographs per OS instead, see `backgrounds.md`).
 
 The two images the files name are the website's art, not stored here:
 

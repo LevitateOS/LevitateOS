@@ -39,6 +39,12 @@ limits by id (`limits.json` holds their text). Step 8 writes `tested` and
 is empty, so write the file when the release's runs exist, or record them in
 the same commit.
 
+Due in the notes of the first LevitateOS and the first EmberOS release that has
+sudo-rs as its sudo (delete this paragraph after both): "Before you update, keep
+a root shell open, and run `visudo -c` after the update: sudo is now sudo-rs,
+which skips rules of kinds it does not support." Link the list of those kinds, the
+docs page "Variants", part "sudo".
+
 Time: minutes.
 
 ## 2. Base move only: the new branch **(base move)**
@@ -98,6 +104,10 @@ for every line of the distro whose family is `display-server`,
 `login-screen` or `desktop-apps`. EmberOS is headless and has none of these
 families: this step is a no-op for `ember` (its server groups need no
 base-linked prebuilts).
+EmberOS's `core-utilities` prebuilt is compiled in the compiler
+image, not against the base lock: build and publish it again after a new
+uutils pin, compiler image or notice (distro/builder/README.md, "Core
+utilities").
 
 `desktop-apps` also gives every system's base the Recab app's and the
 Updater's programs (`distro/builder/src/base_apps.rs`). Time: *not

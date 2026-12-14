@@ -328,7 +328,7 @@ Small on purpose; everything else comes through Recipe (section 6).
 The desktop adds no other package manager, store or bundle format.
 
 - [ ] **L A** Recipes for the apps people expect first (office suite, mail,
-  chat, media, graphics, development tools); first set: OnlyOffice (not LibreOffice), mail, media and
+  chat, media, graphics, development tools); first set: OnlyOffice on LevitateOS, LibreOffice on AcornOS (owner, 2026-12-14: OnlyOffice cannot run on musl), mail, media and
   graphics, chat, developer tools (decision 13).
   The recipes to write, in layers and in order, are in
   [recipe-catalog.md](recipe-catalog.md).
@@ -506,7 +506,7 @@ is carried out.
 11. **Firefox homepage:** `https://levitateos.org` on LevitateOS, Firefox's
     own on AcornOS.
 12. **Symbolic launcher icon:** drawn, for the user to review.
-13. **First recipes:** office (OnlyOffice, not LibreOffice), mail, media and
+13. **First recipes:** office (OnlyOffice on LevitateOS, LibreOffice on AcornOS; the owner, 2026-12-14: OnlyOffice cannot run on musl), mail, media and
     graphics, chat, developer tools. These are what a person can install,
     and what the Recipe front-end lists.
 14. **XLibre on AcornOS** (2026-11-13): AcornOS's X server is XLibre, the

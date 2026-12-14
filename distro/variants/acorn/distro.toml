@@ -187,11 +187,11 @@ packages = [
 [desktop]
 recipes = [
   "lxqt", "login-screen", "qterminal", "pcmanfm-qt", "lxqt-archiver", "lximage-qt",
-  "screengrab", "pavucontrol-qt", "qalculate-qt", "mousepad", "qps", "simple-scan",
+  "screengrab", "pavucontrol-qt", "qalculate-qt", "mousepad", "qps", "resources", "simple-scan",
   "firefox", "xlibre", "audio", "network", "network-ui", "bluetooth", "printing",
   "firewall", "fonts", "fonts-office", "fonts-cjk", "spelling", "screen-reader",
   "thumbnailers", "graphics-drivers", "filesystems", "thunderbolt", "firmware-updates",
-  "manuals", "vm-guest", "rec-apps",
+  "manuals", "vm-guest", "dev-tools", "rec-apps",
 ]
 preseed_recipe_script = "distro/builder/os-recipes/alpine-desktop-preseed.rhai"
 # AcornOS runs XLibre, the fork of the X.Org server (github.com/X11Libre), not
@@ -234,7 +234,7 @@ apps_build_root_recipe_script = "distro/builder/os-recipes/alpine-apps-build-roo
 name = "desktop"
 recipes = [
   "lxqt", "login-screen", "qterminal", "pcmanfm-qt", "lxqt-archiver", "lximage-qt",
-  "screengrab", "pavucontrol-qt", "qalculate-qt", "mousepad", "qps", "simple-scan",
+  "screengrab", "pavucontrol-qt", "qalculate-qt", "mousepad", "qps", "resources", "simple-scan",
   "xlibre", "thumbnailers", "manuals",
 ]
 [[desktop.categories]]
@@ -244,7 +244,7 @@ recipes = ["firefox"]
 name = "system"
 recipes = [
   "audio", "network", "network-ui", "bluetooth", "printing", "firewall",
-  "graphics-drivers", "filesystems", "thunderbolt", "firmware-updates", "vm-guest",
+  "graphics-drivers", "filesystems", "thunderbolt", "firmware-updates", "vm-guest", "dev-tools",
 ]
 [[desktop.categories]]
 name = "fonts"

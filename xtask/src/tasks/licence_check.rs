@@ -4,6 +4,10 @@
 //!
 //! - Both: `/usr/share/licenses/levitate-tools/THIRD-PARTY-LICENSES.txt` and
 //!   `/usr/share/licenses/ginux/NOTICE` exist.
+//! - A tree with the Rust core utilities (every system since they came in): uutils coreutils' `LICENSE` and
+//!   `THIRD-PARTY-LICENSES.txt` exist under `/usr/share/licenses/uutils-coreutils/`.
+//! - LevitateOS and EmberOS (a tree with sudo-rs): its `COPYRIGHT`, `LICENSE-APACHE`, `LICENSE-MIT`
+//!   and `THIRD-PARTY-LICENSES.txt` exist under `/usr/share/licenses/sudo-rs/`.
 //! - AcornOS (apk): every package in `/lib/apk/db/installed` has its origin's folder under
 //!   `/usr/share/licenses/` or a `none:` line in `/usr/share/licenses/INDEX.txt`; no package is
 //!   marked `missing:`; linux-firmware has a `WHENCE`.
@@ -39,6 +43,20 @@ pub fn run(distro: &str, dir: Option<PathBuf>) -> Result<()> {
     for file in ["levitate-tools/THIRD-PARTY-LICENSES.txt", "levitate-tools/LICENSE-MIT", "ginux/NOTICE"] {
         if !tree.join(LICENSES).join(file).is_file() {
             problems.push(format!("/{LICENSES}/{file} is missing (install-tools.rhai installs it with recipe)"));
+        }
+    }
+    if tree.join("usr/lib/uutils-coreutils").is_dir() {
+        for file in ["uutils-coreutils/LICENSE", "uutils-coreutils/THIRD-PARTY-LICENSES.txt"] {
+            if !tree.join(LICENSES).join(file).is_file() {
+                problems.push(format!("/{LICENSES}/{file} is missing (core-utilities.rhai installs it)"));
+            }
+        }
+    }
+    if fs::symlink_metadata(tree.join("usr/bin/sudo-rs")).is_ok() {
+        for file in ["COPYRIGHT", "LICENSE-APACHE", "LICENSE-MIT", "THIRD-PARTY-LICENSES.txt"] {
+            if !tree.join(LICENSES).join("sudo-rs").join(file).is_file() {
+                problems.push(format!("/{LICENSES}/sudo-rs/{file} is missing (sudo.rhai installs it)"));
+            }
         }
     }
     match variant.contract.profile.packages {

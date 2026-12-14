@@ -5,8 +5,9 @@
 //! (`https://github.com/LevitateOS/mirror/releases/download/sha256-<hh>/<hex>`).
 //! Recipe falls over to it when a pinned URL no longer serves its file
 //! (`tools/recipe/src/mirrors.rs`). It holds every file whose digest appears in
-//! a builder lock (`distro/builder/os-recipes/sources/*-lock.rhai`) or a
-//! group's pins (`recipes/*.pins`), plus the `url` SOURCES of the recipes
+//! a builder lock (`distro/builder/os-recipes/sources/*-lock.rhai`), the uutils
+//! coreutils and sudo-rs pins (`os-recipes/{uutils-coreutils,sudo-rs}/metadata.rhai`)
+//! or a group's pins (`recipes/*.pins`), plus the `url` SOURCES of the recipes
 //! `distro/mirror.toml` allows. Nothing is ever deleted from it.
 //!
 //! - `check` sends a HEAD for each file (16 at a time) and fails when one is
@@ -33,6 +34,12 @@ pub const REPO: &str = "LevitateOS/mirror";
 pub const BASE: &str = "https://github.com/LevitateOS/mirror/releases/download";
 /// The repository whose releases carry the published parts.
 const RELEASES: &str = "LevitateOS/releases";
+/// The pins of the base's Rust core utilities (with the OpenSSL headers EmberOS's
+/// are compiled with) and of its sudo, with rows as a lock's. A tree from before they came in lacks them.
+const PROGRAM_PINS: [&str; 2] = [
+    "distro/builder/os-recipes/uutils-coreutils/metadata.rhai",
+    "distro/builder/os-recipes/sudo-rs/metadata.rhai",
+];
 /// Requests in flight at once.
 const PARALLEL: usize = 16;
 
@@ -80,6 +87,7 @@ pub fn collect(repo: &Path) -> Result<BTreeMap<String, Pinned>> {
     lock_files.retain(|path| path.to_string_lossy().ends_with("-lock.rhai"));
     lock_files.sort();
     ensure!(!lock_files.is_empty(), "{} holds no *-lock.rhai", locks.display());
+    lock_files.extend(PROGRAM_PINS.iter().map(|pin| repo.join(pin)).filter(|path| path.is_file()));
     for path in &lock_files {
         let text = fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
         for caps in row.captures_iter(&text) {

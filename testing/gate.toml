@@ -72,6 +72,7 @@ cells = [
   { scenario = "update-bridge", mode = "mutable" },
   { scenario = "interrupted-change",    mode = "mutable" },
   { scenario = "guest-session",         mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
+  { scenario = "suspend-lock",          mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "busybox-reproducible" },
   # Left out: loader-refresh* and the fresh-install ESP scenarios; add them when their
   # topics put them in the gate. late-update-from-1.0 and release-1.0-cache-workaround

@@ -92,7 +92,7 @@ Must be identical: the greeter binary and interaction model; avatar list + last-
 8. **Switch user: logged-in users are marked in the list.** Choosing one returns to their running session, where their desktop's own lock screen asks for the password. reclogin never draws an unlock prompt.
 9. **Sign-in: password only in the first version.** Whatever PAM asks is still shown, so a method an administrator sets up gets its prompts; only the password is shipped and checked.
 10. **Guest session: yes.** One fixed account `guest` with a home in memory that is thrown away at logout, no password, started only by reclogin. Its design and the owner's seven decisions on it are in `docs/reclogin-guest.md`.
-11. **Several monitors: the login on the primary one;** the others show the same background without controls.
+11. **Several monitors: the login on the primary one;** the others show the same background without controls (the picture chosen at random when the greeter started, see `docs/reclogin-design/backgrounds.md`).
 12. **Language: no picker.** The screen uses the system's language; each person's desktop uses their own after login.
 
 ### Smaller points, decided by default (the owner may change any)

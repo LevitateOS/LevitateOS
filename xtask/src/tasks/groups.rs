@@ -15,7 +15,8 @@
 //! to that group; a package two or more groups' own closures need belongs to
 //! `desktop-libs`, unless it needs one group's packages and every group that
 //! needs it depends on that group (then it goes with that group, so
-//! desktop-libs stands on the base alone). A package that only joins once
+//! desktop-libs stands on the base alone; a seed desktop-libs names itself stays
+//! with it). A package that only joins once
 //! desktop-libs is installed too (APK install_if) goes to the group whose
 //! world completes it. The base is the variant's base list, minus every
 //! package a group names as a seed, plus [`base_adds`]. A lock row nothing in
@@ -35,6 +36,10 @@
 //! package) without the group declaring that dependency, or when the base and
 //! the groups together differ from today's base and desktop locks in any
 //! package or version.
+//!
+//! A seed `desktop-libs` itself names, with what it needs beyond the base,
+//! always belongs to `desktop-libs`, even when only one other group's own
+//! closure holds it too.
 //!
 //! A glibc group may also name 32-bit seeds (`glibc_i686`): no lock holds an
 //! i686 build (the locks are x86_64/noarch), so those come from Fedora's
@@ -309,6 +314,21 @@ pub fn groups(distro: &Distro, check: bool) -> Result<()> {
         let owner = if gs.len() == 1 { gs[0] } else { SHARED };
         assigned.get_mut(owner).unwrap().insert(p.to_string());
     }
+    // A seed desktop-libs names itself belongs to it, with what the seed needs
+    // beyond the base, whichever group's closure also holds it: a program that
+    // needs it declares desktop-libs (checked below).
+    {
+        let shared_seeds = &present[SHARED].seeds;
+        let closure = universe.resolve(shared_seeds, &base_set)?;
+        for p in closure.difference(&base_set) {
+            for (g, set) in assigned.iter_mut() {
+                if *g != SHARED {
+                    set.remove(p);
+                }
+            }
+            assigned.get_mut(SHARED).unwrap().insert(p.clone());
+        }
+    }
     // What joins only once desktop-libs is there too (APK install_if: a
     // package that comes when all its conditions are installed, such as a
     // plug-in of a shared library for a group's own program): each group
@@ -411,6 +431,9 @@ pub fn groups(distro: &Distro, check: bool) -> Result<()> {
         }
         let mut moves: Vec<(String, &str)> = Vec::new();
         for p in &assigned[SHARED] {
+            if present[SHARED].seeds.contains(p) {
+                continue;
+            }
             let mut beneath = base_set.clone();
             beneath.extend(assigned[SHARED].iter().filter(|q| *q != p).cloned());
             let needs = universe.resolve(std::slice::from_ref(p), &beneath)?;
@@ -509,6 +532,25 @@ pub fn groups(distro: &Distro, check: bool) -> Result<()> {
                 .collect::<Vec<_>>()
                 .join(", ")
         ));
+    }
+
+    // Every group's run-time closure is covered by the base, the pins of the
+    // groups it declares (all the way down) and its own pins.
+    for name in &order {
+        let g = present[name];
+        let mut have = base_set.clone();
+        for d in transitive_deps(&present, name) {
+            have.extend(assigned[d].iter().cloned());
+        }
+        have.extend(assigned[name].iter().cloned());
+        let closure = universe.resolve(&g.seeds, &BTreeSet::new())?;
+        let missing: Vec<&String> = closure.iter().filter(|p| !have.contains(*p)).collect();
+        if !missing.is_empty() {
+            problems.push(format!(
+                "{name}: its closure holds {} outside the base, its pins and its declared groups' pins",
+                missing.iter().take(8).map(|s| s.as_str()).collect::<Vec<_>>().join(", ")
+            ));
+        }
     }
 
     // The base and the groups together against today's locks.

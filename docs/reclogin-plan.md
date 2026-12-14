@@ -31,7 +31,7 @@ Outside the crate:
 | `distro/builder` | Builds reclogin for each OS against that OS's libraries and publishes it as a prebuilt, the way the desktop apps are. |
 | `recipes/login-screen.rhai` | Becomes the login screen of both OSes: the two programs, two PAM files, the systemd unit or OpenRC service, the default settings file, fonts, brand data, the accounts `reclogin` and `guest`. |
 | `recipes/plasma.rhai` | Loses SDDM: packages, theme, unit link, the console mask. |
-| `distro/variants/*` | The frame art becomes part of each variant's branding. Both default sets name `login-screen`. |
+| `distro/variants/*` | The background photographs become part of each variant's branding. Both default sets name `login-screen`. |
 | Installer (`system-setup.sh`, recsetup) | Automatic login is written to `/etc/reclogin.conf`. |
 | `testing/install-tests` | A login scenario, written now and run at the owner's build. |
 | Docs and website | The login screen described as reclogin, when it is in an image. |

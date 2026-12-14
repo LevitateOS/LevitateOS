@@ -25,7 +25,7 @@ What differs is declared in each variant's `distro.toml`
 | Packages | Fedora RPM | Rocky Linux RPM | Alpine APK | Alpine APK |
 | C library | glibc | glibc | musl | musl |
 | Init | systemd | systemd | none is started | OpenRC |
-| Admin tool | sudo | sudo | none (starts as root) | doas |
+| Admin tool | sudo (sudo-rs) | sudo (sudo-rs) | none (starts as root) | doas |
 | Desktop | Plasma | none (headless server) | none (container) | LXQt |
 | Kernel line | latest | LTS | the host's | LTS |
 

@@ -52,14 +52,42 @@ Static releases. Nothing new is needed in Recipe.
 ## 2. Toolchains and build tools
 
 Each publishes `tools` and is only ever named under `build_deps`. A front end
-hides them unless asked.
+hides them unless asked. They put nothing on the system PATH. The programs a
+person or a coding agent types at a shell prompt are the system groups of
+section 2a, `dev-tools`, `dev-c`, `dev-rust` and `dev-node`; the rows below
+(`gxx`, `go`, `python`, `cmake`, `ninja` and the planned `rust`, `node`,
+`git`, `archivers`) stay what they are, build-only toolchains.
+
+### 2a. Developer command-line tools on the system PATH (2026-12-14)
+
+Group recipes of the same kind as `spelling` and `libreoffice`: the packages
+are the distribution's own builds, pinned by `cargo xtask base lock` and
+`base groups`, installed into the system root with a receipt. Both systems,
+LevitateOS from Fedora 45 (glibc) and AcornOS from Alpine v3.25 (musl).
+
+| Recipe | In the default set | What it adds | Download (Fedora / Alpine) |
+|---|---|---|---|
+| `dev-tools` | yes, both systems | git (with the libsecret credential helper), patch, file, rsync, tree, wget, strace, make, zip and unzip, xz, zstd and bzip2, lsof, the openssl command, dig, nc | 9.3 / 7.2 MiB added to the default set (git-core, bzip2, unzip, file and openssl were in the locks already and now sit in `desktop-libs`) |
+| `dev-c` | no | gcc and g++ (cc, c++), binutils, libc and kernel headers, pkg-config, gdb | 97.5 / 96.4 MiB |
+| `dev-rust` | no; needs `dev-c` | rustc, cargo, rustfmt, clippy | 86.8 / 90.2 MiB |
+| `dev-node` | no | Node.js 26 with `node`, `npm`, `npx` | 21.6 / 24.3 MiB |
+
+On LevitateOS `git` is Fedora's `git-core`, not the `git` meta package, which
+adds the Perl scripts (send-email, svn, cvs, gitweb) and Perl itself. Node.js
+is the newest major each repository carries: Fedora 45's `nodejs26` stream
+(`nodejs`, unversioned, is 22 there), Alpine v3.25's `nodejs` (26.15). Fedora
+installs `node`, `npm` and `npx` through `alternatives`; the versioned
+packages ship them as plain files, so they are on the PATH under those names.
+`nc` is linked to `ncat` by the recipe on LevitateOS, as the package's
+post-install script would.
+
 
 | Recipe | What it gives a build | Note | Done |
 |---|---|---|---|
 | `gxx` | C++ compiler and its headers | 14.3.1-4.4.el10; matching image support paths, C++20 build/run verified | yes |
-| `rust` | rustc and cargo | in the build image today; as a recipe it moves without a new image | |
+| `rust` | rustc and cargo | in the build image today; as a recipe it moves without a new image; the `dev-rust` group (2a) is the toolchain on the system PATH | |
 | `go` | the Go toolchain | 1.27.4; standard-library compilation, linking and execution verified | yes |
-| `node` | Node.js and npm | | |
+| `node` | Node.js and npm | build-only; the `dev-node` group (2a) is Node.js on the system PATH | |
 | `python` | a self-contained Python | 3.14.10+20261026; database, compression, SSL and subprocess script verified | yes |
 | `zig` | Zig, also a C and C++ compiler | a possible second route to C++ | |
 | `jdk` | Java (Temurin) | | |
@@ -143,11 +171,14 @@ chat, graphics and developer tools.
 | Need | Recipe | Form | Note | Done |
 |---|---|---|---|---|
 | PDF viewer | `qpdfview` | from source: Qt, poppler | small; Okular needs about twenty KDE libraries first | |
-| Image viewer | `qview` | from source: Qt only | Gwenview has the same KDE cost | |
-| Media player | `mpv` | from source: ffmpeg, libass | | |
+| Image viewer | `gwenview` | Fedora `gwenview` (LevitateOS) | replaces the `qview`-from-source plan; KDE image viewer | written 2026-12-13, not run |
+| Video player (LevitateOS) | `haruna` | Fedora `haruna` | Qt/QML player on libmpv; H.264/HEVC need the `codecs` recipe | written 2026-12-13, not run |
+| Media player (AcornOS) | `mpv` | Alpine `mpv` (base package) | replaces the `mpv`-from-source plan; menu entry and on-screen controls come with the base package, yt-dlp not pulled | written 2026-12-13, not run |
 | Process viewer | `htop` | from source: ncurses | the trial recipe, nearly done | |
 | Editor | `helix` | from source: Rust | | |
-| Office | `onlyoffice` | upstream's build | decision 13 | |
+| Office (LevitateOS) | `onlyoffice` | ONLYOFFICE Desktop Editors 10.0.0 x86_64 RPM from GitHub | replaces the unversioned upstream plan; glibc only (LevitateOS) | written 2026-12-13, not run |
+| Office (AcornOS) | `libreoffice` | Alpine `libreoffice` parts (writer, calc, impress, draw, math, qt6) | replaces the unversioned upstream plan; musl (AcornOS); the owner chose it 2026-12-14, OnlyOffice cannot run on musl | written 2026-12-14, not run |
+| Music | `spotify` | Spotify 1.3.4.258 .deb from repository.spotify.com | LevitateOS only; proprietary, fetched not redistributed | written 2026-12-13, not run |
 | Mail | `thunderbird` | upstream's build | | |
 | Chat | `element` | upstream's build | | |
 | Code editor | `vscodium` | upstream's build | | |
@@ -199,8 +230,8 @@ table is the plan, not the status.
 | Claude desktop | `claude-desktop` | 5.11492.0 deb (Debian/Ubuntu only), Electron; proprietary |
 | Codex desktop (ChatGPT app) | `chatgpt` | 26.1106 Linux preview deb/rpm, only "latest" URLs |
 | Grok Bot | `grok-bot` | 1.0.3 rpm from Cursor's feed, Electron, unsigned, setuid sandbox |
-| Google Chrome | `chrome` | 157 deb; redistribution terms to check |
-| Chromium | `chromium` | Google's snapshot zip only, md5 only |
+| Google Chrome | `chrome` | 159.0.8154.58-1 RPM from dl.google.com; replaces the 157-deb plan; LevitateOS only; proprietary, fetched not redistributed; carries Widevine; written 2026-12-13, not run |
+| Chromium | `chromium` | Fedora `chromium` (LevitateOS), Alpine `chromium` (AcornOS); replaces the snapshot-zip plan; no Widevine, so no Netflix and no Spotify web player; written 2026-12-13, not run |
 | VLC | `vlc` | 3.0.24 source only: build from source |
 | Gemini desktop | none | Windows and macOS only |
 

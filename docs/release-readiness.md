@@ -266,7 +266,7 @@ requirements here, and each needs the one before:
    lock, emoji, translations, `gdbus`).
 4. **It has the software.** Recipe adds menu entries, icons and file types
    (`XDG_DATA_DIRS`, caches); the first desktop recipes from decision 13
-   (OnlyOffice, mail, media and graphics, chat, developer tools); the H.264
+   (OnlyOffice on LevitateOS, LibreOffice on AcornOS, mail, media and graphics, chat, developer tools); the H.264
    and AAC codec recipe (`codecs`) on LevitateOS (written 2026-11-16, not run); an installable agent. AcornOS: the
    step that lets it run a program it did not link. The three maintenance
    apps (Recipe, System, Disk) run in an image against the real tools

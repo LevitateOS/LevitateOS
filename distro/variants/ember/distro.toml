@@ -137,6 +137,9 @@ packages = [
   # Time sync and accounts.
   "chrony",
   "shadow-utils",
+  # For its /etc/sudoers, /etc/sudoers.d and /etc/pam.d/sudo*. The programs
+  # sudo, sudoedit and visudo are sudo-rs's (os-recipes/sudo.rhai); this
+  # package's own leave the tree.
   "sudo",
   # SSH and D-Bus.
   "openssh-server",

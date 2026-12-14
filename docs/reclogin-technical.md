@@ -95,9 +95,9 @@ When the desktop exits, `reclogind` closes the PAM session, ends what is left of
 The greeter draws what the design canvas shows. What differs per OS is data, read at start:
 
 - name, mark, and the dark palette, from the same `distro.toml` values the website and the desktops use;
-- the frame art as the background.
+- the background photographs (`backgrounds` in `brand.json`; one is picked at random at every start, see `docs/reclogin-design/backgrounds.md`).
 
-The two typefaces (Newsreader and Instrument Sans, both under the Open Font License) are kept in the reclogin repository with their licence and installed with it. The frame art becomes part of each variant's branding.
+The two typefaces (Newsreader and Instrument Sans, both under the Open Font License) are kept in the reclogin repository with their licence and installed with it. The background photographs become part of each variant's branding.
 
 ## 9. Where it ships
 

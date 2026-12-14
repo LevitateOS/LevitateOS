@@ -92,7 +92,10 @@ signing_key = "keys/RPM-GPG-KEY-fedora-45-primary"
 # package, which would pull fedora-release and its repo files. Breeze's icons
 # ask for `system-logos` (Fedora's logos); the image's own mark is installed
 # as distributor-logo-levitateos (installed-system.rhai, branding).
-provided_elsewhere = ["system-release", "system-logos"]
+# Chromium's post-install script calls semanage and restorecon to label its
+# files when SELinux runs; Recipe unpacks without running scripts, so those
+# two file capabilities are met without a package.
+provided_elsewhere = ["system-release", "system-logos", "/usr/sbin/semanage", "/usr/sbin/restorecon"]
 packages = [
   # Root filesystem skeleton and core runtime.
   "filesystem",
@@ -144,6 +147,9 @@ packages = [
   # Time sync.
   "chrony",
   "shadow-utils",
+  # For its /etc/sudoers, /etc/sudoers.d and /etc/pam.d/sudo*. The programs
+  # sudo, sudoedit and visudo are sudo-rs's (os-recipes/sudo.rhai); this
+  # package's own leave the tree.
   "sudo",
   # SSH + service wiring expectations.
   "openssh-server",
@@ -215,7 +221,7 @@ recipes = [
   "plasma-systemmonitor", "kcalc", "skanlite", "drkonqi", "print-manager", "firefox",
   "audio", "network", "network-ui", "bluetooth", "printing", "firewall", "fonts",
   "fonts-office", "fonts-cjk", "spelling", "screen-reader", "thumbnailers",
-  "graphics-drivers", "filesystems", "thunderbolt", "manuals", "vm-guest", "rec-apps",
+  "graphics-drivers", "filesystems", "thunderbolt", "manuals", "vm-guest", "dev-tools", "rec-apps",
 ]
 # Fedora's art and look are not LevitateOS's: no lock takes them. Breeze (KDE's
 # own Global Theme, in plasma-workspace) is the look until an own theme exists;
@@ -261,7 +267,7 @@ recipes = ["firefox"]
 name = "system"
 recipes = [
   "audio", "network", "network-ui", "bluetooth", "printing", "firewall",
-  "graphics-drivers", "filesystems", "thunderbolt", "vm-guest",
+  "graphics-drivers", "filesystems", "thunderbolt", "vm-guest", "dev-tools",
 ]
 [[desktop.categories]]
 name = "fonts"
