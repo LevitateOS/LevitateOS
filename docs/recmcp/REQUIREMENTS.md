@@ -341,8 +341,8 @@ Work for Recipe and for the image, not a reason to bring in another tool.
 
 | Missing | Seen | Needed for |
 | --- | --- | --- |
-| A way to say "only if the recipe is still this one" (`--recipe-sha256`). recmcp can compare `sha256` from `recipe list --json` right before it starts, which leaves a moment in between | no such option | REQ-24, completely |
-| `recipe list --json` says `runs_here: true` for recipes that need Ginux when this account cannot use Ginux; `go` then fails at the start | verified | REQ-14 |
+| A way to say "only if the recipe and the files it reads are still these" (`--approve`). Comparing digests right before the start leaves a moment in between | in work, brief 5 | REQ-24, completely |
+| `recipe list --json` says `runs_here: true` for recipes that need Ginux when this account cannot use Ginux; `go` then fails at the start | verified | REQ-14; `account_reason`, brief 5 |
 | `recipe info --json` has no `schema_version`, and not whether the recipe runs on the host or in Ginux | verified | Program page |
 | `recipe install` for one's own store with several names, as `update` has | one name today | one run per question |
 | `recipe --system` under a rootless id map | fails, verified | Containerfiles that install for the whole system |

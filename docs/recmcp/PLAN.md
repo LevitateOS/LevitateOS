@@ -227,7 +227,7 @@ or wrong pass is not an error: the person is asked.
 
 **2026-07-28.** The answer to `tools/call` is `resultType: "input_required"` with
 the question and a `requestState`. The state holds the tool, its arguments, the
-`sha256` of each recipe, the time and a random number, under an HMAC whose key
+`approval` digest of each recipe, the time and a random number, under an HMAC whose key
 exists only in this process. The host sends the same `tools/call` again under a
 new id, with `inputResponses` and `requestState` in its `params`. That call is checked against all of them, and
 the number is used up. After a restart the person is asked again.
@@ -235,9 +235,10 @@ the number is used up. After a restart the person is asked again.
 **Older versions.** recmcp sends `elicitation/create` and waits. Codex may give up
 after 60 seconds; the run then has not started, and the text says so.
 
-**Right before the start** the recipes' `sha256` are read again. Any difference
-means a new question. With Recipe's `--recipe-sha256` (brief 5) this holds to the
-last moment.
+**Right before the start** the recipes' `approval` digests are read again. Any
+difference means a new question. Given to Recipe as `--approve NAME=DIGEST` (brief
+5), for every recipe that would run, they hold to the last moment. The digest
+covers the recipe, its pins, its base and its modules.
 
 **When the host does not offer questions** (it did not say `elicitation` with
 forms):
@@ -470,15 +471,17 @@ changing this file; start from its last commit.**
 
 **Owns:** `tools/recipe`.
 
-1. **`--recipe-sha256 NAME=DIGEST`** on `install`, `update`, `build` and `download`,
-   as often as needed. If a recipe that would run has another digest, or is not
-   named although one is given, nothing starts, and the error names both digests.
+1. **`--approve NAME=DIGEST`** on `install`, `update`, `build` and `download`, as
+   often as needed; DIGEST is `approval` of `recipe info --json` and covers all the
+   files the recipe is compiled from. If a recipe that would run has another
+   digest, or is not named although one is given, nothing starts, and the error
+   names both digests. Not for `--system`, which also runs the root's own recipes.
 2. **`recipe install NAME…`** for one's own store with several names, like
    `update`: one failure does not undo or stop the others, the result names each.
-3. **`recipe list --json` and `info --json`** say how the recipe runs (`host` or
-   `ginux`) and, when it needs Ginux and this account cannot use it, `runs_here` is
-   false with the reason. `info --json` gets `schema_version` and the recipe's
-   `sha256`.
+3. **`recipe list --json` and `info --json`** say how the recipe runs (`runs_in`:
+   `host` or `ginux`) and, in `account_reason`, why this account cannot run it for
+   itself. `runs_here` goes on speaking about the computer. `info --json` gets
+   `schema_version`, `sha256`, `approval` and `also_reads`.
 4. **A rootless id map.** Where the map has no id for the host run, root's host
    runs fail with "Invalid argument". Find out whether they can run as another
    mapped id without losing what the separate id protects. If not, say in the
