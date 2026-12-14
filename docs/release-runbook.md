@@ -4,14 +4,15 @@ The steps of every OS release, once, in order, with the time each takes. Three
 kinds of release use them (docs/production-readiness-designs/03-security-update-process.md,
 "Cadence"):
 
-- **Monthly**: both OSes in the same week, with a full relock, regenerated
+- **Monthly**: all three OSes in the same week, with a full relock, regenerated
   group pins, a kernel bump within the line and every fix merged since the last
   release.
 - **Out-of-band**: the same steps, started when an upstream fix cannot wait for
   the month (a known-exploited or critical flaw, or an end of life). Target: 7
   days from the start to the published channel.
 - **Base move**: a planned release that moves an OS to the next upstream branch
-  (AcornOS from Alpine v3.24 to v3.25). Never combined with an out-of-band
+  (AcornOS from Alpine v3.24 to v3.25, EmberOS to the next Rocky Linux 10
+  minor, LevitateOS to the next Fedora). Never combined with an out-of-band
   release. It has the extra steps marked **(base move)**.
 
 `cargo xtask release prepare` will do steps 1 to 6 in one resumable command;
@@ -46,7 +47,9 @@ Time: minutes.
   (`"v3.25"`) and `signing_key` to the key that branch's `APKINDEX.tar.gz` is
   signed with (its `.SIGN.RSA.<key>` member names it; v3.25 is signed with the
   same key as v3.24).
-- LevitateOS: the same fields for its base distribution.
+- LevitateOS: the same fields for its base distribution (Fedora number and key).
+- EmberOS: the same fields for Rocky Linux (minor release like `"10.3"` and
+  the `keys/RPM-GPG-KEY-Rocky-10` key).
 
 Time: minutes.
 
@@ -89,7 +92,9 @@ cargo xtask prebuilt publish <family> <name> --distro <distro>
 ```
 
 for every line of the distro whose family is `display-server`,
-`login-screen` or `desktop-apps`.
+`login-screen` or `desktop-apps`. EmberOS is headless and has none of these
+families: this step is a no-op for `ember` (its server groups need no
+base-linked prebuilts).
 
 `desktop-apps` also gives every system's base the Recab app's and the
 Updater's programs (`distro/builder/src/base_apps.rs`). Time: *not
@@ -275,7 +280,7 @@ from step 1 goes live with it. Time: minutes.
 
 ## 10. Afterwards
 
-- `cargo xtask release status all` must show both channels fresh.
+- `cargo xtask release status all` must show all channels fresh.
 - The channel file lasts 45 days; a month without a release needs `release
   refresh` before then.
 
@@ -338,6 +343,9 @@ Do these once, before the first release that uses the source store (1.1):
    cargo xtask build release levitate
    cargo xtask build release acorn
    ```
+
+   EmberOS 1.0 is unreleased: its first release runs the same steps with
+   `ember` (`release sources ember --plan`, `build release ember`).
 
 4. Backfill 1.0 (D9): mirror the sources of the published 1.0 releases into
    `bucket-<os>-1` and add `SOURCES-MIRROR.txt` and `THIRD-PARTY-LICENSES.txt`
