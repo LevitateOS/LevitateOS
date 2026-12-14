@@ -1775,7 +1775,9 @@ fn render_os_facts(root: &Path) -> Result<String> {
          // What a recipe needs to know about the system it is installed into (its name,\n\
          // website, desktop and palettes), from each variant's distro.toml (identity,\n\
          // profile, look). `of_os(os_id)` looks up any variant by its os-release ID;\n\
-         // `of(format)` takes PACKAGE_FORMAT (`rpm` or `apk`) for desktop recipes.\n\
+         // `of(format)` takes PACKAGE_FORMAT (`rpm` or `apk`) for desktop recipes\n\
+         // only (`rpm` is LevitateOS, `apk` is AcornOS): headless variants share\n\
+         // the `rpm` format, so EmberOS callers must use `of_os(\"emberos\")`.\n\
          \n\
          fn of_os(os_id) {\n",
     );
