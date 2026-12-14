@@ -28,8 +28,9 @@ cells = [
   # EmberOS has no desktop or login screen, so those cells are limited to the
   # desktop variants (desktop-boot itself is headless-safe and runs for all).
   # Wanted, not yet a scenario: EmberOS server checks (sshd enabled via the
-  # boot step, recweb socket on 9090 with the firewalld service closed by
-  # default, wired-only NetworkManager, default server set installs).
+  # boot step, port 9090 open on a fresh system and recweb installed with the
+  # group recipe `web-console` (decided 2026-12-14; recweb is not in the base),
+  # wired-only NetworkManager, default server set installs).
   { scenario = "desktop-boot" },
   { scenario = "install",             mode = "ab",      flavour = "desktop", driver = "ui", distro = ["levitate", "acorn"] },
   { scenario = "login",               mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
@@ -76,6 +77,16 @@ cells = [
   # topics put them in the gate. late-update-from-1.0 and release-1.0-cache-workaround
   # cannot be cells: they need an install of the published 1.0 named with --install-run,
   # which the gate does not pass (`cargo xtask check` refuses them).
+]
+
+# Checks that can only run after `release publish`: they read what is on the public servers.
+# Not part of `nightly` or `release`, which run before publishing. Run it right after
+# publishing: `cargo xtask gate run --level published` (docs/release-runbook.md, step 8).
+# cold-fetch is written, not yet run.
+[levels.published]
+cells = [
+  { scenario = "cold-fetch", mode = "ab" },
+  { scenario = "cold-fetch", mode = "mutable" },
 ]
 
 # Step 4: Recipe's e2e suites with Ginux, in tools/recipe: `cargo test --release --features

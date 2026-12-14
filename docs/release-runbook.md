@@ -49,7 +49,9 @@ Time: minutes.
   same key as v3.24).
 - LevitateOS: the same fields for its base distribution (Fedora number and key).
 - EmberOS: the same fields for Rocky Linux (minor release like `"10.3"` and
-  the `keys/RPM-GPG-KEY-Rocky-10` key).
+  the `keys/RPM-GPG-KEY-Rocky-10` key). It is on 10.2 on purpose, because the
+  locks need the vault and 10.3 is not in it yet; it must move to 10.3 before
+  EmberOS 1.0 is released (docs/support-policy.md, EmberOS section).
 
 Time: minutes.
 
@@ -280,6 +282,13 @@ from step 1 goes live with it. Time: minutes.
 
 ## 10. Afterwards
 
+- Right after publishing, before the website deploy is announced: `cargo xtask gate run
+  --level published <distro>`, which runs `cold-fetch` in both modes. It installs the
+  published ISO with every package part fetched from the public servers, the keys the medium
+  ships and no override, so a part that is missing, or has a wrong hash, is found by you and
+  not by a user. It fails at once, naming the missing channel, when nothing is published for
+  the distro. It is not part of the `nightly` or `release` level, which run before
+  publishing. Written but not yet run (2026-12-14): its first run is the first proof it works.
 - `cargo xtask release status all` must show all channels fresh.
 - The channel file lasts 45 days; a month without a release needs `release
   refresh` before then.

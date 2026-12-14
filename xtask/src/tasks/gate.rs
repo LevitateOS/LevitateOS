@@ -19,7 +19,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, SystemTime};
 
 pub const USAGE: &str = "usage:
-  cargo xtask gate run [--level nightly|release] [--kind full|relock] [--max-hours N]
+  cargo xtask gate run [--level nightly|release|published] [--kind full|relock] [--max-hours N]
         [--allow-dirty] [--force-kind REASON] [--scheduled] [DISTRO]...
   cargo xtask gate status
   cargo xtask gate check DISTRO [--dir DIR]

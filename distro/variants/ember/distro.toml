@@ -82,6 +82,13 @@ preseed_recipe_script = "distro/builder/os-recipes/rocky-rpm-preseed.rhai"
 # locks it with every dependency from Rocky's vault.
 [sources.rootfs_source.base]
 upstream = "rocky"
+# Stays on 10.2 on purpose (decided 2026-12-14): the locks take packages from
+# Rocky's vault, which keeps a minor release for good, and 10.3 is not in the
+# vault yet (it has 10.0, 10.1, 10.2); a lock on pub/rocky/10.3 would rot, as
+# that path drops builds over time. Rocky ships no further fixes for 10.2 now
+# that 10.3 is out, so EmberOS must move to 10.3 before its 1.0 release: from
+# the vault if it is there by then, else with every pinned file in our own
+# mirror (`cargo xtask mirror`). docs/support-policy.md, EmberOS section.
 release = "10.2"
 signing_key = "keys/RPM-GPG-KEY-Rocky-10"
 # The image writes its own os-release and branding marks; prevent rocky-release
@@ -152,7 +159,11 @@ packages = [
   "tzdata",
   "ca-certificates",
   # Server firmware and CPU microcode (no laptop WiFi/Bluetooth/audio/desktop GPU bloat).
+  # Early microcode is assembled by the builder (distro/builder/src/microcode.rs):
+  # Intel's blobs come from microcode_ctl, AMD's from amd-ucode-firmware, a
+  # separate package on Rocky 10 that linux-firmware does not carry.
   "linux-firmware",
+  "amd-ucode-firmware",
   "microcode_ctl",
   # pam_systemd.so for logind session registration.
   "systemd-pam",
@@ -163,7 +174,7 @@ packages = [
 # replace any component. No desktop environment or Qt apps are shipped.
 [desktop]
 recipes = [
-  "network", "firewall", "manuals", "filesystems",
+  "network", "firewall", "manuals", "filesystems", "web-console",
 ]
 exclude = [
   "rocky-logos",
@@ -172,4 +183,4 @@ preseed_recipe_script = "distro/builder/os-recipes/rocky-rpm-desktop-preseed.rha
 
 [[desktop.categories]]
 name = "server"
-recipes = ["network", "firewall", "manuals", "filesystems"]
+recipes = ["network", "firewall", "manuals", "filesystems", "web-console"]

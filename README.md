@@ -32,7 +32,7 @@ What differs is declared in each variant's `distro.toml`
 LevitateOS is the daily-driver workstation: software built for mainstream
 Linux runs on it. AcornOS is the small, strict system: the fewest parts that do
 the job. EmberOS is the headless server: no desktop environment or login
-screen at all, administered over SSH, with `recweb` as its web console. Each OS
+screen at all, administered over SSH, with `recweb` (the `web-console` group) as its web console. Each OS
 ships one release ISO.
 
 ## 2. Recipe
