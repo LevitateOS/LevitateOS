@@ -124,7 +124,7 @@ replace the row and fill the date and the host's version.
 | Host | Status | Version, date | Protocol | View drawn: where, height | Asks before a tool / before one from the view | Question drawn: agent / view; answered after | `ui/message` | `ui/update-model-context` | `ui/open-link` | Display modes | Agent sees the tool for views | Longest call with a question open |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code, command line | not tried yet | | | | | | | | | | | |
-| Claude Code, desktop Code tab | tried with recmcp, not with the probe (below) | 2.1.345, 14 Dec 2026, on another computer over ssh | 2025-11-25 (the container was slow to start; 2026-07-28 on a quick start) | yes, in the chat under the call | not seen in auto mode / every call from the view refused | no, declined by the app in 24 ms / not reached | not tried | not tried | not tried | a Full screen button is drawn, not tried | no | - |
+| Claude Code, desktop Code tab | tried with recmcp, not with the probe (below) | 2.1.345, 14 Dec 2026, on another computer over ssh | 2025-11-25 (the container was slow to start; 2026-07-28 on a quick start) | yes, in the chat under the call | yes for the marked tools, in auto mode too / every call from the view refused | no, declined by the app in 24 ms / not reached | not tried | not tried | not tried | a Full screen button is drawn, not tried | no | - |
 | Claude Desktop, chat | not tried yet | | | | | | | | | | | |
 | Codex, command line | not tried yet | | | | | | | | | | | |
 | Codex in the ChatGPT desktop app | not tried yet | | | | | | | | | | | |
@@ -149,8 +149,12 @@ replace the row and fill the date and the host's version.
   call it makes.
 - A server added while a session is open is there in the next session only.
 
-So recmcp got `--host-asks` (REQ-25) and puts its words into both. Not seen yet:
-whether the app then asks before each change, as Claude Code's pages say it does.
+So recmcp got `--host-asks` (REQ-25) and puts its words into both. With it, the
+same day and in auto mode, the app held `install` for 4 minutes 49 seconds and
+`run_command` for 17 minutes 23 seconds before it called them, and `run_status` for
+a fifth of a second: it waits for the person before the marked tools and not before
+the others. ripgrep 15.2.0 was installed and ran. What its prompt looks like is not
+written down yet.
 
 Hosts that need an account we have none for stay "not tried yet" with the reason in
 the row. The probe was only run against hand-made input (both protocol

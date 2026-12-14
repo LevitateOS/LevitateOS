@@ -383,9 +383,9 @@ and the new Recipe copied in): install, update, remove and stop; the host killed
 the middle of an install; a restart and a replaced container, with the volume kept;
 `--cap-drop=ALL`, `--read-only`, `--network=none`; two hosts at once. A first real
 chat program, Claude Code's desktop app, declined the question itself
-([HOSTS](HOSTS.md)); `--host-asks` came from that. Not run: Docker, Podman as root, a
-restart of the computer, an install through a real chat program, an account on the
-computer with another id than 1000.
+([HOSTS](HOSTS.md)); with `--host-asks` it waited for the person, and ripgrep was
+installed and run. Not run: Docker, Podman as root, a restart of the computer, an
+account on the computer with another id than 1000.
 
 **The image needs the new Recipe.** The one in AcornOCI 1.1 knows no `--approve`,
 and every install through recmcp ends there.
