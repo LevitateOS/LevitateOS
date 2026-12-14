@@ -79,7 +79,7 @@ recipe_script = "distro/builder/os-recipes/fedora-rpm-source-rootfs.rhai"
 preseed_recipe_script = "distro/builder/os-recipes/rocky-rpm-preseed.rhai"
 
 # What the rootfs takes from Rocky Linux 10; `cargo xtask base lock ember`
-# locks it with every dependency from Rocky's vault.
+# locks it with every dependency from Rocky's current path (pub/rocky/10.3).
 [sources.rootfs_source.base]
 upstream = "rocky"
 # Rocky 10.3 (decided 2026-12-14). `cargo xtask base lock` takes it from the

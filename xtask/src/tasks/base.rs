@@ -563,12 +563,12 @@ fn lock_rpm(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, che
         PackageUpstream::Rocky => {
             let base = rocky_release_base(release)?;
             (
-            vec![
-                format!("{base}/BaseOS/x86_64/os/"),
-                format!("{base}/AppStream/x86_64/os/"),
-            ],
-            root.join(".artifacts/rpm-cache").join(format!("rocky-{release}")),
-            format!("Rocky Linux {release}"),
+                vec![
+                    format!("{base}/BaseOS/x86_64/os/"),
+                    format!("{base}/AppStream/x86_64/os/"),
+                ],
+                root.join(".artifacts/rpm-cache").join(format!("rocky-{release}")),
+                format!("Rocky Linux {release}"),
             )
         }
         PackageUpstream::Alpine => bail!("RPM lock cannot run with Alpine upstream"),
