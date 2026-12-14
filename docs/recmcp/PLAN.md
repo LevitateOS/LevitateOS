@@ -19,7 +19,7 @@ output in the design are examples.
 
 **Where it will live:** `tools/recmcp`, a repository of its own like the other
 tools, crate `recmcp`: a library and a small program. These documents move there
-with brief 0. Making that repository needs the owner's yes.
+when the first version is done. The public repository is github.com/LevitateOS/recmcp.
 
 ## 1. Rules for every agent
 
@@ -104,7 +104,7 @@ agent is not involved. Antigravity allows 10 MiB; this will be about 300 KB.
 
 The seams are there already: every page reaches the outside through
 `web/api.js` and `web/kit/frame.js` and nothing else. Each program brings its own
-two files under those names (3.4).
+three files under those names (3.4).
 
 recweb's sign-in, `su`, `sudo`, helpers and administrator access do not change by
 a line. What was verified there stays verified; brief 2 repeats the checks that
@@ -235,10 +235,12 @@ the number is used up. After a restart the person is asked again.
 **Older versions.** recmcp sends `elicitation/create` and waits. Codex may give up
 after 60 seconds; the run then has not started, and the text says so.
 
-**Right before the start** the recipes' `approval` digests are read again. Any
-difference means a new question. Given to Recipe as `--approve NAME=DIGEST` (brief
-5), for every recipe that would run, they hold to the last moment. The digest
-covers the recipe, its pins, its base and its modules.
+**The same recipe to the last moment.** The question is made from `recipe info
+--json` of every recipe that would run, and the yes is for their `approval`
+digests. With 2026-07-28 the second call reads them again, and any difference is
+a new question. In every case the run gets them as `--approve NAME=DIGEST` (brief
+5), so Recipe itself starts nothing if one has changed; the digest covers the
+recipe, its pins, its base and its modules.
 
 **When the host does not offer questions** (it did not say `elicitation` with
 forms):
@@ -258,6 +260,7 @@ checked names only. Where the host refuses the message, the page shows it with
 web/index.html      one empty frame, where the build puts scripts and styles
 web/api.js          ask → page_read · change → page_change · follow → page_read run.read, again and again · stop → stop_run
 web/kit/frame.js    go setStatus flash setBadge readAgain, as in recweb, without addresses: a view has none
+web/kit/shell.js    where software can be, and the words for it: "in this container"
 web/host.js         the conversation with the host: ui/initialize, results, theme, size, message, open-link
 web/app.js          the bar of pages, which page is open
 web/pages/          overview files processes image: only here · the six of recweb
@@ -280,11 +283,14 @@ web/pages/          overview files processes image: only here · the six of recw
   offered only where the host lists it.
 - `innerHTML` is used nowhere; `kit/dom.js` as in recweb.
 
-**One document.** A `build.rs` puts the modules into `index.html`: each file
-becomes a function that returns its exports, in the order of who needs whom. It
-understands the forms of `import` and `export` that these files use, and any
-other form, a circle, or a dynamic `import()` stops the build and says where.
-(Today there is no circle among recweb's modules.) No npm, no bundler. The document
+**One document.** `web::document(&Surface) -> Result<String, String>` puts the
+modules into `index.html` once, when the program starts: each file becomes a
+function that returns its exports, in the order of who needs whom. It understands
+the forms of `import` and `export` that these files use; any other form, a circle,
+or a dynamic `import()` is an error that says where. A hidden command,
+`recmcp view`, prints the document or that error, so that a mistake is seen before
+shipping. It is not a `build.rs`: the distro's builder refuses crates that have
+one, and `recweb mcp` adds pages of its own. No npm, no bundler. The document
 declares no outside address at all.
 
 **Colours** are `[look.dark]` and `[look.light]` of `distro/variants/acorn/distro.toml`, chosen by the host's theme.
@@ -362,7 +368,7 @@ same place that the agent can then change that folder.
 | | 5 Recipe | Opus |
 | After 2, at the same time | 3 Protocol and question | Opus |
 | | 6 Tools | Sonnet |
-| | 7 View: frame, host, build | Sonnet |
+| | 7 View: frame, host, document | Sonnet |
 | | 8 Pages | Sonnet |
 | When all of those are in | 9 Make it work together | Opus |
 | After the owner's yes to publish | 10 Ship it | Sonnet |
@@ -424,6 +430,13 @@ install, one stop, one follow across a restart of recweb.
 ### Brief 3. Protocol and question
 
 **Owns:** `src/{main,mcp,ask,account,clean}.rs`.
+
+In the first minutes, so that brief 6 can write against it: `Binding` gets
+`pass: Option<String>`, its `digests` become `approvals`, and `Allowed` gets
+`new_pass() -> Option<&str>`, which the tool puts into its answer.
+
+`keep_to_itself` (`PR_SET_DUMPABLE` 0) comes first in every process of recmcp,
+`recmcp run` included: an `exec` undoes it.
 
 The part that must not be wrong. 2, 3.1, 3.3 and 3.6 are the specification. Read
 the specification's own pages on
@@ -492,7 +505,7 @@ recweb's brief 7.
 
 ### Brief 6. Tools
 
-**Owns:** `src/tools.rs`, `src/ops/container.rs`.
+**Owns:** `src/tools.rs`, `src/ops/container.rs`, `src/ops/recipe.rs`, `src/run.rs`.
 
 3.2 complete: schemas, annotations, text, cut-offs. For each tool the text comes
 first: write what an agent without pages needs, then the structured answer.
@@ -511,9 +524,9 @@ first: write what an agent without pages needs, then the structured answer.
 with the workspace's `recipe`, piping in one call of each tool. No answer is
 longer than 12 KB; `find_recipes` without words is the worst case.
 
-### Brief 7. View: frame, host, build
+### Brief 7. View: frame, host, document
 
-**Owns:** `build.rs`, `web/{index.html,app.js,api.js,host.js}`, `web/kit/frame.js`,
+**Owns:** `src/web.rs`, `web/{index.html,app.js,api.js,host.js}`, `web/kit/frame.js`,
 and the additions to `web/style.css`.
 
 3.4. Screens: the bar of all of them, [`Main`](design/Main.html),
@@ -528,7 +541,8 @@ example host of `github.com/modelcontextprotocol/ext-apps` in the scratch folder
 ### Brief 8. Pages
 
 **Owns:** `web/pages/{overview,files,processes,image}.js`, and what the six shared
-pages and `web/kit/words.js` need for one place (`places: ["me"]`).
+pages, `web/kit/words.js` and `web/kit/shell.js` need for one place (`places:
+["me"]`). recweb's `web/kit/shell.js` has the same exports and follows.
 
 Screens: all except brief 7's. The six shared pages stay one file for both
 programs; what differs comes from `hello`, never from a question like "am I in
