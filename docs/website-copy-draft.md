@@ -1,6 +1,6 @@
-# New website copy (draft)
+# New website copy
 
-A draft for the owner to judge, 14 December 2026. Nothing here is on the site yet.
+Approved by the owner on 14 December 2026 ("Yes, build the pages"). The pictures of section 13 are still to be made.
 
 How to read it: headings and plain paragraphs are the words a visitor sees. Grey blocks (`>`) are notes for us and never appear on a page.
 
@@ -506,9 +506,3 @@ The pictures come after the words are approved. The plan:
 4. **Each system keeps its colours:** green, red, brown and sand. EmberOS becomes much lighter.
 
 That means about 9 new screenshots and 8 to 10 photos, replacing the 24 we have.
-
-# 14. For the owner to decide
-
-1. **Do the four promises fit?** Everything else follows from them.
-2. **May the rule in `docs/product-handoff.md` section 2.10 change?** It says every public text must first explain that we're independent and where the packages come from. This draft says it once per system under "Good to know", and once on the comparison page.
-3. **Is it right to say "try it on a spare computer"?** It's honest for 1.0, and it will put some people off.
