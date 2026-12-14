@@ -2,7 +2,7 @@
 
 Brief 1 of [`PLAN.md`](PLAN.md). Section 2 of [`REQUIREMENTS.md`](REQUIREMENTS.md)
 is what the hosts' pages say. This file is what happens when you try. Nothing in
-the table below has been tried yet.
+the table below had been tried when it was written; section 6 says what has been since.
 
 The probe is two throwaway files outside the repositories, in `recmcp-hosts/`:
 `probe.py` (a small MCP server) and `report.py` (reads what the probe wrote down).
@@ -124,7 +124,7 @@ replace the row and fill the date and the host's version.
 | Host | Status | Version, date | Protocol | View drawn: where, height | Asks before a tool / before one from the view | Question drawn: agent / view; answered after | `ui/message` | `ui/update-model-context` | `ui/open-link` | Display modes | Agent sees the tool for views | Longest call with a question open |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Claude Code, command line | not tried yet | | | | | | | | | | | |
-| Claude Code, desktop Code tab | not tried yet | | | | | | | | | | | |
+| Claude Code, desktop Code tab | tried with recmcp, not with the probe (below) | 2.1.345, 14 Dec 2026, on another computer over ssh | 2025-11-25 (the container was slow to start; 2026-07-28 on a quick start) | yes, in the chat under the call | not seen in auto mode / every call from the view refused | no, declined by the app in 24 ms / not reached | not tried | not tried | not tried | a Full screen button is drawn, not tried | no | - |
 | Claude Desktop, chat | not tried yet | | | | | | | | | | | |
 | Codex, command line | not tried yet | | | | | | | | | | | |
 | Codex in the ChatGPT desktop app | not tried yet | | | | | | | | | | | |
@@ -137,6 +137,20 @@ replace the row and fill the date and the host's version.
 | Muse Code | not tried yet | | | | | | | | | | | |
 | Dots | not tried yet | | | | | | | | | | | |
 | VS Code, Cursor, Goose | not tried yet | | | | | | | | | | | |
+
+**Claude Code, desktop Code tab, with recmcp.** What its log and the page showed:
+
+- It announces questions and then declines them by itself. The chat says "This
+  session can't show its question, so the app declined it"; the server only sees a
+  no.
+- The agent gets the structured content of an answer and not its text. Whatever
+  the agent must read has to be in both.
+- The page is drawn, but "Couldn't run that from the widget here" answers every
+  call it makes.
+- A server added while a session is open is there in the next session only.
+
+So recmcp got `--host-asks` (REQ-25) and puts its words into both. Not seen yet:
+whether the app then asks before each change, as Claude Code's pages say it does.
 
 Hosts that need an account we have none for stay "not tried yet" with the reason in
 the row. The probe was only run against hand-made input (both protocol

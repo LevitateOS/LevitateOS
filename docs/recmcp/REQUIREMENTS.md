@@ -70,7 +70,7 @@ brief 1 asks every host itself.
 | Host | `ui://` screens | What a view may do there | Asks before a tool runs | Shows a server's own question (elicitation) |
 | --- | --- | --- | --- | --- |
 | Claude Code, command line | no: pages are "for a host application to render" ([docs][cc-mcp]) | nothing | yes, by default ([docs][cc-mcp]) | form and link ([docs][cc-mcp]) |
-| Claude Code, desktop Code tab | **not certain.** A search result quoted Anthropic's change list as adding them in May 2026; the page itself did not show that when read, and the community's [matrix][matrix] has no tick | unknown | yes, by default ([docs][cc-desk]) | unknown for the desktop; documented for interactive sessions ([docs][cc-mcp]) |
+| Claude Code, desktop Code tab | yes, seen on 14 December 2026 with 2.1.345 ([HOSTS](HOSTS.md)) | nothing from the container: the app refused every call of the page. The page has the result of the agent's own call | in auto mode not seen; always for a tool marked `anthropic/requiresUserInteraction` ([docs][cc-modes]), not seen yet | **no, though it says it can**: it declines by itself, in 24 ms |
 | Claude Desktop, chat | yes ([blog][claude-apps], [matrix][matrix]) | unknown in detail | unknown | unknown |
 | Codex, command line | no drawing code found ([source][codex-src]) | nothing | by setting: `auto`, `prompt`, `writes`, `approve` ([docs][codex-mcp]) | yes ([source][codex-src]) |
 | Codex in the ChatGPT desktop app | partly: OpenAI's page speaks of widgets from servers "configured directly in Codex Desktop" ([docs][codex-ui]), but the switch `enable_mcp_apps` is "under development" and off in the open source ([source][codex-flag]) | unknown | as above | unknown; the engine passes it on ([source][codex-src]) |
@@ -270,6 +270,11 @@ recipe changed in between, recmcp asks again.
 **REQ-25. Where the host cannot show a question:**
 - A change the agent asks for depends on the host's own prompt. Its result says
   so. `recmcp --strict` refuses instead.
+- A host may say that it shows questions and decline them itself. A no that comes
+  in less than a second is reported as "most likely never shown", and stays a no.
+  For such a host recmcp is added with `--host-asks`: it asks nothing itself, and
+  marks every tool that can need a yes, so that Claude Code asks the person before
+  each of them, in auto mode too. Nobody but the person who adds recmcp can set it.
 - A change from a page that would need a question is refused, always: the host
   need not have asked anybody ([AskAgent](design/AskAgent.html)).
   The page then hands a fixed sentence to the agent ("Install ripgrep in
@@ -391,6 +396,7 @@ says why.
 [apps]: https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx
 [matrix]: https://modelcontextprotocol.io/extensions/client-matrix
 [cc-mcp]: https://code.claude.com/docs/en/mcp
+[cc-modes]: https://code.claude.com/docs/en/permission-modes
 [cc-desk]: https://code.claude.com/docs/en/desktop
 [claude-apps]: https://claude.com/blog/interactive-tools-in-claude
 [codex-mcp]: https://learn.chatgpt.com/docs/extend/mcp

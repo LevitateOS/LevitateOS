@@ -160,11 +160,11 @@ Recipe's: `[a-z0-9._-]{1,128}`, optionally after `SOURCE:`, never starting with 
 | `show` | `page`: `overview`, `browse`, `program`, `installed`, `run`, `storage`, `sources`, `files`, `processes`, `image`; `name?`, `run?`, `path?` | `{page, container, summary}` | yes / no / yes / no |
 | `container` | `what`: `about`, `storage`, `sources`, `processes` | `about`: name, system, version, account, folders, network in use, runs under way | yes / no / yes / no |
 | `find_recipes` | `words?`, `category?`, `all?`, `after?` | `{found, recipes:[{name,version,description,category,installed,why_not?}], more?}`, 20 at a time | yes / no / yes / no |
-| `read_recipe` | `name`, `source?` | `{name,version,source,sha256,does,programs,keeps,homepage,license,uses:{hosts,download_max,memory,time,starts_programs},new_since_installed?,recipe_text?}` | yes / no / yes / no |
+| `read_recipe` | `name`, `source?` | `{name,version,source,sha256,does,programs,keeps,homepage,license,uses:{hosts,download_max,memory,time,starts_programs},new_since_installed?}` | yes / no / yes / no |
 | `installed` | `upstream?` | `{programs:[{name,version,update?,asks_more?:[…],newer_upstream?}]}` | yes / no / yes / yes |
-| `run_status` | `run?`, `after?`, `wait_secs?` (0 to 45) | without `run`: the newest 20. With: `{run,title,command,state,step,progress?,lines:[…],next,result?}` | yes / no / yes / no |
-| `read_file` | `path`, `from_line?`, `lines?` | a file: `{text,lines,more?}`, at most 12 KB; a folder: `{entries}`; anything else: what it is | yes / no / yes / no |
-| `containerfile` | `names?`, `from?` | `{text,build_command,unproven:[…]}` | yes / no / yes / no |
+| `run_status` | `run?`, `after?`, `wait_secs?` (0 to 45) | without `run`: the newest 20. With: `{run,title,command,state,step,progress?,next,result?}` | yes / no / yes / no |
+| `read_file` | `path`, `from_line?`, `lines?` | a file: `{lines,more?}`, with at most 12 KB of it in `message`; a folder: `{entries}`; anything else: what it is | yes / no / yes / no |
+| `containerfile` | `names?`, `from?` | `{build_command,unproven:[…]}`, the file itself in `message` | yes / no / yes / no |
 | `install` | `names` (1 to 10) | `{runs:[…],programs:[{name,version}],confirmed_by}` | no / no / yes / yes |
 | `update` | `names?`; without: all that ask for nothing new | as `install`, and `left_out:[{name,why}]` | no / yes / yes / yes |
 | `remove` | `names`, `keep_files?` | as `install` | no / yes / yes / no |
@@ -186,8 +186,10 @@ Recipe's: `[a-z0-9._-]{1,128}`, optionally after `SOURCE:`, never starting with 
   every operation that changes something, and `page_change` follows 3.3 like
   everything else. So this costs nothing but clutter.
 - `content` is one text block that says the whole answer in words, at most 12 KB.
-  `structuredContent` is the same facts, never more: some hosts give both to the
-  agent. What a page needs beyond that it fetches with `page_read`.
+  `structuredContent` is the same facts, never more, and the same words again as
+  `message`: some hosts give the agent both, and Claude Code only this one. A long
+  body (a file, a recipe, output) is in the words only, between its marks. What a
+  page needs beyond that it fetches with `page_read`.
 - A failure is `isError: true` with recweb's `Failure` (kind, text, command,
   code) and a sentence on what to do next. A JSON-RPC error is only for a broken
   request.
@@ -256,6 +258,13 @@ forms):
 | --- | --- |
 | the agent's tools | go on. `confirmed_by` is `host`, and the text says "Your host's own approval was the only check". With `--strict`: refused |
 | `page_change`, for anything the first table asks about | always refused with kind `ask-agent` and the sentence for the agent |
+
+**When the host says it can and does not.** A no in less than a second is nobody's:
+the answer is `declined` with `not_shown`, and says how to go on. It is never a yes.
+With `--host-asks` recmcp goes by the table above whatever the host announces, and
+`tools/list` gives each of the agent's tools that can need a yes
+`_meta["anthropic/requiresUserInteraction"]`, at which Claude Code asks in every
+permission mode. `--strict` and `--host-asks` exclude each other.
 
 The page then sends `ui/message` with that sentence (its content as a list, as the
 official library wants it, or one block where a host wants that), made from the operation and
@@ -351,7 +360,8 @@ Then, behind `&&`:
 
 | Host | |
 | --- | --- |
-| Claude Code | `claude mcp add --scope user acornoci -- docker exec -i acornoci recmcp` |
+| Claude Code, command line | `claude mcp add --scope user acornoci -- docker exec -i acornoci recmcp` |
+| Claude Code in the desktop app | the same, ending in `recmcp --host-asks`: the app cannot show recmcp's question and asks before the tool itself. Both read one list, so the command line then gets the same |
 | Codex and the ChatGPT desktop app | `codex mcp add acornoci -- docker exec -i acornoci recmcp` |
 | OpenCode | `opencode mcp add acornoci --global -- docker exec -i acornoci recmcp`, then in its settings `"codemode": false` for this server and the switch `mcp_apps`, or no page is drawn |
 | Antigravity | `agy mcp add acornoci docker exec -i acornoci recmcp` |
@@ -371,9 +381,11 @@ recmcp says so. A container made with `--cap-drop=ALL` needs `exec -i -u acorn`.
 **Run so far** (14 December 2026, rootless Podman 6.1.4, AcornOCI 1.1 with recmcp
 and the new Recipe copied in): install, update, remove and stop; the host killed in
 the middle of an install; a restart and a replaced container, with the volume kept;
-`--cap-drop=ALL`, `--read-only`, `--network=none`; two hosts at once. Not run:
-Docker, Podman as root, a restart of the computer, a real chat program, an account
-on the computer with another id than 1000.
+`--cap-drop=ALL`, `--read-only`, `--network=none`; two hosts at once. A first real
+chat program, Claude Code's desktop app, declined the question itself
+([HOSTS](HOSTS.md)); `--host-asks` came from that. Not run: Docker, Podman as root, a
+restart of the computer, an install through a real chat program, an account on the
+computer with another id than 1000.
 
 **The image needs the new Recipe.** The one in AcornOCI 1.1 knows no `--approve`,
 and every install through recmcp ends there.
@@ -431,7 +443,7 @@ and names the hosts not tried. Hosts need accounts; do not make any.
 `Cargo.toml` and `Cargo.lock`.
 
 First the skeleton (brief 0 in one sitting): crate `recmcp` with `src/lib.rs`,
-`src/main.rs` (commands `recmcp`, `recmcp run`; options `--strict`, `--pass-env`,
+`src/main.rs` (commands `recmcp`, `recmcp run`; options `--strict`, `--host-asks`, `--pass-env`,
 `--dev`), empty modules `mcp.rs`, `ask.rs`, `tools.rs`, `clean.rs`, `account.rs`,
 `ops/container.rs`, and the files of 3.4. Then move what section 2 lists, and make
 recweb use it:
