@@ -288,7 +288,7 @@ It's already in all our systems.
 2. **Read.** A recipe says where the program comes from, what gets installed and what the build may use. Most fit on a screen or two.
 3. **Install.** Recipe downloads the program, checks it's the right file, builds it and puts it in place.
 
-## Here's a whole recipe
+## Here's what a recipe looks like
 
 > Keep the shortened ripgrep example. Replace the four line-by-line notes with these three:
 
@@ -328,7 +328,7 @@ Keep your recipes in a folder or a Git repository. Add a friend's or your team's
 curl -fsSL https://levitateos.org/recipe/install.sh | sh
 ```
 
-There are packages for Fedora, Debian, Ubuntu, Alpine and Arch, and an archive for other 64-bit Intel or AMD systems. You need Linux 6.10 or newer. The first program you build from source also downloads a 330 MB set of compilers, once.
+There are packages for Fedora, Debian, Ubuntu and Alpine, and an archive for Arch and other 64-bit Intel or AMD systems. You need Linux 6.10 or newer. The first program you build from source also downloads a 330 MB set of compilers, once.
 
 Want to see the script before you run it? Here's how.
 
@@ -336,8 +336,9 @@ Want to see the script before you run it? Here's how.
 
 ## Good to know
 
-- Some recipes install software that isn't open source. Recipe tells you before it starts.
+- Some recipes install software that isn't open source. The Recipe app tells you before you install it.
 - A recipe says which systems it works on, and Recipe checks that before it downloads anything.
+- In AcornOCI, Recipe installs ready-made programs. Recipes that build from source don't work there yet.
 - There's no AI inside Recipe. You use your own agent, or none at all.
 
 ---
@@ -480,7 +481,7 @@ Our systems are independent, and their packages come from Fedora (LevitateOS), R
 | Place | New text |
 |---|---|
 | Links to the other systems, at the bottom of each home page | LevitateOS: a desktop for every day. EmberOS: a server you can change safely. AcornOCI: a computer for your agent. AcornOS: a small desktop you can get to know. |
-| Under screenshots with sample data | Screenshots from the preview, with sample data. |
+| Under screenshots with sample data | Screenshot with sample data. |
 | Page not found | This page isn't here. It may have moved, or there's a typo in the link. |
 | AcornOCI's label in the top bar | Container (no change) |
 
