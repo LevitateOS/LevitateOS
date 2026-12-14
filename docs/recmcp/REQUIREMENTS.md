@@ -62,7 +62,7 @@ brief 1 asks every host itself.
 | Grok Build, command line | yes ([docs][gk-cli]) | yes; OAuth or headers ([docs][gk-cli]) | `grok mcp add NAME -- CMD` ([docs][gk-cli]) |
 | Grok Build, Agents Window | yes ([docs][gk-aw]) | yes; OAuth ([docs][gk-aw]) | `.cursor/mcp.json` ([docs][gk-aw]) |
 | Muse Code | yes ([docs][mu-ext]) | yes; OAuth 2.1 or headers ([docs][mu-ext]) | `mcp_servers` in its settings file ([docs][mu-ext]); `muse mcp add` exists ([changes][mu-cl]), its form unknown |
-| Dots | **unknown** | **unknown** | **unknown**: which product is meant is a question for the owner (section 10) |
+| Dots | **unknown** | **unknown** | **unknown**; not in the first version (section 10) |
 | VS Code, Cursor, Goose | not looked up; here as hosts that show screens | not looked up | not looked up |
 
 ### Screens and questions
@@ -371,20 +371,18 @@ says why.
 - No graphical programs: a container has no screen.
 - No port and no web page of its own in the first version.
 
-## 10. For the owner to decide
+## 10. Decided by the owner, 2026-12-14
 
-1. **What is "Dots"?** The likeliest is OpenAI's always-on cloud agent, shown in
-   September 2026 ([article][dots]). A cloud agent cannot start a container on
-   the person's computer, so it would need the HTTP step (REQ-9). Nothing about
-   MCP was found for it.
-   *Recommended:* first version without it, HTTP right after.
-2. **May the image leave out the 1.3 GB compiler image?** It makes a 140 MB
-   image, and building `go` or C++ programs in the container waits until Ginux is
-   proven there. *Recommended:* yes.
-3. **Does every install ask?** As designed, each call asks once, with all its
-   programs together. The alternative is a third choice in the question, "and
-   anything else from LevitateOS's own source", until the connection ends.
-   *Recommended:* ask every time, and look again when people have used it.
+1. **Dots is not in the first version.** Which product is meant is not settled;
+   the likeliest is OpenAI's always-on cloud agent, shown in September 2026
+   ([article][dots]). A cloud agent cannot start a container on the person's
+   computer, so it needs the HTTP step (REQ-9), which comes right after.
+2. **The image leaves out the 1.3 GB compiler image.** The image is then about
+   140 MB. Building `go` or C++ programs in the container waits until Ginux is
+   proven there.
+3. **Every install asks.** Each call asks once, with all its programs together.
+   There is no choice that covers later installs. Looked at again when people
+   have used it.
 
 [mcp]: https://modelcontextprotocol.io/specification/2026-07-28/changelog
 [apps]: https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx

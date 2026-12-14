@@ -439,7 +439,7 @@ changing this file; start from its last commit.**
 - `Env PATH` ends with `/var/home/acorn/.local/share/recipe/profile/bin`. At the end,
   so that root never runs something of that account's in place of a system program.
 - `recmcp` in `/usr/bin`, built like the other static musl tools.
-- Out: `usr/share/recipe/runtime/compiler.oci.tar` (if the owner agrees),
+- Out: `usr/share/recipe/runtime/compiler.oci.tar` (the owner agreed),
   `usr/lib/recipe/effects.rhai`, `recupdate`, `recboot`, `recguest` and what belongs
   to them, wallpapers, keyboard maps. Check with `recipe --system installed` that
   the base's own record still fits what is there.
