@@ -174,7 +174,7 @@ outputs are in PLAN 3.2.
 | `remove` | Removes programs | yes, destructive | **the person** |
 | `change_sources` | Adds, removes or refreshes a source | yes | **the person**; refreshing: nobody |
 | `clean_up` | Deletes downloads, build leftovers or old logs | yes | the host's prompt |
-| `run_command` | Runs a command in the container | yes, destructive | **the person**, once or for this connection |
+| `run_command` | Runs a command in the container | yes, destructive | **the person**, once or for one hour |
 | `write_file` | Writes a text file | yes, destructive | as `run_command` |
 | `stop_run` | Stops a run | yes | nobody: stopping is always allowed |
 
@@ -277,8 +277,10 @@ recipe changed in between, recmcp asks again.
 
 **REQ-26. A command is as strong as everything else.** Whoever may run commands
 as `acorn` can also run `recipe install`. The question for `run_command` therefore
-offers "this one" and "all commands until this connection ends", and the second
-says that this includes installing and removing software.
+offers "this one" and "every command for one hour", and the second says that this
+includes installing and removing software. The hour belongs to a pass that only
+this conversation's agent was given, not to the connection: a host may send
+several conversations through one.
 
 **REQ-27. Strangers' text stays text.** Pages show it as plain characters, never
 as HTML. Escape codes, hidden characters and direction marks are removed.

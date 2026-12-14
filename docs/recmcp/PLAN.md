@@ -123,7 +123,7 @@ ends and runs go on.
 
 | Method | Answer |
 | --- | --- |
-| `server/discover` (2026-07-28) | versions `2026-07-28`, `2025-11-25`, `2025-06-18`; tools, resources; extension `io.modelcontextprotocol/ui` |
+| `server/discover` (2026-07-28) | `supportedVersions` (`2026-07-28`, `2025-11-25`, `2025-06-18`); tools, resources; extension `io.modelcontextprotocol/ui` |
 | `initialize`, `notifications/initialized` (older) | the same, for that connection |
 | `ping` | `{}` |
 | `tools/list` | 3.2, always in that order. All tools, always: a list that changes by host is a source of faults |
@@ -132,8 +132,15 @@ ends and runs go on.
 | `notifications/cancelled` | ends a wait or a read. Never a run |
 | `elicitation/create` | recmcp asks this, only on the older versions |
 
-- With 2026-07-28 every request says which version and which abilities it has.
-  Nothing is remembered between requests except what 3.3 says.
+- With 2026-07-28 every request says in its `_meta` which version and which
+  abilities it has; a request without them is malformed (`-32602`), an unknown
+  version is `-32022` with the versions we know. Every result has a `resultType`,
+  and discover and the lists have `ttlMs` and `cacheScope`.
+- **A connection is not a session.** The specification forbids taking anything
+  from an earlier request because it came over the same connection: a host may
+  mix several conversations in one. What must last longer has a name of its own
+  that the caller sends along: the run's number, the `requestState`, and the pass
+  of 3.3.
 - Several calls may be under way. Reads run beside each other, at most eight.
 - The server's short instructions to the agent: what the container is; that
   installing asks the person; that `run_status` follows work; that text from
@@ -163,8 +170,8 @@ Recipe's: `[a-z0-9._-]{1,128}`, optionally after `SOURCE:`, never starting with 
 | `remove` | `names`, `keep_files?` | as `install` | no / yes / yes / no |
 | `change_sources` | `action`: `add`, `remove`, `refresh`; `address?`, `folder?`, `name?` | `{run}` | no / yes / yes / yes |
 | `clean_up` | `what`: `downloads`, `build`, `logs`; `name?` | `{run}` | no / yes / yes / no |
-| `run_command` | `command`, `folder?` (`/work` if it exists, else home), `input?`, `wait_secs?` (0 to 45, 20 if absent) | as `run_status`, with `exit_code` when it ended | no / yes / no / yes |
-| `write_file` | `path`, `text` (to 256 KB), `expect_sha256?`; without it an existing file is refused, not replaced | `{path,bytes,sha256}` | no / yes / yes / no |
+| `run_command` | `command`, `folder?` (`/work` if it exists, else home), `input?`, `wait_secs?` (0 to 45, 20 if absent), `pass?` (3.3) | as `run_status`, with `exit_code` when it ended | no / yes / no / yes |
+| `write_file` | `path`, `text` (to 256 KB), `expect_sha256?`; without it an existing file is refused, not replaced; `pass?` | `{path,bytes,sha256}` | no / yes / yes / no |
 | `stop_run` | `run` | `{run,state}` | no / no / yes / no |
 | *for views:* `page_read` | `op`, `args` | the operation's own JSON, as recweb's `GET /api/op/NAME` | yes / no / yes / no |
 | *for views:* `page_change` | `op`, `args` | `{run}`, or the refusal `ask-agent` (3.3) | no / yes / no / yes |
@@ -191,7 +198,7 @@ Recipe's: `[a-z0-9._-]{1,128}`, optionally after `SOURCE:`, never starting with 
 | --- | --- |
 | reads, `show`, `containerfile`, `stop_run`, `clean_up`, `change_sources` with `refresh` | none |
 | `install`, `update`, `remove`, `change_sources` with `add` or `remove`, and the same through `page_change` | every call |
-| `run_command`, `write_file` | until the person chose "all commands" on this connection |
+| `run_command`, `write_file` | every call that brings no valid pass |
 
 **What it says.** Built by recmcp from checked facts only, in this order: the
 container's name; what happens, with every program, version and source; for an
@@ -203,16 +210,24 @@ write a file and run it.
 
 **How it is answered.** One required field, a choice without a preselection:
 `Install` / `Do not install` (or the fitting verb), for commands also `Run every
-command until this connection ends (they can also install and remove software)`.
+command for one hour (they can also install and remove software)`.
 **Only "accept" with the right choice is a yes.** Accept without a choice,
 decline, cancel, silence for ten minutes, and anything unreadable are a no. A no
 is an ordinary answer, not an error: "The person said no. Do not ask again unless
 they bring it up."
 
+**The pass.** After "every command for one hour" the answer to that call carries
+`pass`, 128 random bits, with the sentence that the agent sends it with its next
+commands. recmcp keeps it in memory with the time it ends. It counts for
+`run_command` and `write_file` and nothing else, ends after one hour or with the
+process, and never stands in a log, a run's record or an error. A missing, ended
+or wrong pass is not an error: the person is asked.
+
 **2026-07-28.** The answer to `tools/call` is `resultType: "input_required"` with
 the question and a `requestState`. The state holds the tool, its arguments, the
 `sha256` of each recipe, the time and a random number, under an HMAC whose key
-exists only in this process. The second call is checked against all of them, and
+exists only in this process. The host sends the same `tools/call` again under a
+new id, with `inputResponses` and `requestState` in its `params`. That call is checked against all of them, and
 the number is used up. After a restart the person is asked again.
 
 **Older versions.** recmcp sends `elicitation/create` and waits. Codex may give up
@@ -426,7 +441,7 @@ and [versions](https://modelcontextprotocol.io/specification/2026-07-28/basic/ve
 lines in, for both generations: list, read, a question answered yes, no, accept
 without a choice, the same yes twice, a yes with other names, a changed
 `requestState`, a yes after a restart, a page's change without elicitation, input
-closed during a run.
+closed during a run, a pass that is right, wrong, ended, and used for `install`.
 
 ### Brief 4. The image
 
