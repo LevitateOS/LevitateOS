@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-The latest release of each operating system, LevitateOS and AcornOS, is supported. Releases are listed at https://github.com/LevitateOS/releases/releases and described at https://levitateos.org. The first releases (1.0) are previews. Older releases get a fix only by moving to the latest one. The support period of a release line, the release cadence and the target time to fix a problem are in [`docs/support-policy.md`](docs/support-policy.md).
+The latest release of each operating system, LevitateOS, AcornOS and EmberOS, is supported. Releases are listed at https://github.com/LevitateOS/releases/releases and described at https://levitateos.org. The first releases (1.0) are previews. Older releases get a fix only by moving to the latest one. The support period of a release line, the release cadence and the target time to fix a problem are in [`docs/support-policy.md`](docs/support-policy.md).
 
 ## Reporting a vulnerability
 
@@ -24,7 +24,7 @@ Include:
 
 This is a small project. We read every report and answer it, usually within a few days, and we tell you whether we accept it as a vulnerability. We fix the serious ones first and publish the fix as a new release. The target times are in [`docs/support-policy.md`](docs/support-policy.md): within 7 days of the upstream fix for an urgent one, otherwise in the next monthly release. We credit you in the release notes if you wish.
 
-Problems in software we package but do not write (the Linux kernel, Fedora or Alpine packages, Ginux) are fixed upstream. We pick the fix up in the next release, and we may forward your report.
+Problems in software we package but do not write (the Linux kernel, Fedora, Alpine or Rocky Linux packages, Ginux) are fixed upstream. We pick the fix up in the next release, and we may forward your report.
 
 ## Signing keys
 
