@@ -31,14 +31,15 @@ The image leaves out Recipe's 1.3 GB compiler image. With the `root-reference` k
 - [x] Gate 1 accepted as-is 2026-12-13; build+test half authorized.
 - [x] Kernel step: `cargo xtask build kernel acorn --prebuilt` -> already installed (6.18.63-acorn), instant.
 - [x] `cargo xtask build container acorn` attempt 1 (01:57–~03:00): failed in `product prepare` -> system part -> licence check, 508 AcornOS origins' source bundles missing from the sparse local store (943 files / 1.1 GB). Container filter/pack never reached — not a container-code failure. Package downloads themselves worked via the mirror fallback.
-- [ ] Store refill (`mirror fetch`) + rebuild + podman smoke test.
+- [x] Image built 2026-12-14 and smoke-tested with Podman 6.1.4 (see Evidence).
 
 ## Remaining work
-- [ ] `mirror fetch --repo` to refill `.artifacts/store` from `LevitateOS/mirror`, then rebuild container.
-- [ ] Host import test (`podman load`/`docker`, `sh`, `os-release`, CA fetch, `recab` absent, `recipe` present).
+- [ ] Host import test with Docker (Podman done 2026-12-14: pull, tag, run, `sh`, HTTPS, `recipe` as `acorn`); Railway not tried.
+- [ ] Rebuild with builder `4554fdb` (system programs on PATH, AcornOCI's own addresses in os-release) and with recmcp, once all of it is pushed; needs the owner's yes.
+- [ ] Refill `.artifacts/store` from `LevitateOS/mirror` and build from that. Not done: the 2026-12-14 build used a copy of the local store.
 - [ ] Manifest + publish + GHCR wiring (explicitly later; needs release flow + built digest).
 - [x] Publish the compiler image named by the `root-reference` and check its URL answers (release condition above; done for 39aa16d2ae8ec236, check again when the pin moves).
-- [ ] Docs wording.
+- [x] Docs wording: website and docs page state the measured facts (2026-12-14).
 - [ ] Human checkpoint review.
 
 ## Acceptance criteria
@@ -56,7 +57,12 @@ The image leaves out Recipe's 1.3 GB compiler image. With the `root-reference` k
 - Kernel: `[skip] acorn kernel 6.18.63-acorn is installed`.
 - Attempt 1 full log: shell output `sh_26ce76d560011G5Jf31Eu3WKPd.out` (1.6 MB). Proximate error: `4: 508 AcornOS origins yield no licence file ... its bundle .artifacts/store/sha256/<hex> is not in the store` + way-forward text. Full chain: `product prepare container acorn` -> `building the system part` -> `preparing the system tree` -> `preparing the acorn system rootfs`.
 - Store census: 943 files, 1.1 GB; Dec 9 `sources.json` says complete for serial 1 (stale). Committed locks + `licence-files.toml` (105 lines) unchanged — with bundles present this passed before, so `LEVITATE_LICENCE_GAPS=allow` deliberately not used.
-- No image built yet; no publish steps taken.
+- Measured 2026-12-14, Podman 6.1.4, Linux x86_64, with root and rootless: image archive 124,876,288 bytes (125 MB), built 2026-12-14, without Recipe's 1.3 GB compiler image. `podman pull oci-archive:acornoci.oci.tar`, tag and run work; a one-off `/bin/sh` works; HTTPS works; a container that keeps running keeps its home folder when replaced (volume on `/var/home/acorn`).
+- The image has an ordinary account `acorn` (uid 1000, home `/var/home/acorn`) and starts in `/work` as root. As `acorn` (`podman exec -u acorn`), `recipe install bat`, running `bat` and `recipe remove bat` work, with and without root. As the container's root, `recipe --system install jq` works with root Podman and fails with rootless Podman.
+- Recipes that build inside Ginux, such as `go`, do not work in the container: Recipe refuses them. The compiler image is published and its download address answers, but nothing in the container can use it yet.
+- Built from superproject `e30f9edf`, builder `aac074d`. Manifest digest `sha256:06e2e1d47165054cce3ff43b11e6c7e3365f0956d876a1d710d6de59a3a27e23`, equal to the hash of the manifest in the archive. `system.json` records 6339 paths, none missing; no new dead symlinks against the 13 December image; `recab`, `recupdate`, `recboot`, `recguest` and the compiler image are absent.
+- Faults found in this image, fixed in builder `4554fdb`, not rebuilt: programs from `recipe --system install` are on PATH only in a login shell; os-release names AcornOS addresses and `REC_DESKTOP=lxqt`.
+- Not tried: Docker, Railway. No registry has the image. No publish steps taken.
 
 ## Decisions and limitations
 - Same digest in releases asset and GHCR (approved 2026-12-13).

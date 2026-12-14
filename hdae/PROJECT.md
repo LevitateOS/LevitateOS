@@ -12,7 +12,7 @@ desktop. Runnable as `sh`, not booted as a machine.
 
 ## Outcomes
 - `cargo xtask build container acorn` produces a reproducible OCI layout tar (`acornoci.oci.tar`) from the same system part the ISO uses.
-- The image runs `sh`, carries `/etc/os-release` (`NAME="AcornOCI"`, `ID=acornos`), CA bundle, Recipe, and no recab/A-B state. It leaves out Recipe's 1.3 GB compiler image (human, 2026-12-14); about 140 MB, calculated, not built. Recipe downloads that image when a recipe needs it.
+- The image runs `sh`, carries `/etc/os-release` (`NAME="AcornOCI"`, `ID=acornos`), CA bundle, Recipe, and no recab/A-B state. It leaves out Recipe's 1.3 GB compiler image (human, 2026-12-14); the archive is 125 MB (124,876,288 bytes), built and run on 2026-12-14 (Podman 6.1.4, root and rootless). Recipes that build in Ginux, such as `go`, do not work in the container: Recipe refuses them.
 - Release publishes the tar as a signed asset and pushes the same digest to GHCR.
 
 ## Scope

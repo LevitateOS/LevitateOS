@@ -28,5 +28,5 @@
 - No recab at all in container (human, 2026-12-13), not present-but-inert.
 - GHCR (`ghcr.io/levitateos/acornoci`) + `LevitateOS/releases` asset, same signed digest (human, 2026-12-13).
 - The product is AcornOCI, an operating system of its own, not a form of AcornOS (human, 2026-12-14).
-- The image leaves out Recipe's compiler image, `usr/share/recipe/runtime/compiler.oci.tar` (1.3 GB), about 140 MB without it, calculated and not built (human, 2026-12-14). Kept: `root-reference`, `minimal-reference`, `minimal.oci.tar` (9 MB). Recipe downloads the compiler image on first use (`ensure_layout`), so the image the `root-reference` names must be published (`cargo xtask prebuilt publish-runtime`) before release.
+- The image leaves out Recipe's compiler image, `usr/share/recipe/runtime/compiler.oci.tar` (1.3 GB; human, 2026-12-14). Without it the archive is 124,876,288 bytes (125 MB), built and run on 2026-12-14 (Podman 6.1.4, root and rootless). Kept: `root-reference`, `minimal-reference`, `minimal.oci.tar` (9 MB). Recipe downloads the compiler image on first use (`ensure_layout`), so the image the `root-reference` names must be published (`cargo xtask prebuilt publish-runtime`) before release.
 - Two gates with checkpoint review between them (human, 2026-12-13).
