@@ -52,8 +52,8 @@ cells = [
   # Disk encryption, the install screen's default: makes its own installs, like the two above.
   { scenario = "encrypted",             mode = "ab" },
   { scenario = "encrypted",             mode = "mutable" },
-  { scenario = "update" },
-  { scenario = "update-bridge" },
+  { scenario = "update",                distro = ["levitate", "acorn"] },
+  { scenario = "update-bridge",         distro = ["levitate", "acorn"] },
   # The same hop as `update`, for the settings: 1.0's read-only /etc, both steps of the update,
   # the settings shared by both roots after it. Installs the published 1.0 (a desktop medium)
   # itself, from the files `update` above downloaded.
@@ -66,10 +66,10 @@ cells = [
   { scenario = "ab-held-back",          mode = "ab" },
   { scenario = "ab-unhealthy-other",    mode = "ab" },
   { scenario = "ab-lock",               mode = "ab" },
-  { scenario = "group-mirror-fallback", mode = "ab" },
+  { scenario = "group-mirror-fallback", mode = "ab",      distro = ["levitate", "acorn"] },
   { scenario = "machine-state-mutable", mode = "mutable" },
-  { scenario = "update",                mode = "mutable" },
-  { scenario = "update-bridge", mode = "mutable" },
+  { scenario = "update",                mode = "mutable", distro = ["levitate", "acorn"] },
+  { scenario = "update-bridge",         mode = "mutable", distro = ["levitate", "acorn"] },
   { scenario = "interrupted-change",    mode = "mutable" },
   { scenario = "guest-session",         mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "suspend-lock",          mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
