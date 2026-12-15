@@ -17,6 +17,8 @@ How to read it: headings and plain paragraphs are the words a visitor sees. Grey
 
 **Words we use:** "two copies of the system", "the copy you're using", "the other copy". The docs call them root A and root B; the site doesn't have to.
 
+**The story under all of it** (the owner, 15 December 2026): Recipe exists because waiting for a maintainer to package an update takes too long. The OS exists so that Recipe could. The two copies exist because an AI agent does the root work on this computer, and it will get something wrong one day. Text about the two copies says that first and the mechanism second. See `docs/product-handoff.md` §1a, and section 14 for the new wording.
+
 ---
 
 # 1. LevitateOS home (`/`)
@@ -508,3 +510,37 @@ The pictures come after the words are approved. The plan:
 4. **Each system keeps its colours:** green, red, brown and sand. EmberOS becomes much lighter.
 
 That means about 9 new screenshots and 8 to 10 photos, replacing the 24 we have.
+
+---
+
+# 14. Why there are two copies (proposed 15 December 2026, not on the site yet)
+
+> Replaces the words of the LevitateOS section "Make the change you've been putting off". The steps and the picture stay.
+
+## Your agent runs the computer. You can always go back.
+
+On LevitateOS you can hand the whole job to an AI agent: installing, updating, configuring, as administrator. One day it will get something wrong.
+
+That's why the system keeps two copies of itself. Your agent works on the copy you aren't using. If it makes a mess of it, you go back to the one that worked.
+
+Your documents and settings are shared by both copies. This protects your system, so keep backing up your files.
+
+> Recipe page, in place of "Nothing changes behind your back":
+
+## Don't wait for someone else to package it
+
+A new version is out, but your system doesn't have it yet. Usually you wait until a maintainer packages it. Here, your agent updates the recipe and you install the new version today.
+
+We wanted that for ourselves. It's why we made Recipe, and then an operating system around it.
+
+> AcornOS home, first paragraph of "Learn by changing things":
+
+Let your agent look after AcornOS, or change things yourself. Either way something will break one day. So the system keeps two copies: changes go into the one you aren't using, and you can go back to the one that worked.
+
+> EmberOS home, extra first paragraph of "Change it on Tuesday. Restart on Sunday.":
+
+An agent can do your server's admin work, and agents make mistakes. So it works on a second copy of the system while the first keeps serving.
+
+> Docs, first lines of the recab guide, before the two roots:
+
+recab is there because an AI agent may be running your computer as root. It changes the copy of the system you aren't using, so a mistake there leaves you a working system to go back to.

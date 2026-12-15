@@ -38,6 +38,20 @@ container engine, with one root and nothing that boots
 system: the fewest parts that do the job. LevitateOS, EmberOS and AcornOS each
 ship one release ISO.
 
+### Why it exists
+
+It began with Recipe. On most systems a new version of a program reaches you when
+a maintainer has packaged it. We wanted the update the day it came out, so we made
+a package manager whose recipes your own coding agent can write and update, and
+then an operating system around it.
+
+That meant letting an AI agent administer the computer, as root. An agent will get
+something wrong one day. So the system keeps two copies of itself: the agent
+changes the copy you are not using, and if it breaks that one, you go back to the
+copy that worked. [`recab`](tools/recab) looks after the two copies. Files in your
+home folder and settings in `/etc` are shared by both, so it protects the system,
+not your documents.
+
 ## 2. Recipe
 
 Software is acquired, built, installed and removed through Recipe

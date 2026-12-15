@@ -4,6 +4,14 @@ Keep development fast. Fix the actual behavior, use judgment, and keep process p
 
 These rules apply to every directory and submodule, recursively, across Git repository boundaries. Nested guides may add domain details but must not reintroduce unit tests or mandatory development bureaucracy, except for the ginux unit-testing exception below.
 
+## Why this exists
+The owner's reasons, in this order (2026-12-15). Keep them in mind for every design choice and every public text; the full version is `docs/product-handoff.md` §1a.
+1. **Recipe came first.** On other systems a new version reaches you when a human maintainer has packaged it. The owner wanted the update immediately. With Recipe, your own agent writes or updates the recipe, and you install it.
+2. **The OS was made so that Recipe could exist**, as the system whose software comes through it.
+3. **recab came from handing the computer to an agent.** The owner lets an LLM manage, control and administer the computer. An agent with root will one day get something wrong. So there are two copies of the system: the agent changes the one you are not using, and if it breaks that one, you go back to the previous one. recab limits the risk of an AI doing the root tasks of an operating system.
+- So never explain recab only by its mechanism (two roots, one locked) or as ordinary update safety. Say first what it is for: an agent administers this computer, and its mistakes must be undoable.
+- Judge a change to recab by that purpose: would it still bring the owner back after an agent made a mess? Settings in `/etc` and home folders are shared by both copies, so going back to the other copy does not undo a mess there. Never write that it undoes everything.
+
 ## Recipe is the product
 - Recipe is the star of these systems, not one tool among others. LevitateOS and AcornOS are the systems whose software is acquired, built, installed and updated through Recipe, inside Ginux; recab owns the system image. Everything else in this repository serves that.
 - There is no vacancy to fill. Whenever a need amounts to getting, building, installing, updating, removing or isolating software, during the build or for the person using the installed system or its desktop, the answer is Recipe. Never propose, compare against as an option, or add another package manager, app store, bundle format or sandbox for it: no Flatpak, Snap, AppImage, Nix, Homebrew, Discover or other store back-ends, and no dnf or apk workflow for users.

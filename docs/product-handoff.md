@@ -11,6 +11,20 @@ Read this before changing the installer, recab, Recipe, the Recipe/recab/recdirs
 - Implement the settled model **exactly** and add nothing “helpfully” on top. Do not introduce extra lifecycle states, extra roles for a drive, candidate management, backup systems, recovery flows, agent integrations, or reinterpretations that change the design. If a proposed behavior cannot be stated in the simple terms of §2, it is not the intended design.
 - Do not defend the current implementation as the intended design, and do not re-explain its machinery as an answer to a design complaint. Where §5 quotes the current implementation's own words (sealed, trial, generation, adoption), that is evidence of the problem, never the vocabulary of the fix.
 
+## 1a. Why all of this exists
+
+Told by the owner on 2026-12-15, because the public text on recab did not tell the full story. This is the purpose behind §2; a text or design that loses it is wrong even when its mechanism is right.
+
+1. **Recipe.** "recipe exist because we had to wait on human maintainers to update the package if an update was released... and I wanted the update immediately". So: your own agent writes or updates the recipe, and you install the new version now.
+2. **The OS.** "The original goal of the OS is so that recipe could exist". Recipe was made, and the OS around it.
+3. **recab.** "because I let my computer be managed and owned and controled and admined by an LLM... wouldn't it be better to make some sort of A/B system... if the agent fucked up in one then we can go back to the previous one". It exists "to mitigrate the risk that an AI taking over the root tasks of an OS".
+
+What follows from it:
+
+- recab is the safety net under an AI administrator. Updates and hand-made changes use the same net, but they are not why it exists.
+- Public text says that first, in plain words: you can hand the administration of this computer to an agent, because you can go back when it gets something wrong. The two copies and the lock come after, as the way it works.
+- Be exact about the net's edges. Both copies share the settings in `/etc` and the home folders. An agent's bad setting is undone with the settings commands or the "shipped settings" boot entry, not by starting the other copy, and deleted documents come back only from a backup.
+
 ## 2. The settled design
 
 ### 2.1 Installation and booting
