@@ -391,6 +391,9 @@ pub fn run(args: &[String]) -> Result<()> {
             remote::set_release_body(remote::REPO, &ctx.tag, &format!("{}\n\n{line}\n", body.trim_end()))
         })());
     }
+    if manifest.get("container").is_some() {
+        step("container registry", push_container(&ctx, &manifest));
+    }
     step("sources check", source_gate.recheck());
     step("channel", push_channel(&ctx.os, &stable, &format!(
         "Channel stable: {} {} (serial {serial})",
@@ -593,6 +596,47 @@ fn check_assets(ctx: &Ctx, files: &[PathBuf]) -> Result<()> {
             .sha256()
             .with_context(|| format!("GitHub reports no SHA-256 digest for {name}; run publish again to upload it once more"))?;
         ensure!(digest == sha, "the asset {name} has SHA-256 {digest}, the local file {sha}; run publish again");
+    }
+    Ok(())
+}
+
+/// Push the release's AcornOCI image to GHCR under the version, `stable` and `latest` tags,
+/// all to the digest the signed manifest names.
+fn push_container(ctx: &Ctx, manifest: &Value) -> Result<()> {
+    use base64::Engine;
+    let container = &manifest["container"];
+    let digest = container["digest"]
+        .as_str()
+        .filter(|d| d.starts_with("sha256:") && d.len() == 71)
+        .context("release.json: container.digest is missing or not a sha256 digest")?;
+    let version = manifest["version"].as_str().context("release.json has no version")?;
+    let archive = ctx.dir.join(super::CONTAINER_TAR);
+    ensure!(archive.is_file(), "{} is missing; the release folder has no OCI image to push", archive.display());
+    let token = remote::api_token()?;
+    let login = remote::github_login()?;
+    let scratch = tempfile::tempdir().context("creating a temporary folder for the registry credentials")?;
+    let authfile = scratch.path().join("auth.json");
+    let encoded = base64::engine::general_purpose::STANDARD.encode(format!("{login}:{token}"));
+    fs::write(
+        &authfile,
+        serde_json::to_vec(&json!({"auths": {"ghcr.io": {"auth": encoded}}}))?,
+    )
+    .with_context(|| format!("writing {}", authfile.display()))?;
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&authfile, fs::Permissions::from_mode(0o600))?;
+    }
+    let tags = [version, "stable", "latest"];
+    let destinations: Vec<String> = tags.iter().map(|tag| format!("ghcr.io/levitateos/acornoci:{tag}")).collect();
+    eprintln!("[info] pushing {} to {}", archive.display(), destinations.join(", "));
+    let pushed = remote::push_oci_archive(&archive, &destinations, Some(&authfile), 1800)
+        .context("pushing the AcornOCI image to GHCR")?;
+    for (destination, pushed) in destinations.iter().zip(&pushed) {
+        ensure!(
+            pushed == digest,
+            "the image pushed to {destination} has digest {pushed}, the signed manifest names {digest}"
+        );
+        eprintln!("[info] {destination} is {pushed}");
     }
     Ok(())
 }

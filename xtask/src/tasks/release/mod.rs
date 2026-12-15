@@ -55,6 +55,9 @@ const ARCHIVES: [(&str, &str); 3] = [
     ("boot", "boot.tar.zst"),
     ("recipes", "recipes.tar.zst"),
 ];
+/// The AcornOCI image archive, when an AcornOS release carries one, and its manifest digest file.
+const CONTAINER_TAR: &str = "acornoci.oci.tar";
+const CONTAINER_DIGEST: &str = "acornoci.oci.tar.digest";
 /// How long a signed channel counts as fresh (D4): issued + 45 days.
 const CHANNEL_LIFETIME_DAYS: i64 = 45;
 /// `status` fails when fewer days are left.
@@ -954,6 +957,33 @@ fn fill_manifest(dir: &Path) -> Result<(Ctx, Value, Vec<PathBuf>)> {
         members.push(("sources".into(), None, sources));
     } else if let Some(object) = manifest.as_object_mut() {
         object.remove("sources");
+    }
+    // The AcornOCI image, when it is in the release folder: its digest goes into the signed
+    // manifest beside url, sha256 and size. Releases without one carry no `container` field.
+    let container = dir.join(CONTAINER_TAR);
+    if container.is_file() {
+        let digest = fs::read_to_string(dir.join(CONTAINER_DIGEST))
+            .with_context(|| format!("{} is present without {}", container.display(), CONTAINER_DIGEST))?
+            .trim()
+            .trim_start_matches("sha256:")
+            .to_owned();
+        ensure!(
+            digest.len() == 64 && digest.chars().all(|c| c.is_ascii_hexdigit()),
+            "{} does not hold a 64-hex OCI manifest digest",
+            dir.join(CONTAINER_DIGEST).display()
+        );
+        let entry = manifest
+            .as_object_mut()
+            .unwrap()
+            .entry("container")
+            .or_insert_with(|| json!({}));
+        entry
+            .as_object_mut()
+            .context("release.json: container is not an object")?
+            .insert("digest".into(), json!(format!("sha256:{digest}")));
+        members.push(("container".into(), None, container));
+    } else if let Some(object) = manifest.as_object_mut() {
+        object.remove("container");
     }
     // The category parts: exactly the files the manifest names.
     let parts = manifest["parts"].as_array().with_context(|| {
