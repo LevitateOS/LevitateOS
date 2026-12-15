@@ -544,3 +544,13 @@ An agent can do your server's admin work, and agents make mistakes. So it works 
 > Docs, first lines of the recab guide, before the two roots:
 
 recab is there because an AI agent may be running your computer as root. It changes the copy of the system you aren't using, so a mistake there leaves you a working system to go back to.
+
+---
+
+# 15. The home pages from the premise (approved 15 December 2026)
+
+Sections 1, 2, 4 and the home page parts of section 14 are replaced. The owner's verdict on the earlier copy was that it missed the point: these systems are built to be run, maintained and administered by your AI (`docs/product-handoff.md` §1a). The words of the three home pages are in `docs/website`: `src/lib/variants.ts` (headlines, leads, descriptions) and `src/components/pages/{Levitate,Ember,Acorn}HomePage.astro`.
+
+The order on each page: what your AI does for you; things you could ask it; why not on the Linux you have (the second copy, compare, go back, Recipe); bring your own AI; you're still the owner.
+
+Still written from the old idea: the comparison, download and Recipe pages, the docs introductions, and the photographs, which show objects and no AI at work.
