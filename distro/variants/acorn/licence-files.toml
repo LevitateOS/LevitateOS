@@ -53,6 +53,9 @@ none = "Alpine's packaging repo (scripts and Mozilla's certdata.txt) ships no li
 [font-noto-cjk]
 none = "snapshot tarball holds only the Noto CJK .ttc fonts and no licence or notice file; OFL-1.1 is declared in the APKBUILD (checked 2026-12-08)"
 
+[font-opensans]
+paths = ["OFL.txt"]
+
 [gnuplot]
 paths = ["Copyright"]
 
@@ -77,6 +80,9 @@ none = "the tarball has no licence file; every source file carries an MIT SPDX h
 [libxml2]
 paths = ["Copyright"]
 
+[libxslt]
+paths = ["Copyright"]
+
 [lmdb]
 paths = ["libraries/liblmdb/LICENSE", "libraries/liblmdb/COPYRIGHT"]
 
@@ -88,6 +94,9 @@ none = "metapackage: its APKBUILD lists only dependencies and installs no files 
 
 [neon]
 paths = ["src/COPYING.LIB", "test/COPYING"]
+
+[netcat-openbsd]
+paths = ["debian/copyright"]
 
 [nspr]
 paths = ["nspr/LICENSE"]
