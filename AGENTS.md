@@ -5,6 +5,8 @@ Keep development fast. Fix the actual behavior, use judgment, and keep process p
 These rules apply to every directory and submodule, recursively, across Git repository boundaries. Nested guides may add domain details but must not reintroduce unit tests or mandatory development bureaucracy, except for the ginux unit-testing exception below.
 
 ## Why this exists
+**The premise of every system here (the owner, 2026-12-15): these operating systems are built to be run, maintained and administered by your AI.** LevitateOS, EmberOS and AcornOS alike; they differ in what they are (workstation, server, small desktop), not in who runs them. Recipe, recab, Ginux and the other tools are there to give that AI better and safer tools. The person brings the agent and its harness (Claude Code, Codex, OpenCode, Antigravity, any other) and downloads it or installs it with a recipe; we do not supply a harness, and none of our tools calls a model. AcornOCI stands a little apart: a container that is a computer for another agent. A public page, picture or design that can be read without learning this premise has missed the point.
+
 The owner's reasons, in this order (2026-12-15). Keep them in mind for every design choice and every public text; the full version is `docs/product-handoff.md` §1a.
 1. **Recipe came first.** On other systems a new version reaches you when a human maintainer has packaged it. The owner wanted the update immediately. With Recipe, your own agent writes or updates the recipe, and you install it.
 2. **The OS was made so that Recipe could exist**, as the system whose software comes through it.

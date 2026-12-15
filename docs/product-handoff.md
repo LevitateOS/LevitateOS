@@ -19,6 +19,10 @@ Told by the owner on 2026-12-15, because the public text on recab did not tell t
 2. **The OS.** "The original goal of the OS is so that recipe could exist". Recipe was made, and the OS around it.
 3. **recab.** "because I let my computer be managed and owned and controled and admined by an LLM... wouldn't it be better to make some sort of A/B system... if the agent fucked up in one then we can go back to the previous one". It exists "to mitigrate the risk that an AI taking over the root tasks of an OS".
 
+**The premise, for all the systems** (the owner, 2026-12-15, after the website had missed it): "the entire premise of all of the operating systems, including Acorn" is that they "are built to be ran, maintained, and administered by an AI". EmberOS "is the same. It is a server that is ran by your AI", which can include automated maintenance by that AI. Recipe and recab are "all for giving the AI better tools to be more secure". "You can run the AI through any agent development environment like Claude Code", Codex, OpenCode or Antigravity: "You have to download it yourself though, or just use a recipe to download it". "We're not going to provide the harness ourselves." AcornOCI "is a little bit more itself": it is for another agent.
+
+So the differences between the systems (desktop or server, Fedora, Rocky or Alpine parts, small or complete) come second on every page. "Two copies", "small enough to understand" or "look after it from your browser" are never the headline: they are what makes it work for an AI administrator and safe for its owner.
+
 What follows from it:
 
 - recab is the safety net under an AI administrator. Updates and hand-made changes use the same net, but they are not why it exists.
