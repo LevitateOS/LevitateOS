@@ -9,12 +9,12 @@ schema_version = 13
 [identity]
 os_name = "LevitateOS"
 os_id = "levitateos"
-os_version = "1.1"
+os_version = "1.2"
 # The release serial: raise it by one, by hand, for every release (installed
 # systems compare serials, never os_version), and point release_notes at that
 # release's notes. docs/release-engineering.md, section 2.
-release_serial = 2
-release_notes = "https://levitateos.org/releases/levitateos/1.1"
+release_serial = 3
+release_notes = "https://levitateos.org/releases/levitateos/1.2"
 home_url = "https://levitateos.org"
 bug_report_url = "https://github.com/LevitateOS/LevitateOS/issues"
 support_url = "https://levitateos.org/docs/troubleshooting/"

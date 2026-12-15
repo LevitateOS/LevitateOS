@@ -9,17 +9,16 @@ schema_version = 13
 [identity]
 os_name = "EmberOS"
 os_id = "emberos"
-os_version = "1.0"
+os_version = "1.1"
 # The release serial: raise it by one, by hand, for every release (installed
 # systems compare serials, never os_version), and point release_notes at that
 # release's notes. docs/release-engineering.md, section 2.
-release_serial = 1
-release_notes = "https://levitateos.org/releases/emberos/1.0"
+release_serial = 2
+release_notes = "https://levitateos.org/releases/emberos/1.1"
 home_url = "https://levitateos.org/ember/"
 bug_report_url = "https://github.com/LevitateOS/LevitateOS/issues"
 support_url = "https://levitateos.org/ember/docs/troubleshooting/"
-# No support_end yet: 1.0 is unreleased. Declare one (Rocky Linux 10 line,
-# docs/support-policy.md) with the first published release.
+# No support_end yet; declare one from the Rocky Linux 10 line (docs/support-policy.md).
 
 # The base facts this variant differs in (`distro_profile::Profile`). The
 # builder writes them into the image's /etc/os-release as REC_* fields, which
