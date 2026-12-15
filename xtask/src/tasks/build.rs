@@ -9,6 +9,10 @@ use distro_contract::profile::Flavour;
 use distro_contract::ProductId;
 
 pub fn run(what: BuildCmd) -> Result<()> {
+    // No image build starts, and nothing is written or elevated, while anything is out of date.
+    if matches!(what, BuildCmd::Product(_) | BuildCmd::Erofs { .. } | BuildCmd::Container { .. }) {
+        crate::tasks::fresh::require_current(&crate::util::repo::repo_root()?)?;
+    }
     match what {
         BuildCmd::Product(build) => product_isos(build),
         BuildCmd::Kernel(args) => crate::tasks::kernels::build(args),

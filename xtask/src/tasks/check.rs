@@ -71,39 +71,9 @@ pub fn run() -> Result<()> {
         }
         Err(e) => sweep.step("workflow actions pinned by commit", Err(e)),
     }
-    // The desktop apps the ISO installs through Recipe (rec-apps) come from a
-    // pinned prebuilt release; a pin behind the current tools/gui tree would
-    // silently ship older apps than the base-built ones. Publishing a new
-    // prebuilt and moving the pins is part of changing the apps (DSK2-01).
-    sweep.step(
-        "rec-apps pins the current desktop-apps prebuilt keys",
-        prebuilt_pins(
-            &root,
-            "recipes/rec-apps.rhai",
-            distro_builder::prebuilt::Family::DesktopApps,
-            &[("levitate", "desktop-apps-levitate.tar.gz"), ("acorn", "desktop-apps-acorn.tar.gz")],
-        ),
-    );
-    // The login screen (recipes/login-screen.rhai) and the XLibre display server
-    // (recipes/xlibre.rhai) are pinned the same way.
-    sweep.step(
-        "login-screen pins the current login-screen prebuilt keys",
-        prebuilt_pins(
-            &root,
-            "recipes/login-screen.rhai",
-            distro_builder::prebuilt::Family::LoginScreen,
-            &[("levitate", "login-screen-levitate.tar.gz"), ("acorn", "login-screen-acorn.tar.gz")],
-        ),
-    );
-    sweep.step(
-        "xlibre pins the current display-server prebuilt key",
-        prebuilt_pins(
-            &root,
-            "recipes/xlibre.rhai",
-            distro_builder::prebuilt::Family::DisplayServer,
-            &[("acorn", "display-server-acorn.tar.gz")],
-        ),
-    );
+    for &(name, recipe, family, assets) in PREBUILT_PINS {
+        sweep.step(name, prebuilt_pins(&root, recipe, family, assets));
+    }
     sweep.step("testing/gate.toml: every consumer follows its producer", crate::tasks::gate::check_matrix(&root));
     if let Some(note) = crate::tasks::gate::last_note() {
         sweep.note(&note);
@@ -220,10 +190,41 @@ impl Sweep {
     }
 }
 
+type PrebuiltPin = (&'static str, &'static str, distro_builder::prebuilt::Family, &'static [(&'static str, &'static str)]);
+
+/// The recipes that pin a prebuilt of ours, as the check names them: the step's name, the recipe,
+/// the prebuilt family, and each distro's asset. `check` and every image build read this one list.
+///
+/// The desktop apps the ISO installs through Recipe (rec-apps) come from a pinned prebuilt
+/// release; a pin behind the current tools/gui tree would silently ship older apps than the
+/// base-built ones. Publishing a new prebuilt and moving the pins is part of changing the apps
+/// (DSK2-01). The login screen (login-screen.rhai) and the XLibre display server (xlibre.rhai)
+/// are pinned the same way.
+pub const PREBUILT_PINS: &[PrebuiltPin] = &[
+    (
+        "rec-apps pins the current desktop-apps prebuilt keys",
+        "recipes/rec-apps.rhai",
+        distro_builder::prebuilt::Family::DesktopApps,
+        &[("levitate", "desktop-apps-levitate.tar.gz"), ("acorn", "desktop-apps-acorn.tar.gz")],
+    ),
+    (
+        "login-screen pins the current login-screen prebuilt keys",
+        "recipes/login-screen.rhai",
+        distro_builder::prebuilt::Family::LoginScreen,
+        &[("levitate", "login-screen-levitate.tar.gz"), ("acorn", "login-screen-acorn.tar.gz")],
+    ),
+    (
+        "xlibre pins the current display-server prebuilt key",
+        "recipes/xlibre.rhai",
+        distro_builder::prebuilt::Family::DisplayServer,
+        &[("acorn", "display-server-acorn.tar.gz")],
+    ),
+];
+
 /// `recipe` (a file under the repo root) must pin, per distro, the prebuilt release of
 /// `family` that the current tree keys to. The pin in each SOURCES url is
 /// `<family>-<key16>`, written before the distro's `asset` name.
-fn prebuilt_pins(
+pub fn prebuilt_pins(
     root: &Path,
     recipe: &str,
     family: distro_builder::prebuilt::Family,
@@ -232,8 +233,16 @@ fn prebuilt_pins(
     let text = std::fs::read_to_string(root.join(recipe)).with_context(|| format!("reading {recipe}"))?;
     let name = family.name();
     let prefix = format!("{name}-");
+    // Computing a key vendors a crate source closure, which is slow: one thread per distro.
+    let currents: Vec<Result<String>> = std::thread::scope(|scope| {
+        let keys: Vec<_> = assets
+            .iter()
+            .map(|(distro, _)| scope.spawn(|| distro_builder::prebuilt::key_for(root, family, distro, None).map(|k| k.short().to_string())))
+            .collect();
+        keys.into_iter().map(|key| key.join().unwrap_or_else(|_| Err(anyhow!("computing the key panicked")))).collect()
+    });
     let mut stale = Vec::new();
-    for (distro, asset) in assets {
+    for ((distro, asset), current) in assets.iter().zip(currents) {
         let at = text
             .find(asset)
             .with_context(|| format!("{recipe} has no {asset} source"))?;
@@ -245,9 +254,9 @@ fn prebuilt_pins(
         let pinned = before
             .get(key_at..key_at + 16)
             .with_context(|| format!("{recipe}'s {asset} source names no 16-digit key"))?;
-        let current = distro_builder::prebuilt::key_for(root, family, distro, None)?;
-        if pinned != current.short() {
-            stale.push(format!("{distro}: pinned {pinned}, current {}", current.short()));
+        let current = current?;
+        if pinned != current {
+            stale.push(format!("{distro}: pinned {pinned}, current {current}"));
         }
     }
     if stale.is_empty() {

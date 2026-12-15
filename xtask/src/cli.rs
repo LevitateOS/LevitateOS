@@ -220,6 +220,11 @@ pub enum Cmd {
     },
 
     /// Build a product ISO, a kernel, the rootfs source, or a product's EROFS images.
+    ///
+    /// Image builds (ISOs, erofs, container) refuse to start while anything is out of date: a
+    /// recipe pinning an old prebuilt, uncommitted changes, or a superproject or submodule that
+    /// is not the tip of its remote. The refusal lists every problem; a HEAD at a tag skips the
+    /// "is the tip" comparisons.
     Build {
         #[command(subcommand)]
         what: BuildCmd,

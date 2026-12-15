@@ -42,6 +42,7 @@ These rules apply to every directory and submodule, recursively, across Git repo
 - Build payload through its producers. Keep build commands explicit; scenario commands consume existing artifacts.
 - Use `.artifacts` for current outputs and tooling.
 - Every VM runs under libvirt: scenarios and `cargo xtask run` boot transient domains on the user session (`qemu:///session`), named `<distro>-<scenario>`, so they can be watched and managed in Cockpit (Virtual Machines). Do not start QEMU directly. Test LevitateOS and AcornOS both this way: `cargo xtask test all levitate` and `cargo xtask test all acorn`, plus `cargo xtask test other-root <distro>` for each.
+- No image build starts while anything is out of date. `cargo xtask build` (ISOs, erofs, container) refuses and lists what: recipes pinning old prebuilts, uncommitted changes, a superproject or submodule that is not the tip of its remote (a HEAD at a tag skips the tip comparisons, to rebuild a release). Fix the list; never work around it (no direct distro-builder call).
 - Reuse existing kernel artifacts during ordinary development. Rebuild kernels explicitly with `cargo xtask build kernel <distro>` (or `--all`).
 - Keep runtime checks that prevent invalid artifacts or destructive operations. Fail with useful errors.
 - For releases, produce reproducible artifacts and validate declared products, provenance, and relevant integration/e2e behavior. Development convenience is not release evidence.
