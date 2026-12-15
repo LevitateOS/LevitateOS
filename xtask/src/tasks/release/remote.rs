@@ -52,9 +52,9 @@ pub fn github_login() -> Result<String> {
     Ok(login)
 }
 
-/// Import a local OCI image layout archive once into Podman, push it to each of `destinations`,
-/// and return the registry digest of each push. Uses `podman` with a temporary authentication
-/// file.
+/// Copy a local OCI image layout archive to each of `destinations` with Skopeo, preserving the
+/// archive's manifest digest (Podman recompresses the uncompressed layer and changes it), and
+/// return the registry digest of each copy. Uses a temporary authentication file.
 pub fn push_oci_archive(
     archive: &Path,
     destinations: &[String],
@@ -63,38 +63,28 @@ pub fn push_oci_archive(
 ) -> Result<Vec<String>> {
     let archive_text = archive.to_string_lossy().into_owned();
     let source = format!("oci-archive:{archive_text}");
-    let scratch = tempfile::tempdir().context("creating a temporary folder for the image import")?;
-    let mut pull = vec!["pull".to_owned(), "-q".to_owned(), source];
-    if let Some(authfile) = authfile {
-        pull.insert(1, "--authfile".to_owned());
-        pull.insert(2, authfile.to_string_lossy().into_owned());
-    }
-    let pull_args: Vec<&str> = pull.iter().map(String::as_str).collect();
-    let image_id = exec("podman", &pull_args, None, seconds).context("importing the OCI archive into Podman")?;
-    let image_id = image_id.trim().lines().last().unwrap_or("").trim().to_owned();
-    ensure!(!image_id.is_empty(), "podman pull printed no image id for {}", archive.display());
+    let scratch = tempfile::tempdir().context("creating a temporary folder for the image copy")?;
     let mut digests = Vec::new();
     for (index, destination) in destinations.iter().enumerate() {
-        let local = format!("localhost/acornoci-release-{}-{index}", std::process::id());
-        exec("podman", &["tag", image_id.as_str(), local.as_str()], None, 60)
-            .context("tagging the imported image")?;
         let digestfile = scratch.path().join(format!("digest-{index}"));
-        let mut push = vec!["push".to_owned()];
+        let mut copy = vec![
+            "copy".to_owned(),
+            "--preserve-digests".to_owned(),
+            "--digestfile".to_owned(),
+            digestfile.to_string_lossy().into_owned(),
+        ];
         if let Some(authfile) = authfile {
-            push.push("--authfile".to_owned());
-            push.push(authfile.to_string_lossy().into_owned());
+            copy.push("--authfile".to_owned());
+            copy.push(authfile.to_string_lossy().into_owned());
         }
-        push.push("--digestfile".to_owned());
-        push.push(digestfile.to_string_lossy().into_owned());
-        push.push(local.clone());
-        push.push(format!("docker://{destination}"));
-        let push_args: Vec<&str> = push.iter().map(String::as_str).collect();
-        exec("podman", &push_args, None, seconds).with_context(|| format!("pushing {destination}"))?;
+        copy.push(source.clone());
+        copy.push(format!("docker://{destination}"));
+        let args: Vec<&str> = copy.iter().map(String::as_str).collect();
+        exec("skopeo", &args, None, seconds).with_context(|| format!("copying the image to {destination}"))?;
         let digest = fs::read_to_string(&digestfile)
             .with_context(|| format!("reading the pushed digest of {destination}"))?;
         let digest = digest.trim().to_owned();
-        ensure!(digest.starts_with("sha256:") && digest.len() == 71, "podman push wrote an invalid digest {digest:?}");
-        let _ = exec("podman", &["rmi", local.as_str()], None, 60);
+        ensure!(digest.starts_with("sha256:") && digest.len() == 71, "skopeo copy wrote an invalid digest {digest:?}");
         digests.push(digest);
     }
     Ok(digests)
