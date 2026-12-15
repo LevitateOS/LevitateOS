@@ -434,7 +434,7 @@ fn site(args: &[String]) -> Result<()> {
         let size = fs::metadata(&file).with_context(|| format!("reading {}", file.display()))?.len();
         parts.push(json!({ "name": name, "size": size }));
     }
-    let entry = json!({
+    let mut entry = json!({
         "version": version,
         "serial": serial,
         "date": field("date")?,
@@ -442,6 +442,14 @@ fn site(args: &[String]) -> Result<()> {
         "notes": field("notes")?,
         "parts": parts,
     });
+    // When the release folder also carries the AcornOCI image archive, its signed manifest entry
+    // becomes the website's container release (the AcornOS release it is built with).
+    if let Some(container) = manifest.get("container") {
+        entry
+            .as_object_mut()
+            .context("release entry is not an object")?
+            .insert("container".into(), container.clone());
+    }
 
     // The evidence: every successful scenario run whose inputs lead back to this build.
     let notes_path = root.join(SITE_NOTES).join(format!("{os}-{version}.json"));
