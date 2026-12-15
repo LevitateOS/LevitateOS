@@ -206,7 +206,7 @@ pub fn declared_packages(text: &str) -> Result<Option<PackageSeeds>> {
     if !by_libc {
         return Ok(Some(PackageSeeds::default()));
     }
-    let field = |key: &str| -> Vec<String> {
+    let field = |key: &str| -> Option<Vec<String>> {
         let pattern = format!("{key}:");
         let mut from = 0;
         while let Some(i) = body[from..].find(&pattern).map(|i| i + from) {
@@ -214,24 +214,25 @@ pub fn declared_packages(text: &str) -> Result<Option<PackageSeeds>> {
             if boundary {
                 let after = &body[i + pattern.len()..];
                 if let (Some(open), Some(close)) = (after.find('['), after.find(']')) {
-                    return quoted(&after[open..close]);
+                    return Some(quoted(&after[open..close]));
                 }
             }
             from = i + pattern.len();
         }
-        Vec::new()
+        None
     };
     let mut by_os = BTreeMap::new();
     for os in ["levitateos", "acornos", "emberos"] {
-        let list = field(os);
-        if !list.is_empty() {
+        // An empty override (`emberos: []`) is an override too: that system takes
+        // no seeds from this group, rather than falling back to the C library's.
+        if let Some(list) = field(os) {
             by_os.insert(os.to_string(), list);
         }
     }
     Ok(Some(PackageSeeds {
-        glibc: field("glibc"),
-        musl: field("musl"),
-        glibc_i686: field("glibc_i686"),
+        glibc: field("glibc").unwrap_or_default(),
+        musl: field("musl").unwrap_or_default(),
+        glibc_i686: field("glibc_i686").unwrap_or_default(),
         by_os,
         by_libc,
     }))
