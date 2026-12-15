@@ -513,11 +513,11 @@ That means about 9 new screenshots and 8 to 10 photos, replacing the 24 we have.
 
 ---
 
-# 14. Why there are two copies (proposed 15 December 2026, not on the site yet)
+# 14. Why there are two copies (live since 15 December 2026)
 
 > Replaces the words of the LevitateOS section "Make the change you've been putting off". The steps and the picture stay.
 
-## Your agent runs the computer. You can always go back.
+## Your agent runs the computer. You can go back.
 
 On LevitateOS you can hand the whole job to an AI agent: installing, updating, configuring, as administrator. One day it will get something wrong.
 
