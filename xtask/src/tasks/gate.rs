@@ -32,9 +32,19 @@ records), quick checks (cargo xtask check, cargo xtask check tui, cargo deny che
 advisories), Recipe e2e (tools/recipe with --features test-hooks; needs RECIPE_GINUX,
 RECIPE_IMAGE and RECIPE_IMAGE_LAYOUT from `recipe runtime stage`; the timers read them from
 ~/.config/levitate-gate/env), then for each distro
-(default: all) the level's products (cargo xtask build) and its cells (cargo xtask test), in
-the order of testing/gate.toml. A failed step does not stop the others. --max-hours N starts
-no new product or cell after N hours; what is left is not-run and the report is not a pass.
+(default: all) the level's products (cargo xtask build) and its cells (cargo xtask test): the
+cells testing/gate.toml marks `early`, then the others, each in file order. Products and cells
+run without the RECIPE_* and GINUX_* variables of the Recipe e2e step, so a product gets the
+same key as in a build by hand. A failed step does not stop the others.
+A product is not built again when its newest successful run was built by a gate run of this
+checkout, in a clean tree, from HEAD or from an ancestor that differs from HEAD only in test
+code (testing/install-tests, testing/gate.toml, xtask/src/tasks/gate.rs, xtask/src/tasks/tui/),
+and its files are still the ones that run recorded; the report names the commit it was built
+from. The rule that every repository is at its remote's tip holds for it as for a build. A cell
+whose newest finished run with the same mode, flavour and driver passed for the same inputs is
+`cached`; cargo xtask reset DISTRO forgets those results.
+--max-hours N starts no new product or cell after N hours; what is left is not-run and the
+report is not a pass.
 --kind relock is taken only when nothing changed in the kernel, the installer apps or the
 desktop inputs since the commit the published channel's `verification` names; otherwise the
 run is full and says why (--force-kind REASON keeps relock, recorded in the report).
@@ -52,10 +62,11 @@ status prints the newest report: its commit, what did not pass with its evidence
 the command that reruns it.
 check is release publish's gate step without publishing. The report is the newest release-level
 report that ran DISTRO (with --dir, the one whose release product built that ISO); it must be
-finished, not cut for DISTRO, from a clean tree whose commit is release.json's source.commit,
-with every step passed (the gate's own recorded skips aside), every product of DISTRO passed,
-and exactly the release level's cells of DISTRO, each pass or cached. Then the hardware
-records its kind needs (testing/hardware/machines.toml,
+finished, not cut for DISTRO, from a clean tree whose commit is release.json's source.commit
+(or, for a reused release product, a later commit that differs from it only in test code,
+worked out again from git), with every step passed (the gate's own recorded skips aside),
+every product of DISTRO passed, and exactly the release level's cells of DISTRO, each pass or
+cached. Then the hardware records its kind needs (testing/hardware/machines.toml,
 testing/verification/hardware/<os>-<version>/<machine>.md). It refuses while a gate run holds
 the lock.
 record copies a report's summary per distro into testing/verification/gate/<os>-<version>.json.
@@ -103,6 +114,28 @@ const RECIPE_ENV_OPTIONAL: &[&str] = &["RECIPE_GINUX_STATE_ROOT", "RECIPE_GINUX_
 /// Steps the gate itself records as skipped (parts of topic 21 not built yet). Any other
 /// skipped or failed step stops a publish.
 const ALLOWED_SKIPS: &[&str] = &["host checks", "desktop-apps stories"];
+/// What may differ between the commit a product was built from and the commit a gate run checks
+/// with that product: nothing here reaches a product. The builder's inputs are the part keys of
+/// distro/builder/src/parts.rs (`system_inputs`, `overlay_inputs`), and none of them covers
+/// these paths: the folders and root files of `system_sources_digest`, and the crates the
+/// builder and the shipped tools compile from, which do not include install-tests or xtask.
+/// `xtask/src/tasks/gate.rs` does choose how a product is built, so a product is reused only
+/// when [`build_rule`] is the one it was built by. A path that ends in `/` is a folder; any
+/// other must match whole, so a submodule counts only as its pointer. Add a path only with the
+/// same proof.
+const TEST_ONLY: &[&str] = &[
+    "testing/install-tests",
+    "testing/gate.toml",
+    "xtask/src/tasks/gate.rs",
+    "xtask/src/tasks/tui/",
+];
+/// The variables of the Recipe e2e step start with these ([`RECIPE_ENV`] and the others
+/// `recipe runtime stage` prints). Products and cells start without them: the builder puts the
+/// text of RECIPE_IMAGE and RECIPE_MINIMAL_IMAGE into a part's key, and without them it takes
+/// the images `tools/recipe/bootstrap/` pins.
+const E2E_ENV_PREFIXES: &[&str] = &["RECIPE_", "GINUX_"];
+/// Not removed: how long a Recipe run of the builder may be silent. It changes no key.
+const E2E_ENV_KEPT: &str = "RECIPE_OUTPUT_TIMEOUT_SECS";
 /// Set by a `--scheduled` run for the gate it starts after updating the worktree: that
 /// parent holds the lock, and passes it as descriptor [`PASSED_LOCK_FD`]; this variable names
 /// the number. The variable alone is no evidence (see [`inherited_lock`]).
@@ -218,6 +251,9 @@ struct CellFile {
     flavour: Option<String>,
     driver: Option<String>,
     distro: Option<Vec<String>>,
+    /// Run before every cell without the mark. Missing in matrices older than the mark.
+    #[serde(default)]
+    early: bool,
 }
 
 /// Step 4: what the Recipe e2e run builds and runs.
@@ -244,6 +280,7 @@ struct Cell {
     flavour: Flavour,
     driver: InstallDriver,
     distros: Option<Vec<String>>,
+    early: bool,
 }
 
 impl Cell {
@@ -277,7 +314,7 @@ impl Cell {
     }
 }
 
-/// One level, with the levels it extends folded in.
+/// One level, with the levels it extends folded in, its cells in the order they run.
 struct Level {
     name: String,
     products: Vec<ProductId>,
@@ -318,13 +355,18 @@ fn load_matrix(root: &Path) -> Result<Matrix> {
     parse_matrix(root, &text)
 }
 
+/// Whether `text` is a full object name, which git takes as nothing else.
+fn is_commit(text: &str) -> bool {
+    text.len() == 40 && text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
 /// The matrix as the report's `commit` had it: what that run actually built and ran. Reading
 /// the publishing checkout's copy would compare a report with a matrix it never saw.
 fn load_matrix_at(root: &Path, commit: &str) -> Result<Matrix> {
     // The report names a full object name; anything else (`-x`, a branch, `?`) is not a commit
     // this function can safely hand to git.
     ensure!(
-        commit.len() == 40 && commit.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
+        is_commit(commit),
         "the report names '{commit}' as its commit, which is not a 40-character lowercase hex object name; a gate \
          report carries the full commit"
     );
@@ -456,9 +498,12 @@ fn parse_matrix(root: &Path, text: &str) -> Result<Matrix> {
                     flavour,
                     driver,
                     distros: cell.distro.clone(),
+                    early: cell.early,
                 });
             }
         }
+        // The early cells first; both groups keep the file's order.
+        cells.sort_by_key(|cell| !cell.early);
         levels.push(Level {
             name: name.clone(),
             products,
@@ -524,6 +569,16 @@ pub fn check_matrix(root: &Path) -> Result<()> {
                 }
             );
             match level.cells[index + 1..].iter().find(|p| produces(p, cell, &distros)) {
+                Some(later) if cell.early && !later.early => problems.push(format!(
+                    "level {}: {} on line {} is marked early and runs before its producer, install on line {}, which is \
+                     not; mark line {} early too, or take the mark off line {}",
+                    level.name,
+                    cell.label(),
+                    cell.line,
+                    later.line,
+                    later.line,
+                    cell.line
+                )),
                 Some(later) => problems.push(format!(
                     "level {}: {} on line {} comes before its producer, install on line {}; move line {} above line {}",
                     level.name,
@@ -853,6 +908,20 @@ fn xtask(root: &Path) -> Result<Command> {
     Ok(command)
 }
 
+/// [`xtask`] without the variables of the Recipe e2e step, for products and cells. A cell builds
+/// too (busybox-reproducible runs the builder's busybox recipe), and neither the part key nor a
+/// cell's fingerprint says which environment it ran in, so both run as they do by hand.
+fn xtask_without_e2e_env(root: &Path) -> Result<Command> {
+    let mut command = xtask(root)?;
+    for (name, _) in std::env::vars_os() {
+        let text = name.to_string_lossy();
+        if text != E2E_ENV_KEPT && E2E_ENV_PREFIXES.iter().any(|p| text.starts_with(p)) {
+            command.env_remove(&name);
+        }
+    }
+    Ok(command)
+}
+
 struct RunArgs {
     level: String,
     kind: String,
@@ -1102,12 +1171,24 @@ fn gate_run(args: &[String]) -> Result<()> {
                 continue;
             }
             let log = report.logs().join(format!("build-{distro}-{name}.log"));
-            let mut command = xtask(&root)?;
-            command.args(["build", name, distro]);
-            let entry = match logged(command, &log) {
-                Ok(()) => product_entry(&root, distro, product, &log),
-                Err(e) => {
-                    json!({ "distro": distro, "product": name, "status": "fail", "detail": format!("{e:#}"), "log": log })
+            let entry = match reusable_product(&root, distro, product, &commit) {
+                // `cargo xtask build` refuses while a repository is not at its remote's tip;
+                // taking an earlier build is refused for the same reasons.
+                Ok(entry) => match crate::tasks::fresh::require_current(&root) {
+                    Ok(()) => {
+                        eprintln!(
+                            "[info] {distro}: {name} {}",
+                            entry["detail"].as_str().unwrap_or_default()
+                        );
+                        entry
+                    }
+                    Err(e) => {
+                        json!({ "distro": distro, "product": name, "status": "fail", "detail": format!("{e:#}") })
+                    }
+                },
+                Err(why) => {
+                    eprintln!("[info] {distro}: building {name}: {why:#}");
+                    build_product(&root, distro, product, &log)
                 }
             };
             if product == ProductId::Release && entry["status"] == "pass" {
@@ -1324,6 +1405,204 @@ fn recipe_e2e(root: &Path, step: &RecipeStep, log: &Path) -> Result<()> {
     result
 }
 
+/// HEAD when the tree, submodules included, has no uncommitted change; None when it has.
+fn clean_commit(root: &Path) -> Result<Option<String>> {
+    let status = git(root, &["status", "--porcelain", "--ignore-submodules=none"])?;
+    Ok(if status.is_empty() {
+        Some(git(root, &["rev-parse", "HEAD"])?)
+    } else {
+        None
+    })
+}
+
+/// Ok when `built` is `checked` or an ancestor of it and every path that differs between them
+/// is in [`TEST_ONLY`]; the error says why not. Read from git each time, never from a report.
+fn only_tests_changed(root: &Path, built: &str, checked: &str) -> Result<()> {
+    for commit in [built, checked] {
+        ensure!(is_commit(commit), "'{commit}' is not a 40-character lowercase hex commit");
+    }
+    if built == checked {
+        return Ok(());
+    }
+    git(root, &["merge-base", "--is-ancestor", built, checked])
+        .map_err(|_| anyhow::anyhow!("{built} is not an ancestor of {checked} in this checkout (git fetch, if it lacks one of them)"))?;
+    let changed = git(
+        root,
+        &["diff-tree", "-r", "-z", "--name-only", "--no-renames", "--ignore-submodules=none", built, checked],
+    )?;
+    let others: Vec<&str> = changed
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .filter(|path| {
+            !TEST_ONLY
+                .iter()
+                .any(|t| if t.ends_with('/') { path.starts_with(t) } else { path == t })
+        })
+        .collect();
+    ensure!(
+        others.is_empty(),
+        "{} of the paths that differ between {built} and {checked} are not test code: {}",
+        others.len(),
+        others.iter().take(8).copied().collect::<Vec<_>>().join(", ")
+    );
+    Ok(())
+}
+
+/// How [`build_product`] builds a product, as text. A report records it, and a product built
+/// another way is not reused. It covers the command and the LEVITATE_* variables the builder
+/// can read (the Secure Boot key, the licence and loader overrides) with the contents of the
+/// files they name, those as a digest.
+fn build_rule(args: &[&str]) -> String {
+    let mut variables: Vec<String> = std::env::vars_os()
+        .map(|(name, value)| (name.to_string_lossy().into_owned(), value))
+        .filter(|(name, _)| {
+            name.starts_with("LEVITATE_") && !name.starts_with("LEVITATE_GATE_") && !name.starts_with("LEVITATE_RELEASE_")
+        })
+        .map(|(name, value)| {
+            let path = Path::new(&value);
+            let content = match path.is_file().then(|| sha256_file(path)) {
+                None => String::new(),
+                Some(Ok(sha)) => sha,
+                // Never equal to a recorded one, so the product is built again.
+                Some(Err(e)) => format!("unreadable at {}: {e:#}", utc_now()),
+            };
+            format!("{name}={};{content}", value.to_string_lossy())
+        })
+        .collect();
+    variables.sort();
+    let digest: String = Sha256::digest(variables.join("\0").as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    format!(
+        "cargo xtask {}; without {} but {E2E_ENV_KEPT}; LEVITATE_* {digest}",
+        args.join(" "),
+        E2E_ENV_PREFIXES.join("*, ") + "*"
+    )
+}
+
+/// The SHA-256 of every file under a product's run directory, and where its links point. A link
+/// must lead somewhere: the scenarios read the rootfs and the overlay through them.
+fn product_files(dir: &Path) -> Result<Value> {
+    use std::os::unix::fs::MetadataExt;
+    let mut files = BTreeMap::new();
+    // The run directory holds hard links to the same images; each is read once.
+    let mut known: BTreeMap<(u64, u64), String> = BTreeMap::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(folder) = pending.pop() {
+        for entry in fs::read_dir(&folder).with_context(|| format!("reading {}", folder.display()))? {
+            let path = entry?.path();
+            let meta = fs::symlink_metadata(&path)?;
+            let content = if meta.is_dir() {
+                pending.push(path);
+                continue;
+            } else if meta.is_symlink() {
+                ensure!(path.exists(), "{} leads nowhere", path.display());
+                format!("-> {}", fs::read_link(&path)?.display())
+            } else {
+                let id = (meta.dev(), meta.ino());
+                match known.get(&id) {
+                    Some(sha) => sha.clone(),
+                    None => {
+                        let sha = sha256_file(&path)?;
+                        known.insert(id, sha.clone());
+                        sha
+                    }
+                }
+            };
+            let name = path.strip_prefix(dir).unwrap_or(&path).display().to_string();
+            files.insert(name, content);
+        }
+    }
+    Ok(json!(files))
+}
+
+/// Build `product` and describe the run it left. When the tree was clean at one commit before
+/// and after the build, the entry also records what [`reusable_product`] needs: that commit
+/// (only the release product's own files name one), how it was built, and its files.
+fn build_product(root: &Path, distro: &str, product: ProductId, log: &Path) -> Value {
+    let name = product.name();
+    let args = ["build", name, distro];
+    let before = clean_commit(root);
+    let built = xtask_without_e2e_env(root).and_then(|mut command| {
+        command.args(args);
+        logged(command, log)
+    });
+    if let Err(e) = built {
+        return json!({ "distro": distro, "product": name, "status": "fail", "detail": format!("{e:#}"), "log": log });
+    }
+    let mut entry = product_entry(root, distro, product, log);
+    if entry["status"] == "pass"
+        && let (Ok(Some(before)), Ok(Some(after))) = (before, clean_commit(root))
+        && before == after
+    {
+        match product_files(Path::new(entry["run"].as_str().unwrap_or_default())) {
+            Ok(files) => {
+                entry["source_commit"] = json!(before);
+                entry["build"] = json!(build_rule(&args));
+                entry["files"] = files;
+            }
+            Err(e) => eprintln!("[warn] {distro}: {name} cannot be reused by a later run: {e:#}"),
+        }
+    }
+    entry
+}
+
+/// The newest successful run of `product`, as a report entry, when it may stand for a build of
+/// the clean HEAD `commit` ([`only_tests_changed`]); the error says why it has to be built.
+fn reusable_product(root: &Path, distro: &str, product: ProductId, commit: &str) -> Result<Value> {
+    let name = product.name();
+    ensure!(
+        clean_commit(root)?.as_deref() == Some(commit),
+        "the tree has uncommitted changes"
+    );
+    // The newest one only: it is the one the cells take.
+    let (dir, _) = runs::latest_success(&runs::release_dir(root, distro, product))?
+        .context("it has no successful build here")?;
+    let recorded = report_ids()?
+        .iter()
+        .filter_map(|id| read_report(id).ok())
+        .find_map(|report| {
+            report["products"]
+                .as_array()?
+                .iter()
+                .find(|p| {
+                    p["distro"] == distro
+                        && p["product"] == name
+                        && p["status"] == "pass"
+                        && p["run"].as_str().map(Path::new) == Some(&dir)
+                        && p["source_commit"].is_string()
+                })
+                .cloned()
+        })
+        .with_context(|| format!("no gate report records the commit its newest build {} was made from", dir.display()))?;
+    let built = recorded["source_commit"].as_str().unwrap_or_default().to_owned();
+    ensure!(
+        recorded["build"] == build_rule(&["build", name, distro]),
+        "{} was built another way ({})",
+        dir.display(),
+        recorded["build"].as_str().unwrap_or("not recorded")
+    );
+    only_tests_changed(root, &built, commit)?;
+    if product == ProductId::Release {
+        let manifest: Value = serde_json::from_slice(&fs::read(dir.join("release.json"))?)?;
+        ensure!(
+            manifest["source"]["commit"] == built.as_str() && manifest["source"]["dirty"] == false,
+            "the release.json in {} does not name the clean commit {built}",
+            dir.display()
+        );
+    }
+    ensure!(
+        product_files(&dir)? == recorded["files"],
+        "the files in {} are not the ones its build left",
+        dir.display()
+    );
+    let mut entry = recorded;
+    entry["reused"] = json!(true);
+    entry["detail"] = json!(format!("reused: built from {built}, run {}", dir.display()));
+    Ok(entry)
+}
+
 /// The newest successful run of `product`, as a report entry.
 fn product_entry(root: &Path, distro: &str, product: ProductId, log: &Path) -> Value {
     let name = product.name();
@@ -1379,7 +1658,8 @@ fn cell_json(
     })
 }
 
-/// Step 6, one cell: `cargo xtask test … --json`, then the run it left.
+/// Step 6, one cell: `cargo xtask test … --json`, then the run its result came from: the one it
+/// made, or the earlier one it names for a cached result.
 fn run_cell(root: &Path, distro: &str, cell: &Cell, logs: &Path) -> Result<Value> {
     let log = logs.join(format!(
         "cell-{distro}-{}-{}-{}-{}-line{}.log",
@@ -1389,7 +1669,7 @@ fn run_cell(root: &Path, distro: &str, cell: &Cell, logs: &Path) -> Result<Value
         cell.driver,
         cell.line
     ));
-    let mut command = xtask(root)?;
+    let mut command = xtask_without_e2e_env(root)?;
     command.args([
         "test",
         cell.scenario.key(),
@@ -1432,19 +1712,46 @@ fn run_cell(root: &Path, distro: &str, cell: &Cell, logs: &Path) -> Result<Value
         summary["detail"].as_str().map(str::to_owned),
         Some(&log),
     );
-    if matches!(status.as_str(), "pass" | "cached" | "fail")
-        && let Ok(list) = runs::list(&runs::scenario_dir(root, distro, cell.scenario))
-        && let Some(run) = list
-            .into_iter()
-            .find(|r| matches!(&r.manifest, Ok(m) if m.status != RunStatus::Building))
-        && let Ok(manifest) = &run.manifest
-    {
-        entry["run"] = json!(run.dir);
-        entry["fingerprint"] = json!(manifest.fingerprint);
-        entry["evidence"] = json!(manifest.evidence);
+    if let Some(dir) = summary["run"].as_str() {
+        entry["run"] = json!(dir);
+        match runs::read(Path::new(dir)) {
+            Ok(manifest) => {
+                entry["fingerprint"] = json!(manifest.fingerprint);
+                entry["evidence"] = json!(manifest.evidence);
+            }
+            Err(why) => entry["detail"] = json!(why),
+        }
     }
+    // A pass counts only with the record of a passing run of this very cell.
+    if PASSED.contains(&status.as_str())
+        && let Err(e) = passing_run(cell, summary["run"].as_str())
+    {
+        entry["status"] = json!("fail");
+        entry["detail"] = json!(format!("{e:#}"));
+    }
+    let status = entry["status"].as_str().unwrap_or("fail");
     eprintln!("[{status}] {distro}: {}", cell.label());
     Ok(entry)
+}
+
+/// Ok when `run` is the record of a passing run of `cell`'s scenario, mode, flavour and driver.
+fn passing_run(cell: &Cell, run: Option<&str>) -> Result<()> {
+    let run = run.context("cargo xtask test said it passed and named no run")?;
+    let manifest = runs::read(Path::new(run)).map_err(anyhow::Error::msg)?;
+    // A run of an ISO records the ISO's flavour.
+    let iso = cell.scenario.input_for(cell.flavour).iso;
+    let flavour = iso.map_or(cell.flavour, ProductId::flavour);
+    ensure!(
+        manifest.status == RunStatus::Success
+            && manifest.target_name == cell.scenario.key()
+            && manifest.install_mode == Some(cell.mode.to_string())
+            && manifest.flavour == Some(flavour)
+            && (cell.scenario != ScenarioId::Install
+                || manifest.driver.unwrap_or_default() == cell.driver),
+        "cargo xtask test said it passed, but the run it names, {run}, is not a passing run of {}",
+        cell.label()
+    );
+    Ok(())
 }
 
 /// Whether the release's base carries recab: an update then delivers it to both roots.
@@ -1994,16 +2301,38 @@ pub fn publish_check(
     )?;
     let source_commit = manifest["source"]["commit"].as_str().unwrap_or_default();
     ensure!(
-        !source_commit.is_empty() && report["commit"].as_str() == Some(source_commit),
-        "Report {id} checked commit {}, but this release was built from {}; run `{rerun}` on that commit \
+        !source_commit.is_empty(),
+        "The release in {} was built from an unknown commit (release.json has no source.commit); run `{rerun}` \
          {override_hint}.",
-        report["commit"].as_str().unwrap_or("?"),
-        if source_commit.is_empty() {
-            "an unknown commit (release.json has no source.commit)"
-        } else {
-            source_commit
-        }
+        release_dir.display()
     );
+    // A reused release product: the report says what it was built from, and git says whether
+    // only test code changed up to the commit the report checked.
+    if source_commit != commit {
+        ensure!(
+            product["source_commit"].as_str() == Some(source_commit),
+            "Report {id} checked commit {commit}, but this release was built from {source_commit}; run `{rerun}` on \
+             that commit {override_hint}."
+        );
+        only_tests_changed(root, source_commit, &commit).map_err(|e| {
+            anyhow::anyhow!(
+                "Report {id} checked commit {commit} with a release built from {source_commit}, and that does not \
+                 hold: {e:#}. Run `{rerun}` again {override_hint}."
+            )
+        })?;
+    }
+    // The test products may be reused as well; the cells ran on them.
+    for entry in report["products"].as_array().into_iter().flatten().filter(|p| p["distro"] == distro) {
+        let built = entry["source_commit"].as_str();
+        if built.is_some() || entry["reused"] == true {
+            only_tests_changed(root, built.unwrap_or_default(), &commit).map_err(|e| {
+                refuse(format!(
+                    "its product {} was not built from the code it checked: {e:#}",
+                    entry["product"].as_str().unwrap_or("?")
+                ))
+            })?;
+        }
+    }
     let version = manifest["version"]
         .as_str()
         .context("release.json has no version")?
@@ -2013,8 +2342,14 @@ pub fn publish_check(
     // load_matrix_at.
     hardware_check(root, distro, &version, &kind)?;
 
-    let verification =
-        json!({ "gate": "pass", "kind": kind, "report": id, "commit": report["commit"] });
+    // `commit` is what the release was built from: the commit publish tags, and the one
+    // `decide_kind` compares the next release's kernel and desktop inputs with. `tested_commit`
+    // is there only when the gate ran later test code against the same build.
+    let mut verification =
+        json!({ "gate": "pass", "kind": kind, "report": id, "commit": source_commit });
+    if source_commit != commit {
+        verification["tested_commit"] = json!(commit);
+    }
     Ok((Some(release_dir), verification))
 }
 
@@ -2301,6 +2636,8 @@ fn record(id: &str) -> Result<()> {
             "level": report["level"],
             "kind": report["kind"],
             "commit": report["commit"],
+            // What the ISO was built from; another commit than `commit` when it was reused.
+            "source_commit": product["source_commit"],
             "dirty": report["dirty"],
             "finished": report["finished"],
             "passed": report["passed"],

@@ -204,15 +204,20 @@ Publish's first step, `gate`, publishes only what the local gate passed. Without
 `--dir` it takes the newest release-level gate report that ran the distro
 (under `~/.local/state/levitate-gate/reports/`) and publishes that report's
 release folder after checking the ISO's sha256 again; with `--dir` the ISO must
-be one a release-level report built. The report must be finished, not cut for
-the distro, from a clean tree whose commit is `release.json`'s
-`source.commit`, with every step and product passed and exactly the release
-level's cells of `testing/gate.toml`, each pass or cached. Its kind sets the
+be one a release-level report built or reused. The report must be finished, not
+cut for the distro, from a clean tree, with every step and product passed and
+exactly the release level's cells of `testing/gate.toml`, each pass or cached.
+Its commit must be `release.json`'s `source.commit`, or a later one that
+differs from it only in test code: the gate then reused the product instead of
+building it again, and `cargo xtask gate --help` has the rule, which publish
+works out again from git. Its kind sets the
 hardware records needed in `testing/verification/hardware/<os>-<version>/`
 (every required machine for `full`, one with the "Boot and login" lines for
 `relock`; `cargo xtask gate record-hardware`). The step prints the report id,
 commit and date, refuses while a gate run is going on, and writes
-`verification` {gate, kind, report, commit} into the signed `release.json`.
+`verification` {gate, kind, report, commit} into the signed `release.json`
+(`commit` is what the release was built from; a `tested_commit` follows when
+the report checked a later one).
 `--allow-unverified "<reason>"` publishes without the gate and writes
 `{gate: overridden, reason, report: null}` instead; with `--prepare` and
 `--signatures` give it, and the same `--dir`, to both runs.

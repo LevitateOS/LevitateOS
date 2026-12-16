@@ -81,7 +81,9 @@ cargo xtask release publish <distro>
 Its first step, `gate`, publishes only a release folder a clean, finished
 release-level report of the local gate (`cargo xtask gate run --level release`)
 built and passed, with the hardware records its kind needs, and writes
-`verification` {gate, kind, report, commit} into the signed manifest;
+`verification` {gate, kind, report, commit} into the signed manifest (and
+`tested_commit`, when the report checked a later commit that differs only in
+test code);
 `--allow-unverified "<reason>"` publishes without it and records the reason
 there (docs/production-readiness-designs/21-testing-and-ci.md, part 4). It
 then checks the release's provenance and serial, signs with the owner's key

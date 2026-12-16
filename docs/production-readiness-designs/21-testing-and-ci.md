@@ -151,16 +151,16 @@ No `cargo test` step and no root job are added to CI. The CLI suites and root su
 2. Quick checks: `cargo xtask check`, `cargo xtask check tui`, `cargo deny check licenses advisories`.
 3. Host checks: the `host-tools` scenario (1b) and `cargo xtask check privileged` (1c).
 4. Recipe e2e with Ginux (`tools/recipe`, `cargo test --release --features test-hooks --test e2e --test library_backend --test image_producer`; the feature carries the hooks the `system_journal` cases need, `tests/e2e.rs`), with the Ginux tools, image and sudoers rule the host already has. If they are missing, the step fails and names `recipe runtime stage`.
-5. Product builds: `cargo xtask build release <distro>` and the test products the matrix names (with `11-live-media-hardening`, this includes `test-release`).
-6. The scenario cells of the matrix, in file order, each through the existing `install_tests::scenarios::run` with its mode, flavour and driver.
+5. Product builds: `cargo xtask build release <distro>` and the test products the matrix names (with `11-live-media-hardening`, this includes `test-release`). They start without the `RECIPE_*` and `GINUX_*` variables of step 4, so they have the part keys of an ordinary build. A product an earlier gate run built is reused when only test code changed since; `cargo xtask gate --help` has the rule.
+6. The scenario cells of the matrix, those marked `early = true` first and otherwise in file order, each through the existing `install_tests::scenarios::run` with its mode, flavour and driver.
 7. desktop-apps stories against stand-ins (the same commands as the CI job, built against the host's Qt).
 
 A failed step does not stop the others, except that a scenario whose input did not get made is "missing", as `Outcome::Missing` already works (`scenarios/mod.rs:155-160`).
 
-**The matrix**, committed as `testing/gate.toml`. Cells run in file order. Every consumer comes after the producer of its input: an installed-system cell after an `install` cell with the same mode, flavour and (when it asks for one) driver. `cargo xtask check` parses the file and fails when a consumer has no producer above it, naming both lines.
+**The matrix**, committed as `testing/gate.toml`. Cells marked `early = true` run first, then the others; both in file order. Every consumer comes after the producer of its input: an installed-system cell after an `install` cell with the same mode, flavour and (when it asks for one) driver. `cargo xtask check` parses the file and fails when a consumer has no producer above it, naming both lines.
 
 ```toml
-# What the gate runs. Cells run in this order; a consumer follows its producer.
+# What the gate runs. Cells marked early run first, the rest in this order; a consumer follows its producer.
 [levels.nightly]
 products = ["test-live-ssh", "test-install-base", "release", "test-release"]
 cells = [
@@ -224,7 +224,7 @@ Other topics add their scenarios here. The gate needs no code change for that.
 }
 ```
 
-Statuses are the scenario harness's own: pass, cached, fail, missing, not-run, skipped. `cached` counts as pass only when the fingerprint matches, which the harness already checks.
+Statuses are the scenario harness's own: pass, cached, fail, missing, not-run, skipped. `cached` counts as pass only when the newest finished run of the same scenario, mode, flavour and driver passed with the same fingerprint, which the harness checks; the cell names that run.
 
 `facts.recab_on_updated_disk` is filled when the `update` cell of `03` has run: it compares `recab --version` in both roots of the updated disk with the release's own recab. Until `14` (D9) moves recab into the base, it reads "1.0 binary kept"; after, it must read "release binary in both roots", and the update cell fails otherwise. So the gate shows, per release, whether an update delivered recab.
 
@@ -313,7 +313,7 @@ The scenario fails with the step, the missing process and the screenshot path. A
 - The gate decides `kind` from facts, not only from what the owner types. `--kind relock` is accepted only when, against the commit recorded in the last published `release.json` `verification` block, the kernel version is the same and nothing changed under the installer and desktop inputs (`tools/tui`, `tools/recpart`, `tools/recstrap`, `tools/reclogin`, `tools/gui`, the desktop recipes and the desktop lock). Otherwise the gate says which path changed and runs as `full`. When the last published release has no `verification` block (1.0), the first release is `full`. Override: `--kind relock --force-kind "<reason>"`, recorded in the report.
 - If the folder is gone (retention removed it), publish says so and names the rerun: "The release folder of report … was removed by run retention; run `cargo xtask gate run --level release levitate` again."
 - On failure it prints what is missing: "No release-level gate report covers this ISO (sha256 …). Run `cargo xtask gate run --level release levitate` on a clean tree, then publish." Or: "session (ab, desktop) failed in report …: <evidence>." Or: "No hardware record for LevitateOS 1.1 on intel-laptop; fill testing/hardware/checklist.md and run `cargo xtask gate record-hardware`."
-- Override: `--allow-unverified "<reason>"`. It prints a warning and writes into the signed `release.json`: `"verification": { "gate": "overridden", "reason": "…", "report": null }`. Without the override it writes `"verification": { "gate": "pass", "kind": "full", "report": "<report id>", "commit": "<40 hex>" }`. recupdate does not use `deny_unknown_fields` (no match in `tools/recupdate/src`), so 1.0 systems read the manifest unchanged. `02-release-key-and-channel-trust` (OS-29 provenance) may fold this field into its provenance block.
+- Override: `--allow-unverified "<reason>"`. It prints a warning and writes into the signed `release.json`: `"verification": { "gate": "overridden", "reason": "…", "report": null }`. Without the override it writes `"verification": { "gate": "pass", "kind": "full", "report": "<report id>", "commit": "<40 hex>" }`, where `commit` is the one the release was built from; a `tested_commit` follows when the gate reused the release for a later commit that differs only in test code. recupdate does not use `deny_unknown_fields` (no match in `tools/recupdate/src`), so 1.0 systems read the manifest unchanged. `02-release-key-and-channel-trust` (OS-29 provenance) may fold this field into its provenance block.
 - An urgent security release takes the `relock` path: VM gate plus one machine. If even one machine cannot be reached in time, `--allow-unverified "security fix for CVE-…; hardware line to follow"` publishes, and the manifest says so.
 
 `cargo xtask release recipe --publish` gets the same kind of check. It requires a gate report (any level) with the Recipe e2e step passing for the same Recipe commit, plus the standalone scenarios of `08-standalone-recipe-distribution` (its D10). Override: `--allow-untested "<reason>"`, recorded in that design's `provenance.json`.

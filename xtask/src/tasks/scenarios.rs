@@ -4,7 +4,7 @@
 
 use anyhow::{Context, Result};
 use install_tests::interactive::Mode;
-use install_tests::scenarios::{Outcome, RunOptions, ScenarioId, ScenarioStatus};
+use install_tests::scenarios::{FailedRun, Outcome, RunOptions, ScenarioId, ScenarioStatus};
 use std::fs::OpenOptions;
 use std::os::fd::AsRawFd;
 
@@ -156,22 +156,28 @@ pub fn test(args: TestArgs) -> Result<()> {
     let outcomes = install_tests::scenarios::run(&root, distro.id(), &scenarios, &options)?;
 
     let label = |outcome: &Outcome| match outcome {
-        Outcome::Passed(_) => "pass",
-        Outcome::Cached => "cached",
+        Outcome::Passed { .. } => "pass",
+        Outcome::Cached { .. } => "cached",
         Outcome::Failed(_) => "fail",
         Outcome::Missing(_) => "missing",
         Outcome::NotRun(_) => "not-run",
         Outcome::Skipped(_) => "skipped",
     };
     let detail = |outcome: &Outcome| match outcome {
-        Outcome::Passed(evidence) => Some(evidence.clone()),
-        Outcome::Cached => None,
+        Outcome::Passed { evidence, .. } => Some(evidence.clone()),
+        Outcome::Cached { .. } => None,
         Outcome::Failed(err) => Some(format!("{err:#}")),
         Outcome::Missing(missing) => Some(format!(
             "{missing}; fix: {}",
             crate::util::exit::fix_for(missing)
         )),
         Outcome::NotRun(why) | Outcome::Skipped(why) => Some(why.clone()),
+    };
+    // The run the result came from; for a cached result, the earlier one.
+    let run_dir = |outcome: &Outcome| match outcome {
+        Outcome::Passed { run, .. } | Outcome::Cached { run } => Some(run.clone()),
+        Outcome::Failed(err) => err.downcast_ref::<FailedRun>().map(|failed| failed.dir.clone()),
+        _ => None,
     };
     if args.json {
         let summary: Vec<_> = outcomes
@@ -180,9 +186,10 @@ pub fn test(args: TestArgs) -> Result<()> {
                 serde_json::json!({
                     "scenario": scenario.key(),
                     "result": label(outcome),
-                    "passed": matches!(outcome, Outcome::Passed(_) | Outcome::Cached),
+                    "passed": matches!(outcome, Outcome::Passed { .. } | Outcome::Cached { .. }),
                     "skipped": matches!(outcome, Outcome::Skipped(_)),
                     "detail": detail(outcome),
+                    "run": run_dir(outcome),
                 })
             })
             .collect();
@@ -202,13 +209,13 @@ pub fn test(args: TestArgs) -> Result<()> {
 
     let failed: Vec<&str> = outcomes
         .iter()
-        .filter(|(_, outcome)| !matches!(outcome, Outcome::Passed(_) | Outcome::Cached | Outcome::Skipped(_)))
+        .filter(|(_, outcome)| !matches!(outcome, Outcome::Passed { .. } | Outcome::Cached { .. } | Outcome::Skipped(_)))
         .map(|(scenario, _)| scenario.key())
         .collect();
     let count = failed.len();
     let names = failed.join(", ");
     let first = outcomes.into_iter().find_map(|(_, outcome)| match outcome {
-        Outcome::Passed(_) | Outcome::Cached | Outcome::Skipped(_) => None,
+        Outcome::Passed { .. } | Outcome::Cached { .. } | Outcome::Skipped(_) => None,
         Outcome::Failed(err) => Some(err),
         Outcome::Missing(missing) => Some(anyhow::Error::new(missing)),
         Outcome::NotRun(why) => Some(anyhow::anyhow!(why)),

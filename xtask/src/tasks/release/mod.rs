@@ -99,9 +99,10 @@ publish reads the unsigned release.json and base.tar.zst, boot.tar.zst, recipes.
 parts-<category>.tar.zst the manifest's `parts` names, SOURCES.txt and the .iso next to it (--dir,
 default: the release folder of the newest clean release-level gate report that passed it). Steps,
 each printed [ok] or [fail]: gate (cargo xtask gate check: a release-level report of `cargo xtask
-gate run` built this ISO (same sha256), from a clean tree, with every cell of the distro passed,
-and the hardware records its kind needs are in testing/verification/hardware/; it writes
-`verification` {gate, kind, report, commit} into the signed manifest; --allow-unverified REASON
+gate run` built this ISO, or reused it because only test code changed since (same sha256), from a
+clean tree, with every cell of the distro passed, and the hardware records its kind needs are in
+testing/verification/hardware/; it writes `verification` {gate, kind, report, commit}, and
+tested_commit when that differs, into the signed manifest; --allow-unverified REASON
 publishes without them and writes {gate: overridden, reason, report: null}; with --prepare and
 --signatures give the same --allow-unverified REASON and the same --dir to both runs, since the
 signed bytes include the block and, without --dir, the override publishes the newest folder of

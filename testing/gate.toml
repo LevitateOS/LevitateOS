@@ -1,27 +1,32 @@
 # The local gate's matrix: what `cargo xtask gate run --level <level>` builds and runs, for
 # each distro. Design: docs/production-readiness-designs/21-testing-and-ci.md, part 2.
 #
-# Cells run in file order, each as `cargo xtask test <scenario> <distro> --mode <mode>
-# --flavour <flavour> --driver <driver>` (defaults: ab, base, tools). A consumer follows its
-# producer: an installed-system cell comes after an `install` cell with the same mode and
-# flavour (and driver = "ui" for `session`, which needs the user the install screen made).
-# `cargo xtask check` fails when one does not, naming both lines, and when a cell's scenario
-# can only run with --install-run. `distro = [...]` limits a
-# cell to those distros. Other topics add their scenarios here; the gate needs no code change.
+# Cells run in this order: first the ones marked `early = true`, then the others, both in file
+# order (a level's own cells after those of the level it extends). Mark a cell that is short, or
+# that fails often and needs no other cell's disk, so that it does not fail hours into the run.
+# The mark changes the order only, never which cells `release publish` requires.
+#
+# Each cell runs as `cargo xtask test <scenario> <distro> --mode <mode> --flavour <flavour>
+# --driver <driver>` (defaults: ab, base, tools). A consumer follows its producer: an
+# installed-system cell comes after an `install` cell with the same mode and flavour (and
+# driver = "ui" for `session`, which needs the user the install screen made), so the producer of
+# an early cell is early too. `cargo xtask check` fails when one does not, naming both lines, and
+# when a cell's scenario can only run with --install-run. `distro = [...]` limits a cell to those
+# distros. Other topics add their scenarios here; the gate needs no code change.
 
 [levels.nightly]
 products = ["test-base-rootfs", "test-live-ssh", "test-install-base", "release", "test-release"]
 cells = [
-  { scenario = "build-preflight" },
+  { scenario = "build-preflight", early = true },
   # { scenario = "host-tools" },            # 21 part 1, not built yet
-  { scenario = "test-live-ssh" },
-  { scenario = "test-install-base" },
+  { scenario = "test-live-ssh", early = true },
+  { scenario = "test-install-base", early = true },
   # base flavour, driven by the tools (fast; feeds other-root)
-  { scenario = "install",             mode = "ab" },
-  { scenario = "test-installed-boot", mode = "ab" },
-  { scenario = "automated-login",     mode = "ab" },
-  { scenario = "runtime",             mode = "ab" },
-  { scenario = "other-root",          mode = "ab" },
+  { scenario = "install",             mode = "ab", early = true },
+  { scenario = "test-installed-boot", mode = "ab", early = true },
+  { scenario = "automated-login",     mode = "ab", early = true },
+  { scenario = "runtime",             mode = "ab", early = true },
+  { scenario = "other-root",          mode = "ab", early = true },
   { scenario = "install",             mode = "mutable" },
   { scenario = "test-installed-boot", mode = "mutable" },
   # desktop flavour, driven through the install screen (the person's path);
@@ -52,9 +57,10 @@ cells = [
   # Disk encryption, the install screen's default: makes its own installs, like the two above.
   { scenario = "encrypted",             mode = "ab" },
   { scenario = "encrypted",             mode = "mutable" },
-  # LevitateOS has no published 1.0 or 1.1; updates start from 1.2.
-  { scenario = "update",                distro = ["acorn", "ember"] },
-  { scenario = "update-bridge",         distro = ["acorn"] },
+  # The updates from the published releases are early: they fail most, and install the
+  # published release themselves. Not for LevitateOS: nobody runs 1.0 or 1.1, updates start at 1.2.
+  { scenario = "update",                distro = ["acorn", "ember"], early = true },
+  { scenario = "update-bridge",         distro = ["acorn"], early = true },
   # The same hop as `update`, for the settings: 1.0's read-only /etc, both steps of the update,
   # the settings shared by both roots after it. Installs the published 1.0 (a desktop medium)
   # itself, from the files `update` above downloaded.
@@ -70,8 +76,8 @@ cells = [
   { scenario = "group-mirror-fallback", mode = "ab",      distro = ["levitate", "acorn"] },
   { scenario = "machine-state-mutable", mode = "mutable" },
   { scenario = "mutable-update",        mode = "mutable" },
-  { scenario = "update",                mode = "mutable", distro = ["acorn", "ember"] },
-  { scenario = "update-bridge",         mode = "mutable", distro = ["acorn"] },
+  { scenario = "update",                mode = "mutable", distro = ["acorn", "ember"], early = true },
+  { scenario = "update-bridge",         mode = "mutable", distro = ["acorn"], early = true },
   { scenario = "interrupted-change",    mode = "mutable" },
   { scenario = "guest-session",         mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "suspend-lock",          mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
