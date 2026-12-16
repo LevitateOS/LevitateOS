@@ -35,7 +35,7 @@ Not known yet:
 
 - whether the driver works on the card under EmberOS;
 - the exact file list of NVIDIA's package. The list in step 2 comes from NVIDIA's documentation and is confirmed against the package's own manifest when the recipe is written;
-- which RTX 30 card it is, and whether it is the only graphics card in the machine (see "Decisions").
+- which RTX 30 card it is, and what the second graphics card is (see "Decisions").
 
 ## Step 1: the kernel modules
 
@@ -48,7 +48,7 @@ Not known yet:
 
 Two choices differ from a plain compute setup:
 
-- **The display modules come along.** A headless machine needs only `nvidia` and `nvidia-uvm`. But gpu-unlock blanks the screen of the card it unlocks until `nvidia-drm` takes over. Without that module, a machine with one graphics card would lose its local text console.
+- **The display modules come along.** A headless machine needs only `nvidia` and `nvidia-uvm`. But gpu-unlock blanks the screen of the card it unlocks until `nvidia-drm` takes over. Without that module, a machine with one graphics card would lose its local text console. The owner's machine has a second card, but the recipe serves every EmberOS machine.
 - **First driver version: 620.73.04.** It is the version NVIDIA names as latest, and the one that was compiled.
 
 **Done when:** all four modules carry the kernel's signature, and a VM with the published EmberOS kernel loads and unloads `nvidia.ko` without a signature or symbol complaint. A VM has no card, so this proves the build and nothing more.
@@ -87,7 +87,7 @@ A system recipe for EmberOS only (`systems: ["emberos"]`). LevitateOS keeps its 
 1. `nvidia-smi` shows the card after a cold boot and after a restart.
 2. `/dev/nvidia0`, `/dev/nvidiactl` and `/dev/nvidia-uvm` exist without anyone logging in.
 3. A PyTorch matrix test runs on the card as an ordinary account.
-4. The local text console still works.
+4. The local text console still works on the second card.
 5. One hour of load leaves no `NVRM: Xid` line in the kernel log.
 6. Starting the other root still works.
 
@@ -126,7 +126,7 @@ Only after steps 2 to 4 have run for a while without trouble, so that a later fa
 **How it works here:**
 
 - A recipe kept on this machine, in its own folder `/var/lib/recipe/recipes`. It is not in the public catalog and not in an EmberOS release (decision 4).
-- Its module is built in step 1's way and placed beside NVIDIA's. The load script of step 2 loads it first when it is there, with `targets=all`. No change to the boot image or to the kernel options is needed, because nothing claims the card earlier.
+- Its module is built in step 1's way and placed beside NVIDIA's. The load script of step 2 loads it first when it is there, with the PCI address of the RTX 30 card as its target, so no other card is touched. The address is checked again after any change of hardware, because it can move. No change to the boot image or to the kernel options is needed, because nothing claims the card earlier.
 - The project's own installer is not used: it knows Arch, Debian and Fedora/RHEL tools that EmberOS does not have.
 - It needs NVIDIA 610.43.03 firmware, which its own scripts take out of two NVIDIA downloads on the user's machine. The pinned checksums come from its RPM recipe, because its download script checks none. This is independent of the installed driver version.
 
@@ -162,7 +162,13 @@ The owner accepted the recommended answers on 2026-12-16. This settles the desig
 4. **gpu-unlock stays off the public catalog** and out of EmberOS releases. It works by getting past a lock in NVIDIA's signed firmware, the project says it claims no approval to redistribute the firmware files, and a fault would look like a fault of EmberOS.
 5. **The kernel build folder is kept**, with its source folder (see "What is known"). Topic 19 proposes deleting each kernel's signing key after publishing. For EmberOS that would mean a new kernel for every driver update, so topic 19 must settle this before it is built.
 
-**Still open:** whether the RTX 30 card is the only graphics card in the machine. Until the owner says, the plan assumes it is, which is the careful case: the local text console must be checked in steps 2 and 5.
+6. **The machine has a second graphics card** (owner, 2026-12-17). The screen is connected to that one, and the RTX 30 card only computes.
+
+**Still open:** the make of the second card. It matters as follows:
+
+- **Intel or AMD (a separate card or built into the processor):** NVIDIA's driver and gpu-unlock never touch it. EmberOS ships neither maker's graphics firmware, so it is enough for the text console at most, and whether the console stays up is checked on the machine.
+- **NVIDIA, RTX 20 or newer:** the same driver runs both cards. gpu-unlock must then name the RTX 30 card and not `all`.
+- **NVIDIA, older than RTX 20:** the open modules do not support it, and keeping nouveau off leaves it with only the console the firmware set up. The recipe must then keep nouveau for that card, which this plan does not cover yet.
 
 ## Sources
 
