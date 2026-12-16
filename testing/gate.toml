@@ -52,12 +52,13 @@ cells = [
   # Disk encryption, the install screen's default: makes its own installs, like the two above.
   { scenario = "encrypted",             mode = "ab" },
   { scenario = "encrypted",             mode = "mutable" },
-  { scenario = "update",                distro = ["levitate", "acorn", "ember"] },
-  { scenario = "update-bridge",         distro = ["levitate", "acorn"] },
+  # LevitateOS has no published 1.0 or 1.1; updates start from 1.2.
+  { scenario = "update",                distro = ["acorn", "ember"] },
+  { scenario = "update-bridge",         distro = ["acorn"] },
   # The same hop as `update`, for the settings: 1.0's read-only /etc, both steps of the update,
   # the settings shared by both roots after it. Installs the published 1.0 (a desktop medium)
   # itself, from the files `update` above downloaded.
-  { scenario = "machine-state-1.0",     mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
+  { scenario = "machine-state-1.0",     mode = "ab",      flavour = "desktop", distro = ["acorn"] },
   { scenario = "machine-state",         mode = "ab" },
   { scenario = "settings-fallback",     mode = "ab" },
   { scenario = "other-root-guard",      mode = "ab" },
@@ -68,8 +69,8 @@ cells = [
   { scenario = "ab-lock",               mode = "ab" },
   { scenario = "group-mirror-fallback", mode = "ab",      distro = ["levitate", "acorn"] },
   { scenario = "machine-state-mutable", mode = "mutable" },
-  { scenario = "update",                mode = "mutable", distro = ["levitate", "acorn", "ember"] },
-  { scenario = "update-bridge",         mode = "mutable", distro = ["levitate", "acorn"] },
+  { scenario = "update",                mode = "mutable", distro = ["acorn", "ember"] },
+  { scenario = "update-bridge",         mode = "mutable", distro = ["acorn"] },
   { scenario = "interrupted-change",    mode = "mutable" },
   { scenario = "guest-session",         mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "suspend-lock",          mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
