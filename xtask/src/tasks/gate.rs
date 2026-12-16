@@ -820,6 +820,32 @@ fn logged(mut command: Command, log: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Like [`logged`], appending the output to an existing log file.
+fn logged_append(mut command: Command, log: &Path) -> Result<()> {
+    if let Some(parent) = log.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let out = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log)
+        .with_context(|| format!("opening {}", log.display()))?;
+    let err = out.try_clone()?;
+    let shown = format!("{command:?}");
+    let status = command
+        .stdin(Stdio::null())
+        .stdout(out)
+        .stderr(err)
+        .status()
+        .with_context(|| format!("starting {shown}"))?;
+    ensure!(
+        status.success(),
+        "{shown} failed ({status}); log: {}",
+        log.display()
+    );
+    Ok(())
+}
+
 fn xtask(root: &Path) -> Result<Command> {
     let exe = std::env::current_exe().context("finding the xtask binary")?;
     let mut command = Command::new(exe);
@@ -1192,6 +1218,34 @@ fn recipe_e2e(root: &Path, step: &RecipeStep, log: &Path) -> Result<()> {
         worker.display(),
         build_log.display()
     );
+    // The receipt_migration cases refuse root (a system change as root uses
+    // the computer's /var/lib/recipe): run them first as the current user.
+    let mut receipt = Command::new("cargo");
+    receipt
+        .current_dir(&recipe_dir)
+        .args(["test", "--release", "-p", "levitate-recipe", "--features", &features, "--test", "e2e"])
+        .arg("receipt_migration::")
+        .env("RECIPE_WORKER_BIN", &worker)
+        .env("RECIPE_TEST_BIN", &worker);
+    logged_append(receipt, log)?;
+    // The rest import throwaway OCI layouts into private state roots and
+    // forge console lines: they need root, and as root Recipe runs Ginux's
+    // helper directly instead of its guard, which pins one state root. A
+    // root host run drops to a dedicated uid that cannot enter a home
+    // directory closed to other users, so it gets a world-readable copy of
+    // the worker binary.
+    use std::os::unix::fs::PermissionsExt;
+    let root_worker = std::env::temp_dir().join(format!("levitate-gate-recipe-{}", std::process::id()));
+    fs::copy(&worker, &root_worker).with_context(|| format!("copying {} to {}", worker.display(), root_worker.display()))?;
+    fs::set_permissions(&root_worker, fs::Permissions::from_mode(0o755))?;
+    let worker_env: Vec<std::ffi::OsString> = [("RECIPE_WORKER_BIN", root_worker.as_os_str()), ("RECIPE_TEST_BIN", root_worker.as_os_str())]
+        .into_iter()
+        .map(|(name, value)| {
+            let mut pair = std::ffi::OsString::from(format!("{name}="));
+            pair.push(value);
+            pair
+        })
+        .collect();
     let mut args: Vec<std::ffi::OsString> = vec![
         "test".into(),
         "--release".into(),
@@ -1204,21 +1258,10 @@ fn recipe_e2e(root: &Path, step: &RecipeStep, log: &Path) -> Result<()> {
         args.push("--test".into());
         args.push(t.into());
     }
-    let worker_env: Vec<std::ffi::OsString> = [
-        ("RECIPE_WORKER_BIN", worker.as_os_str()),
-        ("RECIPE_TEST_BIN", worker.as_os_str()),
-    ]
-    .into_iter()
-    .map(|(name, value)| {
-        let mut pair = std::ffi::OsString::from(format!("{name}="));
-        pair.push(value);
-        pair
-    })
-    .collect();
-    // Some e2e cases import throwaway OCI layouts into private state roots and
-    // forge console lines: they need root, and as root Recipe runs Ginux's
-    // helper directly instead of its guard, which pins one state root.
-    if unsafe { libc::geteuid() } != 0 {
+    args.push("--".into());
+    args.push("--skip".into());
+    args.push("receipt_migration::".into());
+    let result = if unsafe { libc::geteuid() } != 0 {
         let mut test = Command::new("sudo");
         test.current_dir(&recipe_dir).arg("-n").arg("env");
         for name in [
@@ -1252,11 +1295,14 @@ fn recipe_e2e(root: &Path, step: &RecipeStep, log: &Path) -> Result<()> {
         pair.push(helper);
         test.arg(pair);
         test.args(&worker_env).arg("cargo").args(&args);
-        return logged(test, log);
-    }
-    let mut test = Command::new("cargo");
-    test.current_dir(&recipe_dir).args(&args).args(&worker_env);
-    logged(test, log)
+        logged_append(test, log)
+    } else {
+        let mut test = Command::new("cargo");
+        test.current_dir(&recipe_dir).args(&args).args(&worker_env);
+        logged_append(test, log)
+    };
+    let _ = fs::remove_file(&root_worker);
+    result
 }
 
 /// The newest successful run of `product`, as a report entry.
