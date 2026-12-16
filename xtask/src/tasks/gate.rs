@@ -1281,6 +1281,8 @@ fn recipe_e2e(root: &Path, step: &RecipeStep, log: &Path) -> Result<()> {
             "GINUX_IMAGE_TOOL",
             "GINUX_RUNTIME",
             "TMPDIR",
+            "RECIPE_TEST_BUILDER",
+            "RECIPE_TEST_REPO_ROOT",
         ] {
             if let Some(value) = std::env::var_os(name) {
                 let mut pair = std::ffi::OsString::from(format!("{name}="));
