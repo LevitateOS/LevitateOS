@@ -1228,6 +1228,17 @@ fn recipe_e2e(root: &Path, step: &RecipeStep, log: &Path) -> Result<()> {
         .env("RECIPE_WORKER_BIN", &worker)
         .env("RECIPE_TEST_BIN", &worker);
     logged_append(receipt, log)?;
+    // The public library case runs as the calling user and sets nothing
+    // itself: it expects the runner to look like a worker invocation.
+    let mut library = Command::new("cargo");
+    library
+        .current_dir(&recipe_dir)
+        .args(["test", "--release", "-p", "levitate-recipe", "--features", &features, "--test", "library_backend"])
+        .env("RECIPE_WORKER", "1")
+        .env("RECIPE_INVOCATION", "spoofed-public-call")
+        .env("RECIPE_WORKER_BIN", &worker)
+        .env("RECIPE_TEST_BIN", &worker);
+    logged_append(library, log)?;
     // The rest import throwaway OCI layouts into private state roots and
     // forge console lines: they need root, and as root Recipe runs Ginux's
     // helper directly instead of its guard, which pins one state root. A
@@ -1255,6 +1266,9 @@ fn recipe_e2e(root: &Path, step: &RecipeStep, log: &Path) -> Result<()> {
         features.clone().into(),
     ];
     for t in &step.tests {
+        if t == "library_backend" {
+            continue;
+        }
         args.push("--test".into());
         args.push(t.into());
     }
