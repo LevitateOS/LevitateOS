@@ -326,6 +326,20 @@ impl LiveCapture {
         Ok(self.shot())
     }
 
+    /// Type `keys` as [`press`] does, then keep waiting for `expect` on the
+    /// screen, up to the capture timeout. A stand-in command that takes longer
+    /// than one settle interval cannot make a story read a half-drawn screen.
+    pub fn press_until(&mut self, keys: &[Vec<u8>], expect: Option<&str>) -> std::result::Result<Shot, CaptureError> {
+        let mut shot = self.press(keys)?;
+        let Some(expect) = expect else { return Ok(shot) };
+        let deadline = std::time::Instant::now() + self.wait.timeout;
+        while !install_tests::story::shows(&shot.plain, expect) && std::time::Instant::now() < deadline {
+            self.settle(false)?;
+            shot = self.shot();
+        }
+        Ok(shot)
+    }
+
     pub fn finish(self) -> std::result::Result<(), CaptureError> {
         self.session.finish().map_err(|e| CaptureError {
             message: format!("{e:#}"),

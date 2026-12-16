@@ -205,7 +205,7 @@ fn story(launch: &Launch, spec: &Story) -> Result<()> {
         for (index, step) in spec.steps.iter().enumerate() {
             let keys = parse_keys(&step.keys)?;
             typed.push_str(&step.keys);
-            let shot = live.press(&keys).map_err(capture_error)?;
+            let shot = live.press_until(&keys, step.expect.as_deref()).map_err(capture_error)?;
             if step.expect.is_none() && index != last {
                 continue;
             }

@@ -1192,20 +1192,70 @@ fn recipe_e2e(root: &Path, step: &RecipeStep, log: &Path) -> Result<()> {
         worker.display(),
         build_log.display()
     );
-    let mut test = Command::new("cargo");
-    test.current_dir(&recipe_dir).args([
-        "test",
-        "--release",
-        "-p",
-        "levitate-recipe",
-        "--features",
-        &features,
-    ]);
+    let mut args: Vec<std::ffi::OsString> = vec![
+        "test".into(),
+        "--release".into(),
+        "-p".into(),
+        "levitate-recipe".into(),
+        "--features".into(),
+        features.clone().into(),
+    ];
     for t in &step.tests {
-        test.args(["--test", t]);
+        args.push("--test".into());
+        args.push(t.into());
     }
-    test.env("RECIPE_WORKER_BIN", &worker)
-        .env("RECIPE_TEST_BIN", &worker);
+    let worker_env: Vec<std::ffi::OsString> = [
+        ("RECIPE_WORKER_BIN", worker.as_os_str()),
+        ("RECIPE_TEST_BIN", worker.as_os_str()),
+    ]
+    .into_iter()
+    .map(|(name, value)| {
+        let mut pair = std::ffi::OsString::from(format!("{name}="));
+        pair.push(value);
+        pair
+    })
+    .collect();
+    // Some e2e cases import throwaway OCI layouts into private state roots and
+    // forge console lines: they need root, and as root Recipe runs Ginux's
+    // helper directly instead of its guard, which pins one state root.
+    if unsafe { libc::geteuid() } != 0 {
+        let mut test = Command::new("sudo");
+        test.current_dir(&recipe_dir).arg("-n").arg("env");
+        for name in [
+            "PATH",
+            "HOME",
+            "CARGO_HOME",
+            "RUSTUP_HOME",
+            "RUSTUP_TOOLCHAIN",
+            "CARGO_TARGET_DIR",
+            "RECIPE_GINUX",
+            "RECIPE_IMAGE",
+            "RECIPE_IMAGE_LAYOUT",
+            "RECIPE_MINIMAL_IMAGE",
+            "RECIPE_MINIMAL_IMAGE_LAYOUT",
+            "RECIPE_GINUX_STATE_ROOT",
+            "RECIPE_GINUX_RUN_ROOT",
+            "GINUX_IMAGE_TOOL",
+            "GINUX_RUNTIME",
+            "TMPDIR",
+        ] {
+            if let Some(value) = std::env::var_os(name) {
+                let mut pair = std::ffi::OsString::from(format!("{name}="));
+                pair.push(value);
+                test.arg(pair);
+            }
+        }
+        let helper = std::env::var_os("GINUX_INSTANCE_HELPER")
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| std::ffi::OsString::from("/usr/libexec/ginux/ginux-helper"));
+        let mut pair = std::ffi::OsString::from("GINUX_INSTANCE_HELPER=");
+        pair.push(helper);
+        test.arg(pair);
+        test.args(&worker_env).arg("cargo").args(&args);
+        return logged(test, log);
+    }
+    let mut test = Command::new("cargo");
+    test.current_dir(&recipe_dir).args(&args).args(&worker_env);
     logged(test, log)
 }
 
