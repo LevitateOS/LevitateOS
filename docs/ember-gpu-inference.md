@@ -35,7 +35,7 @@ Not known yet:
 
 - whether the driver works on the card under EmberOS;
 - the exact file list of NVIDIA's package. The list in step 2 comes from NVIDIA's documentation and is confirmed against the package's own manifest when the recipe is written;
-- which RTX 30 card it is, and whether it is the only graphics card in the machine.
+- which RTX 30 card it is, and whether it is the only graphics card in the machine (see "Decisions").
 
 ## Step 1: the kernel modules
 
@@ -98,7 +98,7 @@ An ordinary catalog recipe, not a system one, because Ollama releases far more o
 - Source: the official `ollama-linux-amd64.tar.zst`, pinned by SHA-256. Version 0.40.22 is 1.57 GB. The AMD and MLX archives are left out.
 - Installed without `--system`, it goes to `/var/lib/recipe`. Both roots share it, it takes no room in them, and `recipe update ollama` needs no reboot.
 - The recipe carries a ready service file and its text says how to enable it: an account `ollama` without login, models in `/var/lib/ollama/models` through `OLLAMA_MODELS`, started after the driver.
-- It listens on `127.0.0.1:11434`, Ollama's default. Ollama's own port asks for no password, so opening it to the network is a separate choice (decision 3).
+- It listens on `127.0.0.1:11434`, Ollama's default. Ollama's own port asks for no password, so it is not opened to the network (decision 3).
 
 **Done when:** a model that fits in graphics memory runs fully on the GPU according to `ollama ps`. It still does after a reboot, after an Ollama update and after switching roots. Removing the recipe leaves the models in place.
 
@@ -152,14 +152,17 @@ Only after steps 2 to 4 have run for a while without trouble, so that a later fa
 - No step needs a kernel rebuild as long as the build folder is kept.
 - Only the release that carries `nvidia-compute` needs an image build. Until then, the owner's machine can install the recipe from a local file, which Recipe treats as the owner's own recipe. In that time a new EmberOS kernel needs a newer file by hand.
 
-## Decisions for the owner
+## Decisions
 
-1. **Which EmberOS release carries the driver?** Recommended: the one after 1.1. Version 1.1 repairs faults of 1.0 and should not wait for this. The owner's machine can use the recipe from a file before that.
-2. **May a release ship without NVIDIA modules for its kernel?** Recommended: no, except with the override.
-3. **Who may reach Ollama and ComfyUI?** Recommended: only the machine itself, with access over SSH. The alternative is the home network, through the firewall and with no password.
-4. **Is gpu-unlock kept off the public catalog?** Recommended: yes. It works by getting past a lock in NVIDIA's signed firmware, the project says it claims no approval to redistribute the firmware files, and a fault would look like a fault of EmberOS.
-5. **Is the RTX 30 card the only graphics card in the machine?** This decides how careful the console checks in steps 2 and 5 must be.
-6. **Keep the kernel build folder?** Recommended: yes. Topic 19 proposes deleting each kernel's signing key after publishing. If that is adopted, every driver update also needs a new kernel.
+The owner accepted the recommended answers on 2026-12-16. This settles the design. It is not yet the go to start the work.
+
+1. **Release:** the driver comes with the EmberOS release after 1.1. Version 1.1 repairs faults of 1.0 and does not wait for it. The owner's machine can use the recipe from a file before that.
+2. **No release without the modules:** an EmberOS release whose kernel has no NVIDIA modules is refused, unless the owner passes the override.
+3. **Access:** Ollama and ComfyUI answer only on the machine itself. Other computers reach them over SSH. No firewall port is opened.
+4. **gpu-unlock stays off the public catalog** and out of EmberOS releases. It works by getting past a lock in NVIDIA's signed firmware, the project says it claims no approval to redistribute the firmware files, and a fault would look like a fault of EmberOS.
+5. **The kernel build folder is kept**, with its source folder (see "What is known"). Topic 19 proposes deleting each kernel's signing key after publishing. For EmberOS that would mean a new kernel for every driver update, so topic 19 must settle this before it is built.
+
+**Still open:** whether the RTX 30 card is the only graphics card in the machine. Until the owner says, the plan assumes it is, which is the careful case: the local text console must be checked in steps 2 and 5.
 
 ## Sources
 
