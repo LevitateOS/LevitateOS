@@ -1259,6 +1259,9 @@ fn recipe_e2e(root: &Path, step: &RecipeStep, log: &Path) -> Result<()> {
         args.push(t.into());
     }
     args.push("--".into());
+    // The suite's shared-state leak checks race when all 175 cases run at
+    // once; four at a time is the rate the suite was validated at.
+    args.push("--test-threads=4".into());
     args.push("--skip".into());
     args.push("receipt_migration::".into());
     let result = if unsafe { libc::geteuid() } != 0 {
