@@ -72,6 +72,14 @@ systems = ["ember", "acorn"]
 state = "open"
 
 [[requests]]
+id = "keep-the-log"
+what = "Installed LevitateOS and EmberOS keep their system journal across restarts (journald Storage=persistent, 500M cap, 1G free, /var/log/journal root:systemd-journal 2755 with tmpfiles), not the live medium; after a restart journalctl --list-boots shows at least two starts."
+date = "2026-12-17"
+systems = ["levitate", "ember"]
+state = "in"
+commit = "fe5728f4"
+
+[[requests]]
 id = "ginux-fork-faults"
 what = "Fix the two faults in our Ginux fork from the evidence folder (stuck robust mutex; non-dumpable fork/process_vm fallback) with their fail-before tests."
 date = "2026-12-17"
