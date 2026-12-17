@@ -45,12 +45,12 @@ fn lock_hashes(root: &Path, distro: &str) -> BTreeMap<String, String> {
     };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with(&format!("{distro}-")) && name.ends_with("-lock.rhai") {
-            if let Ok(bytes) = fs::read(entry.path()) {
-                let mut hasher = Sha256::new();
-                hasher.update(&bytes);
-                hashes.insert(name, hex(&hasher.finalize()));
-            }
+        if name.starts_with(&format!("{distro}-")) && name.ends_with("-lock.rhai")
+            && let Ok(bytes) = fs::read(entry.path())
+        {
+            let mut hasher = Sha256::new();
+            hasher.update(&bytes);
+            hashes.insert(name, hex(&hasher.finalize()));
         }
     }
     hashes
@@ -165,7 +165,7 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
 }
 
 fn clean_version(text: &str) -> String {
-    text.trim().split_whitespace().next().unwrap_or("").to_string()
+    text.split_whitespace().next().unwrap_or("").to_string()
 }
 
 fn kernel_problems(_root: &Path, _distro: &str, variant: &distro_contract::Variant) -> Vec<Problem> {
@@ -510,11 +510,10 @@ fn metadata_pin_problems(root: &Path, os_id: &str) -> Vec<Problem> {
     }
     results
         .into_iter()
-        .map(|r| match r {
+        .flat_map(|r| match r {
             Ok(problems) => problems,
             Err(error) => vec![problem("pins", format!("program pin check failed: {error:#}"))],
         })
-        .flatten()
         .collect()
 }
 
@@ -565,7 +564,7 @@ fn mcp_spec_problems(root: &Path) -> Vec<Problem> {
         Err(error) => return vec![problem("mcp-spec", format!("MCP specification: could not check the newest dated release: {error:#}"))],
     };
     let link_re = Regex::new(r"/specification/(20[0-9]{2}-[0-9]{2}-[0-9]{2})").unwrap();
-    let latest = link_re.captures_iter(&page).filter_map(|c| Some(c[1].to_string())).max();
+    let latest = link_re.captures_iter(&page).map(|c| c[1].to_string()).max();
     match latest {
         Some(latest) if is_newer_date(&latest, &current) => vec![problem(
             "mcp-spec",

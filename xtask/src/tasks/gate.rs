@@ -935,7 +935,8 @@ struct RunArgs {
 
 /// Pull `--without ID REASON` pairs out before the simple option parser; empty reasons are
 /// refused like empty `--force-kind` reasons.
-fn take_without(args: &[String]) -> Result<(Vec<(String, String)>, Vec<String>)> {
+type Without = Vec<(String, String)>;
+fn take_without(args: &[String]) -> Result<(Without, Vec<String>)> {
     let mut rest = Vec::new();
     let mut without = Vec::new();
     let mut iter = args.iter();
@@ -1200,7 +1201,7 @@ fn gate_run(args: &[String]) -> Result<()> {
             let entry = match reusable_product(&root, distro, product, &commit) {
                 // `cargo xtask build` refuses while a repository is not at its remote's tip;
                 // taking an earlier build is refused for the same reasons.
-                Ok(entry) => match crate::tasks::fresh::require_current(&root, &[distro.clone()], &run.without) {
+                Ok(entry) => match crate::tasks::fresh::require_current(&root, std::slice::from_ref(distro), &run.without) {
                     Ok(()) => {
                         eprintln!(
                             "[info] {distro}: {name} {}",
