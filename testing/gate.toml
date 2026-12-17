@@ -15,11 +15,10 @@
 # distros. Other topics add their scenarios here; the gate needs no code change.
 
 [levels.nightly]
-products = ["test-base-rootfs", "test-live-ssh", "test-install-base", "release", "test-release"]
+products = ["test-base-rootfs", "test-install-base", "release", "test-release"]
 cells = [
   { scenario = "build-preflight", early = true },
   # { scenario = "host-tools" },            # 21 part 1, not built yet
-  { scenario = "test-live-ssh", early = true },
   { scenario = "test-install-base", early = true },
   # base flavour, driven by the tools (fast; feeds other-root)
   { scenario = "install",             mode = "ab", early = true },
@@ -40,8 +39,8 @@ cells = [
   { scenario = "install",             mode = "ab",      flavour = "desktop", driver = "ui", distro = ["levitate", "acorn"] },
   { scenario = "login",               mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "session",             mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
-  { scenario = "install",             mode = "mutable", flavour = "desktop", driver = "ui", distro = ["levitate", "acorn"] },
-  { scenario = "session",             mode = "mutable", flavour = "desktop", distro = ["levitate", "acorn"] },
+  # The desktop is installed once, in A/B: the mutable install differs only below the desktop,
+  # and the base mutable cells cover that.
 ]
 
 [levels.release]

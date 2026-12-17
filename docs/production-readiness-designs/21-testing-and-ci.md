@@ -151,7 +151,7 @@ No `cargo test` step and no root job are added to CI. The CLI suites and root su
 2. Quick checks: `cargo xtask check`, `cargo xtask check tui`, `cargo deny check licenses advisories`.
 3. Host checks: the `host-tools` scenario (1b) and `cargo xtask check privileged` (1c).
 4. Recipe e2e with Ginux (`tools/recipe`, `cargo test --release --features test-hooks --test e2e --test library_backend --test image_producer`; the feature carries the hooks the `system_journal` cases need, `tests/e2e.rs`), with the Ginux tools, image and sudoers rule the host already has. If they are missing, the step fails and names `recipe runtime stage`.
-5. Product builds: `cargo xtask build release <distro>` and the test products the matrix names (with `11-live-media-hardening`, this includes `test-release`). They start without the `RECIPE_*` and `GINUX_*` variables of step 4, so they have the part keys of an ordinary build. A product an earlier gate run built is reused when only test code changed since; `cargo xtask gate --help` has the rule.
+5. Product builds: `cargo xtask build release <distro>` and the test products the matrix names. `build release` also builds `test-release`, so when this run just built `release` cleanly the gate records that `test-release` instead of building it again (only if it was created after the release build started). They start without the `RECIPE_*` and `GINUX_*` variables of step 4, so they have the part keys of an ordinary build. A product an earlier gate run built is reused when only test code changed since; `cargo xtask gate --help` has the rule.
 6. The scenario cells of the matrix, those marked `early = true` first and otherwise in file order, each through the existing `install_tests::scenarios::run` with its mode, flavour and driver.
 7. desktop-apps stories against stand-ins (the same commands as the CI job, built against the host's Qt).
 
@@ -162,12 +162,11 @@ A failed step does not stop the others, except that a scenario whose input did n
 ```toml
 # What the gate runs. Cells marked early run first, the rest in this order; a consumer follows its producer.
 [levels.nightly]
-products = ["test-live-ssh", "test-install-base", "release", "test-release"]
+products = ["test-install-base", "release", "test-release"]
 cells = [
   { scenario = "build-preflight" },
   { scenario = "host-tools" },
-  { scenario = "test-live-ssh" },
-  { scenario = "test-install-base" },
+  { scenario = "test-install-base" },   # also runs the test-live-ssh script on the same boot
   # base flavour, driven by the tools (fast; feeds other-root)
   { scenario = "install",             mode = "ab" },
   { scenario = "test-installed-boot", mode = "ab" },
@@ -181,8 +180,8 @@ cells = [
   { scenario = "install",             mode = "ab",      flavour = "desktop", driver = "ui" },
   { scenario = "login",               mode = "ab",      flavour = "desktop" },
   { scenario = "session",             mode = "ab",      flavour = "desktop" },
-  { scenario = "install",             mode = "mutable", flavour = "desktop", driver = "ui" },
-  { scenario = "session",             mode = "mutable", flavour = "desktop" },
+  # The desktop is installed once, in A/B: the mutable install differs only below the desktop,
+  # and the base mutable cells cover that.
 ]
 
 [levels.release]

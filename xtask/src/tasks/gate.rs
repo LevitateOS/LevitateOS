@@ -1159,6 +1159,8 @@ fn gate_run(args: &[String]) -> Result<()> {
     // 5 and 6, per distro: products, then cells.
     let mut cut = None;
     for distro in &distros {
+        // The release this run built for the distro, and when that build started.
+        let mut built_release: Option<(Value, String)> = None;
         for &product in &level.products {
             let name = product.name();
             if cut.is_some() || out_of_time(&started) {
@@ -1187,8 +1189,37 @@ fn gate_run(args: &[String]) -> Result<()> {
                     }
                 },
                 Err(why) => {
-                    eprintln!("[info] {distro}: building {name}: {why:#}");
-                    build_product(&root, distro, product, &log)
+                    // `build release` also builds test-release; take that one when it is safe.
+                    let adopted = match (&built_release, product) {
+                        (Some((release, since)), ProductId::TestRelease) => {
+                            match adopt_test_release(&root, distro, release, since) {
+                                Ok(entry) => {
+                                    eprintln!(
+                                        "[info] {distro}: {name} {}",
+                                        entry["detail"].as_str().unwrap_or_default()
+                                    );
+                                    Some(entry)
+                                }
+                                Err(e) => {
+                                    eprintln!("[info] {distro}: not taking the {name} the release build made: {e:#}");
+                                    None
+                                }
+                            }
+                        }
+                        _ => None,
+                    };
+                    match adopted {
+                        Some(entry) => entry,
+                        None => {
+                            eprintln!("[info] {distro}: building {name}: {why:#}");
+                            let since = runs::now_rfc3339();
+                            let entry = build_product(&root, distro, product, &log);
+                            if product == ProductId::Release && entry["status"] == "pass" {
+                                built_release = Some((entry.clone(), since));
+                            }
+                            entry
+                        }
+                    }
                 }
             };
             if product == ProductId::Release && entry["status"] == "pass" {
@@ -1546,6 +1577,48 @@ fn build_product(root: &Path, distro: &str, product: ProductId, log: &Path) -> V
         }
     }
     entry
+}
+
+/// The test-release that this gate run's own `build release` made, as a report entry, so that it
+/// is not built a second time. `release` is the entry of that build and `since` the time it
+/// started. Only when the build recorded a clean tree at one commit (`source_commit`), that is
+/// still the commit being gated, and the newest successful test-release run was created after
+/// the build started; the error says which does not hold.
+fn adopt_test_release(root: &Path, distro: &str, release: &Value, since: &str) -> Result<Value> {
+    ensure!(
+        release["status"] == "pass" && release["source_commit"].is_string(),
+        "the release build did not record a clean tree at one commit"
+    );
+    let commit = release["source_commit"].as_str().unwrap_or_default();
+    ensure!(
+        clean_commit(root)?.as_deref() == Some(commit),
+        "the tree is not clean at {commit} now"
+    );
+    let product = ProductId::TestRelease;
+    let (dir, manifest) = runs::latest_success(&runs::release_dir(root, distro, product))?
+        .context("it has no successful build here")?;
+    ensure!(
+        manifest.created_at_utc.as_str() >= since,
+        "its newest run {} was made at {}, before the release build started at {since}",
+        dir.display(),
+        manifest.created_at_utc
+    );
+    let log = Path::new(release["log"].as_str().unwrap_or_default());
+    let mut entry = product_entry(root, distro, product, log);
+    ensure!(
+        entry["status"] == "pass" && entry["run"].as_str().map(Path::new) == Some(&dir),
+        "its newest run is not {}",
+        dir.display()
+    );
+    entry["source_commit"] = json!(commit);
+    entry["build"] = json!(build_rule(&["build", "test-release", distro]));
+    entry["files"] = product_files(&dir)?;
+    entry["detail"] = json!(format!(
+        "made by this run's release build ({}), run {}",
+        log.display(),
+        dir.display()
+    ));
+    Ok(entry)
 }
 
 /// The newest successful run of `product`, as a report entry, when it may stand for a build of
