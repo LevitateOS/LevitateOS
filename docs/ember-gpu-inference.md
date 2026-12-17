@@ -17,8 +17,9 @@ This builds on the LevitateOS design in [26-catalog-gaps.md, section B](producti
 | 3. Recipe `ollama` | Ollama on the GPU, models kept outside the system | last check |
 | 4. Recipe `comfyui`, and `git` on EmberOS | ComfyUI on the GPU, as a service | last check |
 | 5. gpu-unlock, on this machine only | faster image generation, off by default | yes |
+| 6. Try EmberOS on the machine, from its own disk | the owner can compare, and go back by choosing the old disk | yes |
 
-Steps 1 to 4 are written first, without a check in between, and then checked together in this order. The checks use an EmberOS system that is already installed, first in a VM and then on the machine with the card. No image is built for them. Step 5 comes later, on its own.
+Steps 1 to 4 are written first, without a check in between, and then checked together in this order. The checks use an EmberOS system that is already installed, first in a VM and then on the machine with the cards, which needs step 6's disk. No image is built for them. Step 5 comes later, on its own.
 
 ## What is known
 
@@ -31,11 +32,15 @@ Checked on 2026-12-16:
 - **Nothing in the initramfs claims the card.** It loads no graphics driver, so nouveau can be kept off from the installed system.
 - **Space is enough.** An A/B root is 20 GB by default. Models and programs go to `/var`, which both roots share.
 
-Not known yet:
+Read on the owner's machine on 2026-12-17, without changing anything:
 
-- whether the driver works on the card under EmberOS;
-- the exact file list of NVIDIA's package. The list in step 2 comes from NVIDIA's documentation and is confirmed against the package's own manifest when the recipe is written;
-- which RTX 30 card it is, and what the second graphics card is (see "Decisions").
+- **Two RTX 30 cards:** an RTX 3090 (24 GB) and an RTX 3060 (12 GB), both on gpu-unlock's list of supported cards. No screen is connected to either.
+- **It runs Rocky Linux 10.3,** the system EmberOS takes its userland from, with NVIDIA's open driver 620.70.10. Ollama, a llama.cpp server and ComfyUI already work there on the GPU. So the same C library and the same kind of driver files are known to work on these cards. What is new under EmberOS is the kernel (6.18 instead of 6.12) and the way the files are installed.
+- **gpu-unlock 2.0.0 is already in use** and unlocked both cards at the last boot, with no GPU error in the 20 hours since. Logs of earlier boots are not kept there. Neither the speed gain nor identical results were measured.
+- **The driver's file list is confirmed** from the installed packages (step 2).
+- **The machine is in daily use for other work too.** Moving it is a step of its own (step 6).
+
+Not known yet: whether the driver works on these cards with EmberOS's kernel.
 
 ## Step 1: the kernel modules
 
@@ -48,7 +53,7 @@ Not known yet:
 
 Two choices differ from a plain compute setup:
 
-- **The display modules come along.** A headless machine needs only `nvidia` and `nvidia-uvm`. But gpu-unlock blanks the screen of the card it unlocks until `nvidia-drm` takes over. Without that module, a machine with one graphics card would lose its local text console. The owner's machine has a second card, but the recipe serves every EmberOS machine.
+- **The display modules come along.** A headless machine needs only `nvidia` and `nvidia-uvm`. But gpu-unlock blanks the screen of the card it unlocks until `nvidia-drm` takes over. Without that module, a machine with one graphics card would lose its local text console. The owner's machine has only NVIDIA cards, so this matters there.
 - **First driver version: 620.73.04.** It is the version NVIDIA names as latest, and the one that was compiled.
 
 **Done when:** all four modules carry the kernel's signature, and a VM with the published EmberOS kernel loads and unloads `nvidia.ko` without a signature or symbol complaint. A VM has no card, so this proves the build and nothing more.
@@ -63,15 +68,18 @@ A system recipe for EmberOS only (`systems: ["emberos"]`). LevitateOS keeps its 
 
 | Files | Why |
 |---|---|
-| `libcuda`, `libnvidia-ptxjitcompiler`, `libnvidia-nvvm`, `libnvidia-gpucomp` | CUDA |
+| `libcuda`, `libnvidia-ptxjitcompiler`, `libnvidia-nvvm`, `libnvidia-nvvm70`, `libnvidia-gpucomp`, `libnvidia-tileiras` | CUDA. The running llama.cpp server loads four of these, ComfyUI at rest only `libcuda` |
+| `libnvcuvid`, `libnvidia-encode`, `libnvidia-opticalflow` | video nodes in ComfyUI |
 | `libnvidia-ml`, `nvidia-smi` | monitoring |
 | `nvidia-modprobe`, `nvidia-persistenced` | device files; keeps the card ready when idle |
-| GSP firmware, under `usr/lib/firmware/nvidia/620.73.04/` | the open modules do not start without it |
+| `gsp_ga10x.bin`, `gsp_tu10x.bin`, `ucodes_ga10x.bin`, `ucodes_tu10x.bin`, under `usr/lib/firmware/nvidia/620.73.04/` | the firmware the open modules name; they do not start without it. Together about 104 MB |
+| `libtirpc`, from Rocky Linux | `nvidia-persistenced` needs it and EmberOS does not have it |
 | the modules, under `usr/lib/nvidia-kmod/<kernel release>/` | outside the kernel's own module folder, which stays untouched |
 | `usr/lib/modprobe.d/nvidia.conf` and the load script | keep nouveau off and load the modules in order (design 26 B3) |
 | a udev rule and the `nvidia-persistenced` service | create `/dev/nvidia*` at boot |
 | NVIDIA's licence | |
 
+- Everything together takes about 600 MB in each root. The other libraries these files need (C library, `libgcc`, OpenSSL) are in EmberOS.
 - No CUDA toolkit is installed: Ollama and PyTorch bring their own CUDA libraries.
 - Recipe refuses set-user-ID files, and `nvidia-modprobe` normally is one. It is not needed here, because the device files are made at boot by root.
 - The device files are readable and writable by every account (NVIDIA's default). Anyone with a login can use the card.
@@ -84,10 +92,10 @@ A system recipe for EmberOS only (`systems: ["emberos"]`). LevitateOS keeps its 
 
 **Done when, on the machine:**
 
-1. `nvidia-smi` shows the card after a cold boot and after a restart.
-2. `/dev/nvidia0`, `/dev/nvidiactl` and `/dev/nvidia-uvm` exist without anyone logging in.
-3. A PyTorch matrix test runs on the card as an ordinary account.
-4. The local text console still works on the second card.
+1. `nvidia-smi` shows both cards after a cold boot and after a restart.
+2. `/dev/nvidia0`, `/dev/nvidia1`, `/dev/nvidiactl` and `/dev/nvidia-uvm` exist without anyone logging in.
+3. A PyTorch matrix test runs on each card as an ordinary account.
+4. A screen plugged in shows the text console.
 5. One hour of load leaves no `NVRM: Xid` line in the kernel log.
 6. Starting the other root still works.
 
@@ -113,20 +121,20 @@ ComfyUI is a Python program with a large, fast-changing set of packages, and peo
 - **`git` and a compiler:** many nodes need one of them. `dev-tools` and `dev-c` gain EmberOS package lists. They are system recipes, so they arrive with an EmberOS release. ComfyUI without extra nodes does not wait for them.
 - **Service:** a ready service file, as for Ollama. It listens on `127.0.0.1:8188`, ComfyUI's default.
 - **Custom nodes are programs from strangers.** They run with ComfyUI's rights. The service therefore runs as its own account, may write only to `/var/lib/comfyui`, and cannot read home folders.
-- **Known trap:** nodes that use the desktop build of OpenCV want graphics libraries EmberOS does not have. The headless build (`opencv-python-headless`) usually replaces it.
+- **The real case is large.** The owner's ComfyUI has more than twenty node packages, about 250 Python packages and takes 8.9 GB. It runs on Python 3.12 and PyTorch 2.13 with CUDA 13.0. The recipe is only good enough when that set of nodes loads.
 
-**Done when:** one SDXL image is made from a saved workflow. Again after a reboot and after a system update, the same seed gives the same image.
+**Done when:** the owner's node set loads without an import error, and one SDXL image is made from a saved workflow. Again after a reboot and after a system update, the same seed gives the same image.
 
 ## Step 5: gpu-unlock
 
-Only after steps 2 to 4 have run for a while without trouble, so that a later fault has one suspect. RTX 30 is the series the project calls stable.
+Only after steps 2 to 4 have run for a while without trouble, so that a later fault has one suspect. RTX 30 is the series the project calls stable, and it already unlocks both of the owner's cards under Rocky Linux. What was never checked there, and is checked here, is the gain and whether results stay identical. The comparison can be made on the running system at any time, before EmberOS exists for it.
 
 **Expected gain:** the project claims 30 to 55% faster image generation with FP16 and BF16 models, 0 to 15% for quantized Ollama models, and nothing for INT8, FP8 and INT4 models. If Ollama is the main use, this step is not worth doing.
 
 **How it works here:**
 
 - A recipe kept on this machine, in its own folder `/var/lib/recipe/recipes`. It is not in the public catalog and not in an EmberOS release (decision 4).
-- Its module is built in step 1's way and placed beside NVIDIA's. The load script of step 2 loads it first when it is there, with the PCI address of the RTX 30 card as its target, so no other card is touched. The address is checked again after any change of hardware, because it can move. No change to the boot image or to the kernel options is needed, because nothing claims the card earlier.
+- Its module is built in step 1's way and placed beside NVIDIA's. The load script of step 2 loads it first when it is there, with `targets=all`: both cards are RTX 30 and supported. No change to the boot image or to the kernel options is needed, because nothing claims the card earlier.
 - The project's own installer is not used: it knows Arch, Debian and Fedora/RHEL tools that EmberOS does not have.
 - It needs NVIDIA 610.43.03 firmware, which its own scripts take out of two NVIDIA downloads on the user's machine. The pinned checksums come from its RPM recipe, because its download script checks none. This is independent of the installed driver version.
 
@@ -145,6 +153,16 @@ Only after steps 2 to 4 have run for a while without trouble, so that a later fa
 
 **Going back:** remove the recipe and power the machine off completely. A restart may not be enough.
 
+## Step 6: trying it on the machine
+
+The installed Rocky Linux system stays untouched until EmberOS has proven itself.
+
+- EmberOS goes on a disk of its own, A/B, 120 GB or more. All three disks in the machine hold data, so this means an added SSD, or the owner first empties one of the two smaller ones. The installer is never pointed at the disk with the running system.
+- The old system stays the default in the firmware's boot menu. EmberOS is chosen by hand for each trial, so a power cut brings the old system back.
+- EmberOS can read the old disks: XFS is in its kernel and the `filesystems` recipe has LVM. The existing models are mounted read-only, so nothing is downloaded twice and nothing can be damaged.
+- Each trial takes the machine's other services down for that time. The owner picks the moment.
+- **What EmberOS cannot do yet for this machine:** it has no recipe for a container engine, a private network (VPN) client, a web proxy or a tunnel client. It can take over the inference work. It cannot replace the whole server until those exist, and this plan does not cover them.
+
 ## Order and cost
 
 - Steps 1 and 2 are the larger part, and step 4's package pins come next. Step 3 is small. Step 5 is small but needs patience on the real machine.
@@ -162,13 +180,9 @@ The owner accepted the recommended answers on 2026-12-16. This settles the desig
 4. **gpu-unlock stays off the public catalog** and out of EmberOS releases. It works by getting past a lock in NVIDIA's signed firmware, the project says it claims no approval to redistribute the firmware files, and a fault would look like a fault of EmberOS.
 5. **The kernel build folder is kept**, with its source folder (see "What is known"). Topic 19 proposes deleting each kernel's signing key after publishing. For EmberOS that would mean a new kernel for every driver update, so topic 19 must settle this before it is built.
 
-6. **The machine has a second graphics card** (owner, 2026-12-17). The screen is connected to that one, and the RTX 30 card only computes.
+6. **The machine has two graphics cards** (owner, 2026-12-17). Read on the machine: an RTX 3090 and an RTX 3060. One driver runs both, and gpu-unlock covers both.
 
-**Still open:** the make of the second card. It matters as follows:
-
-- **Intel or AMD (a separate card or built into the processor):** NVIDIA's driver and gpu-unlock never touch it. EmberOS ships neither maker's graphics firmware, so it is enough for the text console at most, and whether the console stays up is checked on the machine.
-- **NVIDIA, RTX 20 or newer:** the same driver runs both cards. gpu-unlock must then name the RTX 30 card and not `all`.
-- **NVIDIA, older than RTX 20:** the open modules do not support it, and keeping nouveau off leaves it with only the console the firmware set up. The recipe must then keep nouveau for that card, which this plan does not cover yet.
+**Still open:** what EmberOS should become on that machine. Either it takes over only the inference work, beside or instead of part of the current system, or it replaces the whole server, which first needs the missing recipes named in step 6.
 
 ## Sources
 
