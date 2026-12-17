@@ -966,7 +966,7 @@ fn render_body(notes: &Value, os_name: &str, limits: &Value, iso_sha512: &str) -
     }
     let updating = list("updating");
     if !updating.is_empty() {
-        out.push_str("\n### Updating from 1.0\n\n");
+        out.push_str("\n### Updating\n\n");
         for item in updating {
             out.push_str(&format!("- {item}\n"));
         }
