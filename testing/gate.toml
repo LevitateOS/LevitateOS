@@ -61,7 +61,7 @@ cells = [
   { scenario = "release-media" },
   { scenario = "install-guards" },
   # Disk encryption, the install screen's default: makes its own installs, like the two above.
-  { scenario = "encrypted",             mode = "ab" },
+  { scenario = "encrypted",             mode = "ab", flavour = "desktop" },
   { scenario = "encrypted",             mode = "mutable" },
   { scenario = "machine-state",         mode = "ab" },
   { scenario = "settings-fallback",     mode = "ab" },

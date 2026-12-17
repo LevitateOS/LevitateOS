@@ -321,23 +321,31 @@ recmcp as a library. As a result `recweb mcp` costs a few lines, and
 `ssh basalt recweb mcp` gives an agent the same tools on EmberOS with SSH as the
 sign-in. So both readings are met, without B's open port.
 
-**REQ-31. recmcp knows nothing about servers.** The two roots, releases,
-services, logs, disks, network and the browser's terminal stay in recweb, which
-hands its operations and pages to the library when it starts. AcornOCI's program
-does not contain them. On EmberOS they exist, in the browser and through
-`recweb mcp`.
+**REQ-31. recmcp knows the system where it runs.** On LevitateOS, EmberOS
+and AcornOS an install built with its `system` feature reads the two roots,
+releases, software, services, logs, disks and network, and changes the
+person's own software after a question. AcornOCI's build leaves that feature
+out: its recmcp stays the container's program. The two roots, recab,
+recupdate and recweb are not in AcornOCI.
 
-**REQ-32. Administrator access stays where it is.** Through `recweb mcp` a person's
-agent reads everything that person may read, and changes that person's own
-software. A change to the server is refused with the way on: open recweb, turn on
-administrator access, press the button there ([Server](design/Server.html)). No password ever passes through a
-host or an agent.
+**REQ-32. A change to the system needs the person's grant.** A person gives an
+agent's account a level: `look` is always there, `prepare` and `change` are
+given with `sudo recmcp allow prepare` or `sudo recmcp allow change` (8 hours
+unless the person says otherwise), `allow` lists it and `allow none` takes it
+back. A root-owned helper, started through a sudo or doas rule for that
+account, enforces the fixed list of operations; it reads the grant right
+before each operation and knows no arbitrary command lines. A change to the
+running system also asks the person in the chat where one can be asked, and
+the answer names the command where nobody is there. No password passes
+through a host or an agent. A one-root installation has no `prepare`, because
+a change there touches the running system. AcornOCI has no grant.
 
-**REQ-33. One list of runs.** On a server, what an agent started through
-`recweb mcp` is visible in the browser, and the other way round.
-
-In recweb a click by the signed-in person stays enough. There, the browser is the
-person; no agent sits behind the page.
+**REQ-33. One list of runs.** On a system, what an agent started through
+recmcp is visible through recweb in the browser, and the other way round.
+recweb uses recmcp's operations and pages as a library, so its own separate
+`recweb mcp` is gone (it was never released). In recweb a click by the
+signed-in person stays enough; there, the browser is the person, and recweb's
+administrator access stays as it is.
 
 ## 8. What is missing elsewhere
 
