@@ -38,7 +38,7 @@ what = "Check latest (kernel.org, package locks, pinned programs, open requests 
 date = "2026-12-17"
 systems = ["levitate", "ember", "acorn", "acornoci"]
 state = "in"
-commit = "d4d0f877"
+commit = "32eded77"
 
 [[requests]]
 id = "kernel-7.3.9-levitate"
@@ -76,7 +76,8 @@ id = "ginux-fork-faults"
 what = "Fix the two faults in our Ginux fork from the evidence folder (stuck robust mutex; non-dumpable fork/process_vm fallback) with their fail-before tests."
 date = "2026-12-17"
 systems = ["levitate", "ember", "acorn"]
-state = "open"
+state = "in"
+commit = "1246fc3d"
 
 [[requests]]
 id = "recab-ab-rollback"
