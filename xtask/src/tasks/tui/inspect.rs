@@ -31,7 +31,6 @@ pub fn run(options: InspectArgs) -> Result<()> {
         rows: options.rows,
     };
     let wait = Wait {
-        settle: Duration::from_millis(options.settle_ms),
         timeout: Duration::from_secs(options.timeout_seconds),
     };
 
@@ -145,9 +144,7 @@ pub struct Size {
 
 #[derive(Clone, Copy)]
 pub struct Wait {
-    /// How long the screen must stay unchanged to count as drawn.
-    pub settle: Duration,
-    /// Give up if it never settles.
+    /// Give up if the app is not idle by then.
     pub timeout: Duration,
 }
 
@@ -193,8 +190,8 @@ pub fn pages(launch: &Launch, distro_args: &[String]) -> Result<Vec<(String, Vec
         .collect())
 }
 
-/// Starts the app, waits for it to draw, types `keys` one at a time (waiting for
-/// each to draw), and returns the screen. An exit before the end is an error.
+/// Starts the app, waits for it to be idle, types `keys` one at a time (waiting for
+/// the app to say it handled each), and returns the screen. An exit before the end is an error.
 pub fn capture(
     launch: &Launch,
     args: &[String],
@@ -222,7 +219,7 @@ pub fn capture(
     };
 
     for step in 0..=keys.len() {
-        match session.settle(wait.settle, wait.timeout, step == 0) {
+        match session.settle_idle(step as u64, None, wait.timeout) {
             Ok(Settled::Quiet) => {}
             Ok(Settled::Exited(status)) => {
                 let message = format!(
@@ -257,6 +254,10 @@ pub struct LiveCapture {
     argv: Vec<String>,
     label: String,
     wait: Wait,
+    /// Keys typed so far.
+    typed: u64,
+    /// Whether the app has been waited for yet (before the first key or the first read).
+    started: bool,
 }
 
 impl LiveCapture {
@@ -275,13 +276,14 @@ impl LiveCapture {
                 message: format!("{e:#}"),
                 shot: None,
             })?;
-        let mut live = Self {
+        let live = Self {
             session,
             argv,
             label,
             wait,
+            typed: 0,
+            started: false,
         };
-        live.settle(true)?;
         Ok(live)
     }
 
@@ -293,8 +295,9 @@ impl LiveCapture {
         }
     }
 
-    fn settle(&mut self, first: bool) -> std::result::Result<(), CaptureError> {
-        match self.session.settle(self.wait.settle, self.wait.timeout, first) {
+    /// Waits until the app says it handled every key typed so far.
+    fn settle(&mut self, shows: Option<&str>) -> std::result::Result<(), CaptureError> {
+        match self.session.settle_idle(self.typed, shows, self.wait.timeout) {
             Ok(Settled::Quiet) => Ok(()),
             Ok(Settled::Exited(status)) => Err(CaptureError {
                 message: format!(
@@ -311,33 +314,26 @@ impl LiveCapture {
         }
     }
 
-    /// Type `keys` one at a time (settling after each, as [`capture`] does),
-    /// then read the screen. With no keys, just read it.
-    pub fn press(&mut self, keys: &[Vec<u8>]) -> std::result::Result<Shot, CaptureError> {
-        for key in keys {
+    /// Type `keys` one at a time (waiting for the app to handle each, as [`capture`]
+    /// does), then read the screen. With no keys, just read it. After the last key the
+    /// app may still run a command if the screen already shows `expect` (a progress page).
+    pub fn press(&mut self, keys: &[Vec<u8>], expect: Option<&str>) -> std::result::Result<Shot, CaptureError> {
+        if !self.started || keys.is_empty() {
+            // The first screen, or a step without keys: idle, or showing what it expects.
+            self.settle(expect.filter(|_| keys.is_empty()))?;
+            self.started = true;
+        }
+        for (index, key) in keys.iter().enumerate() {
             self.session
                 .send_key(key)
                 .map_err(|e| CaptureError {
                     message: format!("{e:#}"),
                     shot: Some(self.shot()),
                 })?;
-            self.settle(false)?;
+            self.typed += 1;
+            self.settle(expect.filter(|_| index + 1 == keys.len()))?;
         }
         Ok(self.shot())
-    }
-
-    /// Type `keys` as [`press`] does, then keep waiting for `expect` on the
-    /// screen, up to the capture timeout. A stand-in command that takes longer
-    /// than one settle interval cannot make a story read a half-drawn screen.
-    pub fn press_until(&mut self, keys: &[Vec<u8>], expect: Option<&str>) -> std::result::Result<Shot, CaptureError> {
-        let mut shot = self.press(keys)?;
-        let Some(expect) = expect else { return Ok(shot) };
-        let deadline = std::time::Instant::now() + self.wait.timeout;
-        while !install_tests::story::shows(&shot.plain, expect) && std::time::Instant::now() < deadline {
-            self.settle(false)?;
-            shot = self.shot();
-        }
-        Ok(shot)
     }
 
     pub fn finish(self) -> std::result::Result<(), CaptureError> {

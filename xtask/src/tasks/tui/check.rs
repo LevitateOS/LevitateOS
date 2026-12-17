@@ -36,8 +36,7 @@ const FULL: Size = Size {
     rows: INSPECT_SIZE.1,
 };
 const WAIT: Wait = Wait {
-    settle: std::time::Duration::from_millis(INSPECT_WAIT.0),
-    timeout: std::time::Duration::from_secs(INSPECT_WAIT.1),
+    timeout: std::time::Duration::from_secs(INSPECT_WAIT),
 };
 /// Screens that mean the app is broken even though it is still running. (A crash
 /// exits non-zero, which a capture already reports.)
@@ -199,13 +198,13 @@ fn story(launch: &Launch, spec: &Story) -> Result<()> {
         let mut typed = String::new();
         let last = spec.steps.len().saturating_sub(1);
         if spec.steps.is_empty() {
-            let shot = live.press(&[]).map_err(capture_error)?;
+            let shot = live.press(&[], None).map_err(capture_error)?;
             return healthy(&shot);
         }
         for (index, step) in spec.steps.iter().enumerate() {
             let keys = parse_keys(&step.keys)?;
             typed.push_str(&step.keys);
-            let shot = live.press_until(&keys, step.expect.as_deref()).map_err(capture_error)?;
+            let shot = live.press(&keys, step.expect.as_deref()).map_err(capture_error)?;
             if step.expect.is_none() && index != last {
                 continue;
             }

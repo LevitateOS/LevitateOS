@@ -65,6 +65,8 @@ impl<'a> Launch<'a> {
                 )),
             }
         }
+        // The app tells when it is idle, so a driver never types to the page before.
+        env.push(("LEVITATE_TUI_IDLE".to_string(), "1".to_string()));
         if !first.is_empty() {
             first.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
             let path = std::env::join_paths(first)?;

@@ -854,9 +854,8 @@ pub enum CheckCmd {
 /// A roomy terminal, as a developer runs the apps (columns, rows): `inspect`'s default
 /// and the size `check tui` renders at, so a failing check reproduces without flags.
 pub const INSPECT_SIZE: (u16, u16) = (120, 36);
-/// How long a screen must stay quiet to count as drawn (ms), and how long to wait
-/// for that (s).
-pub const INSPECT_WAIT: (u64, u64) = (500, 30);
+/// How long to wait for an app to be idle (s).
+pub const INSPECT_WAIT: u64 = 30;
 
 #[derive(Args)]
 pub struct InspectArgs {
@@ -881,11 +880,8 @@ pub struct InspectArgs {
     /// Terminal rows.
     #[arg(long, default_value_t = INSPECT_SIZE.1, value_parser = clap::value_parser!(u16).range(1..))]
     pub rows: u16,
-    /// Milliseconds without output that count as "drawn".
-    #[arg(long, default_value_t = INSPECT_WAIT.0, value_parser = clap::value_parser!(u64).range(1..))]
-    pub settle_ms: u64,
-    /// Give up if the screen never settles within this many seconds.
-    #[arg(long, default_value_t = INSPECT_WAIT.1, value_parser = clap::value_parser!(u64).range(1..))]
+    /// Give up if the app is not idle within this many seconds.
+    #[arg(long, default_value_t = INSPECT_WAIT, value_parser = clap::value_parser!(u64).range(1..))]
     pub timeout_seconds: u64,
     /// Base directory (default `.artifacts/tui-inspect`); a new run folder is created
     /// under it, named by the app and the time.
