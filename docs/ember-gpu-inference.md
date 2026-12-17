@@ -163,7 +163,7 @@ Only after steps 2 to 4 have run for a while without trouble, so that a later fa
 The owner decided on 2026-12-17 that EmberOS becomes the system of the whole machine, and that the machine is emptied and set up from nothing. Only Ollama, ComfyUI and the work of two developers come back. The other services that run there now are dropped, so EmberOS needs no recipes for them.
 
 - The three disks get one job each: the system, the people's files and projects, and the models. Replacing the system then touches one disk.
-- EmberOS 1 goes on one emptied disk first. The disk with the old system stays as it is until EmberOS runs well on this hardware. Steps 1 to 5 are then tried there.
+- EmberOS 1.1 goes on one emptied disk first. The disk with the old system stays as it is until EmberOS runs well on this hardware. Steps 1 to 5 are then tried there.
 - The other disks are emptied only after a checked copy exists elsewhere and the owner gives the word.
 - **What EmberOS still lacks for two developers:**
   - `dev-tools` and `dev-c`, with EmberOS package lists (see step 4)
@@ -190,7 +190,7 @@ The owner accepted the recommended answers on 2026-12-16. This settles the desig
 
 6. **The machine has two graphics cards** (owner, 2026-12-17). Read on the machine: an RTX 3090 and an RTX 3060. One driver runs both, and gpu-unlock covers both.
 7. **EmberOS takes over the whole machine,** emptied first, for Ollama, ComfyUI and two developers with shared projects. One of them is the administrator and has private models that the other cannot see (owner, 2026-12-17).
-8. **The machine runs EmberOS from the start, and no other system stands in for it** (owner, 2026-12-17). Running it there is how EmberOS is tested. EmberOS 1 is published and goes on first; what is missing is then added on the machine itself.
+8. **The machine runs EmberOS from the start, and no other system stands in for it** (owner, 2026-12-17). Running it there is how EmberOS is tested. EmberOS 1.1 goes on first: the installer of the published 1.0 cannot finish the default server software, which 1.1 fixes. What is missing is then added on the machine itself.
 
 ## Sources
 
