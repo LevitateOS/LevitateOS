@@ -189,16 +189,16 @@ id = "recmcp-in-base"
 what = "Put recmcp, built with the system feature, in the base of LevitateOS, EmberOS and AcornOS, root-owned with no grant and nothing listening; pin recweb and republish its prebuilt."
 date = "2026-12-17"
 systems = ["levitate", "ember", "acorn"]
-state = "open"
-question = "Part A waits for the owner's RECMCP-READY <commit> line."
+state = "in"
+commit = "a9c97bc3"
 
 [[requests]]
 id = "recmcp-change-connect-mcp"
 what = "Build recmcp level change (start_root, undo_settings, service, firewall, restart, one-root install/update/remove), automatic agent connection, skills/prompts/tasks/progress/icon/events, conformance tests, and the owner's morning release scenario with real OpenCode."
 date = "2026-12-17"
 systems = ["levitate", "ember", "acorn"]
-state = "open"
-question = "The owner's Claude Code session writes recmcp and the VM scenario; opencode runs it in the gate after RECMCP-READY."
+state = "in"
+commit = "a9c97bc3"
 
 [[requests]]
 id = "release-notes-people"
