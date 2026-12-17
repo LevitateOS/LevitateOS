@@ -9,6 +9,7 @@ use anyhow::{Context, Result, bail};
 use clap::Parser;
 use std::path::Path;
 use std::process::Command;
+use tempfile::TempDir;
 
 use distro_builder::tui_apps::{Story, TuiApp, Workspace};
 use distro_contract::install_ux::SHELL;
@@ -105,10 +106,7 @@ impl<'a> Launch<'a> {
                     self.app.name
                 );
             }
-            return Ok(Start {
-                args: story.args.clone(),
-                env: story.env.clone().into_iter().collect(),
-            });
+            return Start::of_story(story);
         }
         let declared = self.app.distro_args.os_name.is_some() || self.app.distro_args.shell.is_some();
         let args = match distro {
@@ -120,7 +118,7 @@ impl<'a> Launch<'a> {
             ),
             None => Vec::new(),
         };
-        Ok(Start { args, env: Vec::new() })
+        Ok(Start { args, env: Vec::new(), dir: None })
     }
 }
 
@@ -128,6 +126,40 @@ impl<'a> Launch<'a> {
 pub struct Start {
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
+    /// A story's own folder, deleted with this.
+    dir: Option<TempDir>,
+}
+
+impl Start {
+    /// `story` in a folder of its own: `{tmp}` in the story's texts, and the app's and its
+    /// stand-ins' `TMPDIR`. No run reads what another one, at the same time or cut off
+    /// before, left there.
+    fn of_story(story: &Story) -> Result<Self> {
+        // In /tmp whatever this xtask's TMPDIR is: apps show paths in it, and a long one
+        // would break the lines stories expect.
+        let dir = tempfile::Builder::new()
+            .prefix("story-")
+            .tempdir_in("/tmp")
+            .context("making the story's folder in /tmp")?;
+        let mut start = Self {
+            args: Vec::new(),
+            env: vec![("TMPDIR".to_string(), dir.path().display().to_string())],
+            dir: Some(dir),
+        };
+        for arg in &story.args {
+            start.args.push(start.fill(arg)?);
+        }
+        for (name, value) in &story.env {
+            start.env.push((name.clone(), start.fill(value)?));
+        }
+        Ok(start)
+    }
+
+    /// `text` with `{tmp}` replaced by the story's folder.
+    pub fn fill(&self, text: &str) -> Result<String> {
+        let tmp = self.dir.iter().map(|dir| ("tmp", dir.path().display().to_string()));
+        install_tests::story::fill(text, &tmp.collect())
+    }
 }
 
 /// Builds the binaries `app` runs and returns the directory holding them.
@@ -180,7 +212,7 @@ pub fn run(name: String, line: Vec<String>) -> Result<()> {
     if tools == Tools::StandIns {
         eprintln!("{name}: stand-in tools from {}; nothing real is changed", app.inspect.path.join(", "));
     }
-    let argv = launch.argv(&[start.args, options.args].concat());
+    let argv = launch.argv(&[start.args.clone(), options.args].concat());
     let status = Command::new(&argv[0])
         .args(&argv[1..])
         .current_dir(&app.dir)

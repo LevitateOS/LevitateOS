@@ -202,6 +202,8 @@ fn story(launch: &Launch, spec: &Story) -> Result<()> {
             return healthy(&shot);
         }
         for (index, step) in spec.steps.iter().enumerate() {
+            let expect = step.expect.as_deref().map(|text| start.fill(text)).transpose()?;
+            let step = &StoryStep { expect, ..step.clone() };
             let keys = parse_keys(&step.keys)?;
             typed.push_str(&step.keys);
             let shot = live.press(&keys, step).map_err(capture_error)?;
