@@ -333,7 +333,7 @@ fn pinned_recipes(root: &Path) -> Vec<PinnedRecipe> {
             .map(|c| (Some(c[1].to_string()), c.get(2).map(|m| m.as_str().to_string()).unwrap_or_default()))
             .unwrap_or((None, String::new()));
         // Versions that are dates of our own packages or distro packages are not upstream pins.
-        if matches!(name.as_str(), "login-screen" | "rec-apps" | "web-console" | "backup") {
+        if matches!(name.as_str(), "login-screen" | "rec-apps" | "web-console" | "backup" | "codecs" | "gxx") {
             continue;
         }
         recipes.push(PinnedRecipe { name, version, github, prefix, text });

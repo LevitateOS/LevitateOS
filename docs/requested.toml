@@ -21,42 +21,54 @@ id = "levitate-1.2-serial-4"
 what = "Finish LevitateOS 1.2 as 1.2 with release serial 4 and everything asked for; no 1.3."
 date = "2026-12-17"
 systems = ["levitate"]
-state = "open"
-question = "Release serial 4 is set and built at the end of this work."
+state = "in"
+commit = "d4d0f877"
 
 [[requests]]
 id = "requested-list"
 what = "Keep one checked docs/requested.toml list of the owner's requests, with states in/open/cancelled."
 date = "2026-12-17"
 systems = ["levitate", "ember", "acorn", "acornoci"]
-state = "open"
+state = "in"
+commit = "d4d0f877"
 
 [[requests]]
 id = "latest-refusing-build"
 what = "Check latest (kernel.org, package locks, pinned programs, open requests and the MCP spec date) and make build and gate refuse while anything is older, unchecked for 24 hours, or open; check latest prints the same list under a minute."
 date = "2026-12-17"
 systems = ["levitate", "ember", "acorn", "acornoci"]
-state = "open"
+state = "in"
+commit = "d4d0f877"
 
 [[requests]]
 id = "kernel-7.3.9-levitate"
 what = "LevitateOS uses the newest stable kernel 7.3.9."
 date = "2026-12-17"
 systems = ["levitate"]
-state = "open"
+state = "in"
+commit = "c3115928"
 
 [[requests]]
 id = "fedora-relock"
 what = "Relock LevitateOS's Fedora 45 base, desktop and apps-build locks to the newest signed packages and update the group pins."
 date = "2026-12-17"
 systems = ["levitate"]
-state = "open"
+state = "in"
+commit = "6824472b"
 
 [[requests]]
 id = "pinned-programs-current"
-what = "Bring the programs we pin ourselves (Rust core utilities, sudo-rs, XLibre where used, the agent programs, and pinned recipe programs) to the newest stable releases."
+what = "Bring the programs LevitateOS pins itself (Rust core utilities, sudo-rs, the agent programs, Chrome, Antigravity and the pinned recipe programs) to the newest stable releases."
 date = "2026-12-17"
-systems = ["levitate", "ember", "acorn"]
+systems = ["levitate"]
+state = "in"
+commit = "c3115928"
+
+[[requests]]
+id = "pinned-programs-other"
+what = "Bring the remaining pinned programs of EmberOS and AcornOS (XLibre and the other system pins) to their newest stable releases."
+date = "2026-12-17"
+systems = ["ember", "acorn"]
 state = "open"
 
 [[requests]]
@@ -143,7 +155,8 @@ id = "website-pages-1.2"
 what = "Push the eight approved website/content page commits that went live on 2026-12-17 before the next website deploy."
 date = "2026-12-17"
 systems = ["levitate", "ember", "acorn", "acornoci"]
-state = "open"
+state = "in"
+commit = "c3115928"
 
 [[requests]]
 id = "installer-root-size"
@@ -182,7 +195,8 @@ id = "release-notes-people"
 what = "Release notes say what people get, with no test reports or promises, and describe all of 1.2 compared with 1.1."
 date = "2026-12-17"
 systems = ["levitate"]
-state = "open"
+state = "in"
+commit = "c3115928"
 
 [[requests]]
 id = "release-tests-part2"
