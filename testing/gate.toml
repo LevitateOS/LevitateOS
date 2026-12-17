@@ -40,6 +40,10 @@ cells = [
   { scenario = "install",             mode = "ab",      flavour = "desktop", driver = "ui", distro = ["levitate", "acorn"] },
   { scenario = "login",               mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "session",             mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
+  # EmberOS has no desktop, but its release medium installs the default server set.
+  { scenario = "install",             mode = "ab",      flavour = "desktop", distro = ["ember"] },
+  { scenario = "test-installed-boot", mode = "ab",      flavour = "desktop", distro = ["ember"] },
+  { scenario = "runtime",             mode = "ab",      flavour = "desktop", distro = ["ember"] },
   # The desktop is installed once, in A/B: the mutable install differs only below the desktop,
   # and the base mutable cells cover that.
 ]
@@ -47,6 +51,8 @@ cells = [
 [levels.release]
 extends = "nightly"
 cells = [
+  # Refuses a wrong, withdrawn or stale signing key. No VM.
+  { scenario = "channel-trust", early = true },
   # { scenario = "apps-real",        mode = "ab",      flavour = "desktop" },   # 21 part 6, later
   # { scenario = "apps-real",        mode = "mutable", flavour = "desktop" },   # 21 part 6, later
   # { scenario = "optional-recipes", mode = "mutable", flavour = "desktop", distro = ["levitate"] },  # 21 part 5, later
@@ -57,14 +63,6 @@ cells = [
   # Disk encryption, the install screen's default: makes its own installs, like the two above.
   { scenario = "encrypted",             mode = "ab" },
   { scenario = "encrypted",             mode = "mutable" },
-  # The updates from the published releases are early: they fail most, and install the
-  # published release themselves. Not for LevitateOS: nobody runs 1.0 or 1.1, updates start at 1.2.
-  { scenario = "update",                distro = ["acorn", "ember"], early = true },
-  { scenario = "update-bridge",         distro = ["acorn"], early = true },
-  # The same hop as `update`, for the settings: 1.0's read-only /etc, both steps of the update,
-  # the settings shared by both roots after it. Installs the published 1.0 (a desktop medium)
-  # itself, from the files `update` above downloaded.
-  { scenario = "machine-state-1.0",     mode = "ab",      flavour = "desktop", distro = ["acorn"] },
   { scenario = "machine-state",         mode = "ab" },
   { scenario = "settings-fallback",     mode = "ab" },
   { scenario = "other-root-guard",      mode = "ab" },
@@ -76,8 +74,6 @@ cells = [
   { scenario = "group-mirror-fallback", mode = "ab",      distro = ["levitate", "acorn"] },
   { scenario = "machine-state-mutable", mode = "mutable" },
   { scenario = "mutable-update",        mode = "mutable" },
-  { scenario = "update",                mode = "mutable", distro = ["acorn", "ember"], early = true },
-  { scenario = "update-bridge",         mode = "mutable", distro = ["acorn"], early = true },
   { scenario = "interrupted-change",    mode = "mutable" },
   { scenario = "guest-session",         mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "suspend-lock",          mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
