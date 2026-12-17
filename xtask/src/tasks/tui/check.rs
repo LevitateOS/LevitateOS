@@ -207,6 +207,10 @@ fn story(launch: &Launch, spec: &Story) -> Result<()> {
             let keys = parse_keys(&step.keys)?;
             typed.push_str(&step.keys);
             let shot = live.press(&keys, step).map_err(capture_error)?;
+            if let Some(secret) = &step.no_file_holds
+                && let Some(file) = start.file_holding(secret)? {
+                    bail!("step {} (keys so far '{typed}'): {} holds '{secret}'", index + 1, file.display());
+                }
             if step.expect.is_none() && index != last {
                 continue;
             }

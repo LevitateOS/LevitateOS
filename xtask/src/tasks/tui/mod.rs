@@ -7,7 +7,7 @@
 
 use anyhow::{Context, Result, bail};
 use clap::Parser;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use tempfile::TempDir;
 
@@ -160,10 +160,29 @@ impl Start {
         let tmp = self.dir.iter().map(|dir| ("tmp", dir.path().display().to_string()));
         install_tests::story::fill(text, &tmp.collect())
     }
+
+    /// A file in the story's folder with `text` in it.
+    pub fn file_holding(&self, text: &str) -> Result<Option<PathBuf>> {
+        let mut dirs: Vec<PathBuf> = self.dir.iter().map(|dir| dir.path().to_path_buf()).collect();
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(&dir).with_context(|| format!("reading '{}'", dir.display()))? {
+                let path = entry?.path();
+                if path.is_dir() {
+                    dirs.push(path);
+                    continue;
+                }
+                let bytes = std::fs::read(&path).with_context(|| format!("reading '{}'", path.display()))?;
+                if bytes.windows(text.len()).any(|part| part == text.as_bytes()) {
+                    return Ok(Some(path));
+                }
+            }
+        }
+        Ok(None)
+    }
 }
 
 /// Builds the binaries `app` runs and returns the directory holding them.
-fn build_tools(root: &Path, app: &TuiApp) -> Result<std::path::PathBuf> {
+fn build_tools(root: &Path, app: &TuiApp) -> Result<PathBuf> {
     let mut build = Command::new("cargo");
     build.current_dir(root).args(["build", "-q"]);
     for tool in &app.tools {

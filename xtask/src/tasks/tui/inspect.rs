@@ -328,7 +328,9 @@ impl LiveCapture {
                 })?;
             self.typed += 1;
         }
-        self.settle(step.expect.as_deref())?;
+        // A running command may hold the secret the step is about; after it nothing may.
+        let shows = if step.no_file_holds.is_some() { None } else { step.expect.as_deref() };
+        self.settle(shows)?;
         Ok(self.shot())
     }
 
