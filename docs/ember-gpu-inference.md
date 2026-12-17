@@ -17,9 +17,9 @@ This builds on the LevitateOS design in [26-catalog-gaps.md, section B](producti
 | 3. Recipe `ollama` | Ollama on the GPU, models kept outside the system | last check |
 | 4. Recipe `comfyui`, and `git` on EmberOS | ComfyUI on the GPU, as a service | last check |
 | 5. gpu-unlock, on this machine only | faster image generation, off by default | yes |
-| 6. Try EmberOS on the machine, from its own disk | the owner can compare, and go back by choosing the old disk | yes |
+| 6. EmberOS becomes the system of the machine | the owner's GPU server, for two people | yes |
 
-Steps 1 to 4 are written first, without a check in between, and then checked together in this order. The checks use an EmberOS system that is already installed, first in a VM and then on the machine with the cards, which needs step 6's disk. No image is built for them. Step 5 comes later, on its own.
+Steps 1 to 4 are written first, without a check in between, and then checked together in this order. The checks use an EmberOS system that is already installed, first in a VM and then on the machine with the cards. No image is built for them. Step 5 comes later, on its own.
 
 ## What is known
 
@@ -38,7 +38,7 @@ Read on the owner's machine on 2026-12-17, without changing anything:
 - **It runs Rocky Linux 10.3,** the system EmberOS takes its userland from, with NVIDIA's open driver 620.70.10. Ollama, a llama.cpp server and ComfyUI already work there on the GPU. So the same C library and the same kind of driver files are known to work on these cards. What is new under EmberOS is the kernel (6.18 instead of 6.12) and the way the files are installed.
 - **gpu-unlock 2.0.0 is already in use** and unlocked both cards at the last boot, with no GPU error in the 20 hours since. Logs of earlier boots are not kept there. Neither the speed gain nor identical results were measured.
 - **The driver's file list is confirmed** from the installed packages (step 2).
-- **The machine is in daily use for other work too.** Moving it is a step of its own (step 6).
+- **The machine is in daily use for other work too.** The owner will empty it and set it up again from nothing (step 6).
 
 Not known yet: whether the driver works on these cards with EmberOS's kernel.
 
@@ -108,6 +108,9 @@ An ordinary catalog recipe, not a system one, because Ollama releases far more o
 - The recipe carries a ready service file and its text says how to enable it: an account `ollama` without login, models in `/var/lib/ollama/models` through `OLLAMA_MODELS`, started after the driver.
 - It listens on `127.0.0.1:11434`, Ollama's default. Ollama's own port asks for no password, so it is not opened to the network (decision 3).
 
+- **Starting and stopping need nothing from us:** Ollama loads a model at the first question and drops it after five idle minutes.
+- **Two copies side by side:** Ollama has no user accounts, so whoever reaches it sees every model. For private models the service file is a template: a second copy runs as another account, with its own folder and port. A firewall rule by account lets only the person it belongs to connect, because every local account can otherwise reach every local port.
+
 **Done when:** a model that fits in graphics memory runs fully on the GPU according to `ollama ps`. It still does after a reboot, after an Ollama update and after switching roots. Removing the recipe leaves the models in place.
 
 ## Step 4: the recipe `comfyui`
@@ -120,6 +123,8 @@ ComfyUI is a Python program with a large, fast-changing set of packages, and peo
 - **Custom nodes** bring Python packages the recipe cannot know. They go into a separate environment in `/var/lib/comfyui`, laid over the recipe's own with `uv`, which is already in the catalog. A broken node is undone by deleting that environment, and ComfyUI itself stays intact.
 - **`git` and a compiler:** many nodes need one of them. `dev-tools` and `dev-c` gain EmberOS package lists. They are system recipes, so they arrive with an EmberOS release. ComfyUI without extra nodes does not wait for them.
 - **Service:** a ready service file, as for Ollama. It listens on `127.0.0.1:8188`, ComfyUI's default.
+- **Starting and stopping:** ComfyUI has no idle stop. A small proxy in front of it starts it when a page is opened or a job arrives, and stops it after some idle minutes. It never stops a running or waiting job, and an open but unused browser tab does not keep ComfyUI alive. The owner already runs such a proxy; it is the starting point.
+- **Two copies side by side,** as for Ollama. The private copy may also read the shared models. Before ComfyUI starts, the proxy asks Ollama to release idle models, and only one ComfyUI uses the card at a time.
 - **Custom nodes are programs from strangers.** They run with ComfyUI's rights. The service therefore runs as its own account, may write only to `/var/lib/comfyui`, and cannot read home folders.
 - **The real case is large.** The owner's ComfyUI has more than twenty node packages, about 250 Python packages and takes 8.9 GB. It runs on Python 3.12 and PyTorch 2.13 with CUDA 13.0. The recipe is only good enough when that set of nodes loads.
 
@@ -153,15 +158,17 @@ Only after steps 2 to 4 have run for a while without trouble, so that a later fa
 
 **Going back:** remove the recipe and power the machine off completely. A restart may not be enough.
 
-## Step 6: trying it on the machine
+## Step 6: the owner's machine
 
-The installed Rocky Linux system stays untouched until EmberOS has proven itself.
+The owner decided on 2026-12-17 that EmberOS becomes the system of the whole machine, and that the machine is emptied and set up from nothing. Only Ollama, ComfyUI and the work of two developers come back. The other services that run there now are dropped, so EmberOS needs no recipes for them.
 
-- EmberOS goes on a disk of its own, A/B, 120 GB or more. All three disks in the machine hold data, so this means an added SSD, or the owner first empties one of the two smaller ones. The installer is never pointed at the disk with the running system.
-- The old system stays the default in the firmware's boot menu. EmberOS is chosen by hand for each trial, so a power cut brings the old system back.
-- EmberOS can read the old disks: XFS is in its kernel and the `filesystems` recipe has LVM. The existing models are mounted read-only, so nothing is downloaded twice and nothing can be damaged.
-- Each trial takes the machine's other services down for that time. The owner picks the moment.
-- **What EmberOS cannot do yet for this machine:** it has no recipe for a container engine, a private network (VPN) client, a web proxy or a tunnel client. It can take over the inference work. It cannot replace the whole server until those exist, and this plan does not cover them.
+- The three disks get one job each: the system, the people's files and projects, and the models. Replacing the system then touches one disk.
+- The disks are emptied only after a checked copy exists elsewhere and the owner gives the word.
+- **What EmberOS still lacks for two developers:**
+  - `dev-tools` and `dev-c`, with EmberOS package lists (see step 4)
+  - `backup`, whose recipe does not list EmberOS
+  - the `acl` package, which sets shared rights on project folders; the kernel supports them already
+- A container engine and a private network (VPN) client are needed only if the owner asks for them.
 
 ## Order and cost
 
@@ -181,8 +188,9 @@ The owner accepted the recommended answers on 2026-12-16. This settles the desig
 5. **The kernel build folder is kept**, with its source folder (see "What is known"). Topic 19 proposes deleting each kernel's signing key after publishing. For EmberOS that would mean a new kernel for every driver update, so topic 19 must settle this before it is built.
 
 6. **The machine has two graphics cards** (owner, 2026-12-17). Read on the machine: an RTX 3090 and an RTX 3060. One driver runs both, and gpu-unlock covers both.
+7. **EmberOS takes over the whole machine,** emptied first, for Ollama, ComfyUI and two developers with shared projects. One of them is the administrator and has private models that the other cannot see (owner, 2026-12-17).
 
-**Still open:** what EmberOS should become on that machine. Either it takes over only the inference work, beside or instead of part of the current system, or it replaces the whole server, which first needs the missing recipes named in step 6.
+**Still open:** whether the machine waits for EmberOS, or is first set up the same way on Rocky Linux and changes only its system disk later.
 
 ## Sources
 
