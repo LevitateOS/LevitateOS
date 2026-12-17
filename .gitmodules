@@ -94,3 +94,7 @@
 	path = tools/recweb
 	url = https://github.com/LevitateOS/recweb.git
 	branch = main
+[submodule "tools/recmcp"]
+	path = tools/recmcp
+	url = https://github.com/LevitateOS/recmcp.git
+	branch = main
