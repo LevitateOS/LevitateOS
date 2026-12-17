@@ -84,7 +84,7 @@ The guide is on one side of the screen and a terminal is on the other. Let the h
 
 **Good to know**
 
-- It needs a 64-bit Intel or AMD computer with 8 GB of memory and 64 GB of disk.
+- It needs a 64-bit Intel or AMD computer with 8 GB of memory and 32 GB of disk.
 - It's an independent system, built from signed Fedora packages with its own kernel, installer and package manager.
 - It sends us no usage data.
 
@@ -139,7 +139,7 @@ Your agent writes a short recipe, you read it, and Recipe installs the tool. Whe
 **Good to know**
 
 - There's no release to download yet. You can build it from the source.
-- It will need a 64-bit Intel or AMD machine with 4 GB of memory and 64 GB of disk.
+- It will need a 64-bit Intel or AMD machine with 4 GB of memory and 32 GB of disk.
 - It's an independent system, built from signed Rocky Linux packages with its own kernel, installer and package manager.
 - It sends us no usage data.
 
@@ -260,7 +260,7 @@ Claude Code, Codex and OpenCode are in the catalogue for AcornOS. Ask one for a 
 **Good to know**
 
 - 1.0 is our first preview. Try it on a spare computer or in a virtual machine.
-- It needs a 64-bit Intel or AMD computer with 8 GB of memory and 64 GB of disk.
+- It needs a 64-bit Intel or AMD computer with 8 GB of memory and 32 GB of disk.
 - The desktop is in English only, and Bluetooth audio doesn't work yet.
 - It's an independent system, built from Alpine Linux packages with its own kernel, installer and package manager.
 - It sends us no usage data.
@@ -370,7 +370,7 @@ A first preview, released on 18 November 2026. Put it on a spare computer or in 
 
 ## What you need
 
-A 64-bit Intel or AMD computer with 8 GB of memory, 64 GB of disk, UEFI with Secure Boot turned off, and an internet connection.
+A 64-bit Intel or AMD computer with 8 GB of memory, 32 GB of disk, UEFI with Secure Boot turned off, and an internet connection.
 
 ## Four steps
 
@@ -414,7 +414,7 @@ There's no release to download yet. If you can't wait, you can build it from the
 
 ## What you'll need
 
-A 64-bit Intel or AMD machine with 4 GB of memory, 64 GB of disk, and UEFI with Secure Boot turned off.
+A 64-bit Intel or AMD machine with 4 GB of memory, 32 GB of disk, and UEFI with Secure Boot turned off.
 
 ## What installing will be like
 
