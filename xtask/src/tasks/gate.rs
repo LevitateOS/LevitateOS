@@ -20,7 +20,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 pub const USAGE: &str = "usage:
   cargo xtask gate run [--level nightly|release|published] [--kind full|relock] [--max-hours N]
-        [--allow-dirty] [--force-kind REASON] [--scheduled] [DISTRO]...
+        [--allow-dirty] [--force-kind REASON] [--without ID REASON] [--scheduled] [DISTRO]...
   cargo xtask gate status
   cargo xtask gate check DISTRO [--dir DIR]
   cargo xtask gate record --report ID
@@ -930,11 +930,34 @@ struct RunArgs {
     force_kind: Option<String>,
     scheduled: bool,
     distros: Vec<String>,
+    without: Vec<(String, String)>,
+}
+
+/// Pull `--without ID REASON` pairs out before the simple option parser; empty reasons are
+/// refused like empty `--force-kind` reasons.
+fn take_without(args: &[String]) -> Result<(Vec<(String, String)>, Vec<String>)> {
+    let mut rest = Vec::new();
+    let mut without = Vec::new();
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        if arg == "--without" {
+            let id = iter.next().context("--without needs an id and a reason: --without ID \"REASON\"")?.clone();
+            let reason = iter.next().context("--without needs a reason: --without ID \"REASON\"")?.clone();
+            ensure!(!id.trim().is_empty(), "--without needs a non-empty id");
+            ensure!(!reason.trim().is_empty(), "--without needs a non-empty reason");
+            without.push((id, reason));
+        } else {
+            rest.push(arg.clone());
+        }
+    }
+    Ok((without, rest))
 }
 
 fn gate_run(args: &[String]) -> Result<()> {
+    let original = args.to_vec();
+    let (without, args) = take_without(args)?;
     let (positional, options) = parse(
-        args,
+        &args,
         &["--level", "--kind", "--max-hours", "--force-kind"],
         &["--allow-dirty", "--scheduled", "--updated"],
     )?;
@@ -950,7 +973,7 @@ fn gate_run(args: &[String]) -> Result<()> {
     };
     if options.contains_key("--scheduled") && !updated {
         let parent = held.as_ref().expect("the parent run holds the lock");
-        return scheduled_update(&root, args, parent);
+        return scheduled_update(&root, &original, parent);
     }
     let all = distro_contract::distro_ids(&root);
     for d in &positional {
@@ -984,6 +1007,7 @@ fn gate_run(args: &[String]) -> Result<()> {
         } else {
             positional
         },
+        without,
     };
     ensure!(
         run.kind == "full" || run.kind == "relock",
@@ -1176,7 +1200,7 @@ fn gate_run(args: &[String]) -> Result<()> {
             let entry = match reusable_product(&root, distro, product, &commit) {
                 // `cargo xtask build` refuses while a repository is not at its remote's tip;
                 // taking an earlier build is refused for the same reasons.
-                Ok(entry) => match crate::tasks::fresh::require_current(&root) {
+                Ok(entry) => match crate::tasks::fresh::require_current(&root, &[distro.clone()], &run.without) {
                     Ok(()) => {
                         eprintln!(
                             "[info] {distro}: {name} {}",
@@ -1213,7 +1237,7 @@ fn gate_run(args: &[String]) -> Result<()> {
                         None => {
                             eprintln!("[info] {distro}: building {name}: {why:#}");
                             let since = runs::now_rfc3339();
-                            let entry = build_product(&root, distro, product, &log);
+                            let entry = build_product(&root, distro, product, &log, &run.without);
                             if product == ProductId::Release && entry["status"] == "pass" {
                                 built_release = Some((entry.clone(), since));
                             }
@@ -1551,12 +1575,16 @@ fn product_files(dir: &Path) -> Result<Value> {
 /// Build `product` and describe the run it left. When the tree was clean at one commit before
 /// and after the build, the entry also records what [`reusable_product`] needs: that commit
 /// (only the release product's own files name one), how it was built, and its files.
-fn build_product(root: &Path, distro: &str, product: ProductId, log: &Path) -> Value {
+fn build_product(root: &Path, distro: &str, product: ProductId, log: &Path, without: &[(String, String)]) -> Value {
     let name = product.name();
-    let args = ["build", name, distro];
+    let mut args: Vec<String> = vec!["build".into(), name.into(), distro.into()];
+    for (id, reason) in without {
+        args.extend(["--without".into(), id.clone(), reason.clone()]);
+    }
+    let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let before = clean_commit(root);
     let built = xtask_without_e2e_env(root).and_then(|mut command| {
-        command.args(args);
+        command.args(&args);
         logged(command, log)
     });
     if let Err(e) = built {
@@ -1570,7 +1598,7 @@ fn build_product(root: &Path, distro: &str, product: ProductId, log: &Path) -> V
         match product_files(Path::new(entry["run"].as_str().unwrap_or_default())) {
             Ok(files) => {
                 entry["source_commit"] = json!(before);
-                entry["build"] = json!(build_rule(&args));
+                entry["build"] = json!(build_rule(&arg_refs));
                 entry["files"] = files;
             }
             Err(e) => eprintln!("[warn] {distro}: {name} cannot be reused by a later run: {e:#}"),

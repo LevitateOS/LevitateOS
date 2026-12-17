@@ -468,6 +468,19 @@ pub struct ProductBuild {
     /// `--no-sources`: skip collecting the sources into the source store; the
     /// build's `sources.json` says skipped, and such an image cannot be published.
     pub no_sources: bool,
+    /// Items of the latest list waived on the owner's own word: `--without ID REASON`;
+    /// the reason is printed in the release notes.
+    pub without: Vec<(String, String)>,
+}
+
+/// `--without ID REASON`: the one way past an entry of the latest list, only on the owner's word.
+fn without_arg() -> Arg {
+    Arg::new("without")
+        .long("without")
+        .num_args(2)
+        .value_names(["ID", "REASON"])
+        .action(clap::ArgAction::Append)
+        .help("Waive one item of the latest list on the owner's own word: --without ID \"REASON\" (printed in release notes)")
 }
 
 /// The `--no-sources` flag of every product build.
@@ -539,6 +552,20 @@ impl FromArgMatches for ProductBuild {
         let product = ProductId::from_name(name)
             .filter(|product| product.is_iso())
             .ok_or_else(|| clap::Error::new(ErrorKind::InvalidSubcommand))?;
+        let mut without = Vec::new();
+        if let Some(groups) = sub.get_occurrences::<String>("without") {
+            for mut group in groups {
+                let id = group.next().cloned().unwrap_or_default();
+                let reason = group.next().cloned().unwrap_or_default();
+                if id.trim().is_empty() || reason.trim().is_empty() {
+                    return Err(clap::Error::raw(
+                        ErrorKind::ValueValidation,
+                        "--without needs an id and a non-empty reason: --without ID \"REASON\"",
+                    ));
+                }
+                without.push((id, reason));
+            }
+        }
         Ok(Self {
             product,
             distros: DistroSelection::from_arg_matches(sub)?,
@@ -548,6 +575,7 @@ impl FromArgMatches for ProductBuild {
             allow_test_hooks: sub.get_flag("allow_test_hooks"),
             allow_kconfig_drift: sub.get_flag("allow_kconfig_drift"),
             no_sources: sub.get_flag("no_sources"),
+            without,
         })
     }
 
@@ -568,6 +596,7 @@ impl Subcommand for ProductBuild {
                     .arg(allow_test_hooks_arg())
                     .arg(allow_kconfig_drift_arg())
                     .arg(no_sources_arg())
+                    .arg(without_arg())
                     .about(product_about(product))
                     .long_about(None),
             )
@@ -812,6 +841,13 @@ pub enum CheckCmd {
         /// withdrawn on purpose); repeat for more.
         #[arg(long, value_name = "SERIAL")]
         break_trust_of: Vec<u64>,
+    },
+    /// Everything a release must hold for a system: kernel, package locks, pinned programs,
+    /// the MCP specification date and open entries of docs/requested.toml, in plain words.
+    /// Records the check under .artifacts/latest for `build` and `gate`.
+    Latest {
+        #[arg(value_parser = DistroParser)]
+        distro: Distro,
     },
 }
 

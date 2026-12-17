@@ -11,10 +11,16 @@ use std::process::Command;
 const REMOTE_TIMEOUT_SECS: &str = "20";
 
 /// Refuse, listing every problem, unless the recipes pin the current prebuilts, the superproject
-/// and every submodule are committed, and each is at the tip of its remote's default branch.
-pub fn require_current(root: &Path) -> Result<()> {
+/// and every submodule are committed, and each is at the tip of its remote's default branch,
+/// and every distro to build has a recent empty `cargo xtask check latest` list.
+pub fn require_current(root: &Path, distros: &[String], without: &[(String, String)]) -> Result<()> {
     let tagged = git(root, &["describe", "--exact-match", "--tags", "HEAD"]).is_ok();
     let mut problems = Vec::new();
+    for distro in distros {
+        for p in crate::tasks::latest::fresh_problems(root, distro, without) {
+            problems.push(format!("[{}] {}", p.id, p.text));
+        }
+    }
     std::thread::scope(|scope| {
         let pins: Vec<_> = crate::tasks::check::PREBUILT_PINS
             .iter()

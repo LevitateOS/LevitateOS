@@ -1,0 +1,213 @@
+# docs/requested.toml — every request of the owner that the current work knows about.
+#
+# One [[requests]] entry per request:
+#   id        stable short name
+#   what      what was asked for, in one sentence
+#   date      the day the owner asked (YYYY-MM-DD)
+#   systems   distro ids the request applies to: levitate, ember, acorn, acornoci
+#   state     "in" (with commit), "open" (with question when it cannot be judged),
+#             or "cancelled" (with the date the owner said so)
+#   commit    for state = "in": a commit in this repository that contains it
+#   question  for state = "open": the one line still to answer, when any
+#   cancelled for state = "cancelled": the date the owner cancelled it
+#
+# `cargo xtask check latest <distro>` lists every `open` entry for that system;
+# `cargo xtask build` and the gate refuse while one is listed. The only way past
+# one is `--without <id> "<reason>"` on the owner's own word, printed in the
+# release notes.
+
+[[requests]]
+id = "levitate-1.2-serial-4"
+what = "Finish LevitateOS 1.2 as 1.2 with release serial 4 and everything asked for; no 1.3."
+date = "2026-12-17"
+systems = ["levitate"]
+state = "open"
+question = "Release serial 4 is set and built at the end of this work."
+
+[[requests]]
+id = "requested-list"
+what = "Keep one checked docs/requested.toml list of the owner's requests, with states in/open/cancelled."
+date = "2026-12-17"
+systems = ["levitate", "ember", "acorn", "acornoci"]
+state = "open"
+
+[[requests]]
+id = "latest-refusing-build"
+what = "Check latest (kernel.org, package locks, pinned programs, open requests and the MCP spec date) and make build and gate refuse while anything is older, unchecked for 24 hours, or open; check latest prints the same list under a minute."
+date = "2026-12-17"
+systems = ["levitate", "ember", "acorn", "acornoci"]
+state = "open"
+
+[[requests]]
+id = "kernel-7.3.9-levitate"
+what = "LevitateOS uses the newest stable kernel 7.3.9."
+date = "2026-12-17"
+systems = ["levitate"]
+state = "open"
+
+[[requests]]
+id = "fedora-relock"
+what = "Relock LevitateOS's Fedora 45 base, desktop and apps-build locks to the newest signed packages and update the group pins."
+date = "2026-12-17"
+systems = ["levitate"]
+state = "open"
+
+[[requests]]
+id = "pinned-programs-current"
+what = "Bring the programs we pin ourselves (Rust core utilities, sudo-rs, XLibre where used, the agent programs, and pinned recipe programs) to the newest stable releases."
+date = "2026-12-17"
+systems = ["levitate", "ember", "acorn"]
+state = "open"
+
+[[requests]]
+id = "ginux-fork-faults"
+what = "Fix the two faults in our Ginux fork from the evidence folder (stuck robust mutex; non-dumpable fork/process_vm fallback) with their fail-before tests."
+date = "2026-12-17"
+systems = ["levitate", "ember", "acorn"]
+state = "open"
+
+[[requests]]
+id = "recab-ab-rollback"
+what = "A/B system changes copy the running root to the spare one, start the spare once, and roll back by themselves when it does not start."
+date = "2026-11-10"
+systems = ["levitate", "acorn"]
+state = "in"
+commit = "a2adf163"
+
+[[requests]]
+id = "rust-coreutils-sudo-rs"
+what = "uutils coreutils are the default utilities with GNU kept beside them, and sudo-rs replaces sudo on LevitateOS and EmberOS."
+date = "2026-12-14"
+systems = ["levitate", "ember"]
+state = "in"
+commit = "8b8eaf4c"
+
+[[requests]]
+id = "recipe-is-the-package-manager"
+what = "Recipe is the one way software is acquired, built, installed, updated and removed on our systems; no Flatpak, Snap, AppImage, Nix, Homebrew, Discover or distro package workflow for users."
+date = "2026-11-10"
+systems = ["levitate", "ember", "acorn", "acornoci"]
+state = "in"
+commit = "a2adf163"
+
+[[requests]]
+id = "updates-serial-only"
+what = "Updates start at 1.2 because 1.0/1.1 are not public: drop old-version update cells and release-note claims about updating from them."
+date = "2026-12-16"
+systems = ["levitate", "ember", "acorn"]
+state = "in"
+commit = "2bd3a802"
+
+[[requests]]
+id = "signed-release-channel"
+what = "Signed release manifests and parts, recupdate check/fetch/apply, daily notice, recab update and the Updater app."
+date = "2026-11-15"
+systems = ["levitate", "ember", "acorn"]
+state = "in"
+commit = "a2adf163"
+
+[[requests]]
+id = "setuid-bit-repair"
+what = "Recipe keeps set-user-ID bits and repairs roots damaged by 1.0."
+date = "2026-12-13"
+systems = ["levitate", "ember", "acorn"]
+state = "in"
+commit = "e623fdd3"
+
+[[requests]]
+id = "encrypted-install"
+what = "Disk encryption works in the installer and is covered by A/B and mutable scenarios."
+date = "2026-12-13"
+systems = ["levitate"]
+state = "in"
+commit = "a2adf163"
+
+[[requests]]
+id = "desktop-and-apps"
+what = "KDE Plasma on LevitateOS and LXQt on AcornOS, with the Recipe, System and Disk desktop apps."
+date = "2026-11-10"
+systems = ["levitate", "acorn"]
+state = "in"
+commit = "b3183a3"
+
+[[requests]]
+id = "website-four-systems"
+what = "The website shows LevitateOS, EmberOS, AcornOCI and AcornOS as four systems in that order, with release notes and downloads driven by release data."
+date = "2026-12-14"
+systems = ["levitate", "ember", "acorn", "acornoci"]
+state = "in"
+commit = "7b2de77"
+
+[[requests]]
+id = "website-pages-1.2"
+what = "Push the eight approved website/content page commits that went live on 2026-12-17 before the next website deploy."
+date = "2026-12-17"
+systems = ["levitate", "ember", "acorn", "acornoci"]
+state = "open"
+
+[[requests]]
+id = "installer-root-size"
+what = "Fix the installer's A/B root size: measure the default instead of 20 GiB, allow a root-size choice in erase mode, and state the real minimum disk so a 40 GB disk is not refused."
+date = "2026-11-18"
+systems = ["levitate", "ember", "acorn"]
+state = "open"
+question = "The owner's Claude Code session has it built and will write ROOT-SIZE-READY <recpart commit> <tui commit>; opencode only moves the pins."
+
+[[requests]]
+id = "release-tests-part1"
+what = "Add EmberOS server install/boot/runtime cells, an early channel-trust release cell, and drop old-version update cells for EmberOS and AcornOS."
+date = "2026-12-16"
+systems = ["ember", "acorn"]
+state = "in"
+commit = "17143940"
+
+[[requests]]
+id = "recmcp-in-base"
+what = "Put recmcp, built with the system feature, in the base of LevitateOS, EmberOS and AcornOS, root-owned with no grant and nothing listening; pin recweb and republish its prebuilt."
+date = "2026-12-17"
+systems = ["levitate", "ember", "acorn"]
+state = "open"
+question = "Part A waits for the owner's RECMCP-READY <commit> line."
+
+[[requests]]
+id = "recmcp-change-connect-mcp"
+what = "Build recmcp level change (start_root, undo_settings, service, firewall, restart, one-root install/update/remove), automatic agent connection, skills/prompts/tasks/progress/icon/events, conformance tests, and the owner's morning release scenario with real OpenCode."
+date = "2026-12-17"
+systems = ["levitate", "ember", "acorn"]
+state = "open"
+question = "The owner's Claude Code session writes recmcp and the VM scenario; opencode runs it in the gate after RECMCP-READY."
+
+[[requests]]
+id = "release-notes-people"
+what = "Release notes say what people get, with no test reports or promises, and describe all of 1.2 compared with 1.1."
+date = "2026-12-17"
+systems = ["levitate"]
+state = "open"
+
+[[requests]]
+id = "release-tests-part2"
+what = "Rename the hardware switch to --allow-missing-hardware with missing-only semantics, build AcornOCI in the Acorn gate product, verify its digest at publish, and add the container scenario/cell."
+date = "2026-12-16"
+systems = ["acorn", "acornoci"]
+state = "open"
+
+[[requests]]
+id = "ember-release-after-1.2"
+what = "Finish EmberOS 1.1 with recmcp and the kernel 6.18.68 after LevitateOS 1.2 is published."
+date = "2026-12-17"
+systems = ["ember"]
+state = "open"
+
+[[requests]]
+id = "acorn-release-after-1.2"
+what = "Finish AcornOS 1.2 with recmcp, kernel 6.18.68 and clean screenshots after LevitateOS 1.2 is published."
+date = "2026-12-17"
+systems = ["acorn"]
+state = "open"
+
+[[requests]]
+id = "acornoci-release-after-1.2"
+what = "Build, test and publish AcornOCI 1.2 after AcornOS."
+date = "2026-12-17"
+systems = ["acornoci"]
+state = "open"

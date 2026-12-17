@@ -10,8 +10,16 @@ use distro_contract::ProductId;
 
 pub fn run(what: BuildCmd) -> Result<()> {
     // No image build starts, and nothing is written or elevated, while anything is out of date.
-    if matches!(what, BuildCmd::Product(_) | BuildCmd::Erofs { .. } | BuildCmd::Container { .. }) {
-        crate::tasks::fresh::require_current(&crate::util::repo::repo_root()?)?;
+    let root = crate::util::repo::repo_root()?;
+    match &what {
+        BuildCmd::Product(build) => {
+            let distros: Vec<String> = build.distros.distros()?.iter().map(|d| d.id().to_string()).collect();
+            crate::tasks::fresh::require_current(&root, &distros, &build.without)?;
+        }
+        BuildCmd::Erofs { distro, .. } | BuildCmd::Container { distro } => {
+            crate::tasks::fresh::require_current(&root, &[distro.id().to_string()], &[])?;
+        }
+        _ => {}
     }
     match what {
         BuildCmd::Product(build) => product_isos(build),
@@ -45,6 +53,7 @@ fn product_isos(build: ProductBuild) -> Result<()> {
         allow_test_hooks,
         allow_kconfig_drift,
         no_sources,
+        without: _,
     } = build;
     let distros = &distros.distros()?;
     let root = crate::util::repo::repo_root()?;

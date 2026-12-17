@@ -7,6 +7,7 @@ pub mod fresh;
 pub mod generate;
 pub mod groups;
 pub mod kernels;
+pub mod latest;
 pub mod licence_check;
 pub mod mirror;
 pub mod pins;
