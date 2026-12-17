@@ -49,14 +49,31 @@ pub fn run() -> Result<()> {
             &["check", "-q", "-p", "levitate-recipe", "--all-targets"],
         ),
     );
-    // tools/recipe is linted by its own repo.
+    // tools/recipe is linted by its own repo; recmcp's own check below runs
+    // clippy for both its builds, so leave it out here.
     sweep.step(
         "cargo clippy --workspace --all-targets",
         command(
             &root,
             "cargo",
-            &["clippy", "-q", "--workspace", "--all-targets", "--exclude", "levitate-recipe", "--", "-D", "warnings"],
+            &[
+                "clippy",
+                "-q",
+                "--workspace",
+                "--all-targets",
+                "--exclude",
+                "levitate-recipe",
+                "--exclude",
+                "recmcp",
+                "--",
+                "-D",
+                "warnings",
+            ],
         ),
+    );
+    sweep.step(
+        "recmcp: clippy, build and skills for container and system builds",
+        command(&root, "sh", &["tools/recmcp/scripts/check.sh"]),
     );
     sweep.step("every submodule carries a licence", submodule_licences(&root));
     // Every `uses:` of a workflow is pinned by commit (docs/production-readiness-designs/

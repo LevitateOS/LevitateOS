@@ -67,3 +67,6 @@ jobs:
       - run: cargo xtask check
 
       - run: cargo xtask check tui
+
+      - name: recmcp official MCP conformance tests
+        run: tools/recmcp/scripts/conformance.sh
