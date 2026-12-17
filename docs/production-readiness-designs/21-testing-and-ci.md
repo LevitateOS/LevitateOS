@@ -162,7 +162,7 @@ A failed step does not stop the others, except that a scenario whose input did n
 ```toml
 # What the gate runs. Cells marked early run first, the rest in this order; a consumer follows its producer.
 [levels.nightly]
-products = ["test-install-base", "release", "test-release"]
+products = ["release", "test-release", "test-install-base"]
 cells = [
   { scenario = "build-preflight" },
   { scenario = "host-tools" },

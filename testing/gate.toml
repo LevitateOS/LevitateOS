@@ -15,7 +15,8 @@
 # distros. Other topics add their scenarios here; the gate needs no code change.
 
 [levels.nightly]
-products = ["test-base-rootfs", "test-install-base", "release", "test-release"]
+# Built in this order: the release image first, so that it can be tried on a real machine while the tests run.
+products = ["release", "test-release", "test-base-rootfs", "test-install-base"]
 cells = [
   { scenario = "build-preflight", early = true },
   # { scenario = "host-tools" },            # 21 part 1, not built yet
