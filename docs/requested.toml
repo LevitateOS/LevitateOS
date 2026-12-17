@@ -62,14 +62,15 @@ what = "Bring the programs LevitateOS pins itself (Rust core utilities, sudo-rs,
 date = "2026-12-17"
 systems = ["levitate"]
 state = "in"
-commit = "c3115928"
+commit = "dbbdb134"
 
 [[requests]]
 id = "pinned-programs-other"
 what = "Bring the remaining pinned programs of EmberOS and AcornOS (XLibre and the other system pins) to their newest stable releases."
 date = "2026-12-17"
 systems = ["ember", "acorn"]
-state = "open"
+state = "in"
+commit = "dbbdb134"
 
 [[requests]]
 id = "keep-the-log"
@@ -172,8 +173,8 @@ id = "installer-root-size"
 what = "Fix the installer's A/B root size: measure the default instead of 20 GiB, allow a root-size choice in erase mode, and state the real minimum disk so a 40 GB disk is not refused."
 date = "2026-11-18"
 systems = ["levitate", "ember", "acorn"]
-state = "open"
-question = "The owner's Claude Code session has it built and will write ROOT-SIZE-READY <recpart commit> <tui commit>; opencode only moves the pins."
+state = "in"
+commit = "5b84b58b"
 
 [[requests]]
 id = "release-tests-part1"
