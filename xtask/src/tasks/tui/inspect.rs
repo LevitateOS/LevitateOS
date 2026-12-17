@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use super::{Launch, Tools};
 use crate::cli::InspectArgs;
 use install_tests::pty::{PtySession, Settled, parse_keys, plain_text};
-use distro_builder::tui_apps::Workspace;
+use distro_builder::tui_apps::{StoryStep, Workspace};
 
 pub fn run(options: InspectArgs) -> Result<()> {
     let root = crate::util::repo::repo_root()?;
@@ -256,8 +256,6 @@ pub struct LiveCapture {
     wait: Wait,
     /// Keys typed so far.
     typed: u64,
-    /// Whether the app has been waited for yet (before the first key or the first read).
-    started: bool,
 }
 
 impl LiveCapture {
@@ -282,7 +280,6 @@ impl LiveCapture {
             label,
             wait,
             typed: 0,
-            started: false,
         };
         Ok(live)
     }
@@ -314,16 +311,15 @@ impl LiveCapture {
         }
     }
 
-    /// Type `keys` one at a time (waiting for the app to handle each, as [`capture`]
-    /// does), then read the screen. With no keys, just read it. After the last key the
-    /// app may still run a command if the screen already shows `expect` (a progress page).
-    pub fn press(&mut self, keys: &[Vec<u8>], expect: Option<&str>) -> std::result::Result<Shot, CaptureError> {
-        if !self.started || keys.is_empty() {
-            // The first screen, or a step without keys: idle, or showing what it expects.
-            self.settle(expect.filter(|_| keys.is_empty()))?;
-            self.started = true;
-        }
-        for (index, key) in keys.iter().enumerate() {
+    /// Types a story step's keys one at a time, each once the app is idle (as [`capture`]
+    /// does), then reads the screen: when the app is idle again, or already when it shows
+    /// the step's expected text while a command runs (a progress page). The next step's
+    /// first key still waits for that command, unless the step types `while_running`.
+    pub fn press(&mut self, keys: &[Vec<u8>], step: &StoryStep) -> std::result::Result<Shot, CaptureError> {
+        // Every screen shows the empty text: only the keys so far have to be handled.
+        let before = step.while_running.then_some("");
+        for key in keys {
+            self.settle(before)?;
             self.session
                 .send_key(key)
                 .map_err(|e| CaptureError {
@@ -331,8 +327,8 @@ impl LiveCapture {
                     shot: Some(self.shot()),
                 })?;
             self.typed += 1;
-            self.settle(expect.filter(|_| index + 1 == keys.len()))?;
         }
+        self.settle(step.expect.as_deref())?;
         Ok(self.shot())
     }
 

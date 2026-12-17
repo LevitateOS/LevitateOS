@@ -20,7 +20,7 @@ use super::inspect::{CaptureError, LiveCapture, Shot, Size, Wait, capture};
 use super::{Launch, Tools};
 use crate::cli::{Distro, INSPECT_SIZE, INSPECT_WAIT};
 use install_tests::pty::parse_keys;
-use distro_builder::tui_apps::{Story, TuiApp, Workspace};
+use distro_builder::tui_apps::{Story, StoryStep, TuiApp, Workspace};
 use distro_contract::install_ux::{DOCS, DOCS_PAGE, DOCS_PANE};
 
 /// Console sizes the install screen runs on. The live media force no display mode, so
@@ -198,13 +198,13 @@ fn story(launch: &Launch, spec: &Story) -> Result<()> {
         let mut typed = String::new();
         let last = spec.steps.len().saturating_sub(1);
         if spec.steps.is_empty() {
-            let shot = live.press(&[], None).map_err(capture_error)?;
+            let shot = live.press(&[], &StoryStep::default()).map_err(capture_error)?;
             return healthy(&shot);
         }
         for (index, step) in spec.steps.iter().enumerate() {
             let keys = parse_keys(&step.keys)?;
             typed.push_str(&step.keys);
-            let shot = live.press(&keys, step.expect.as_deref()).map_err(capture_error)?;
+            let shot = live.press(&keys, step).map_err(capture_error)?;
             if step.expect.is_none() && index != last {
                 continue;
             }
