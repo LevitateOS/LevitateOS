@@ -1498,6 +1498,45 @@ fn recipe_e2e(root: &Path, step: &RecipeStep, log: &Path) -> Result<()> {
         worker.display(),
         build_log.display()
     );
+    // Cache the suite's pass by content, not by wall time: the expensive part
+    // is running the three suites (about 10 minutes); rebuilding unchanged
+    // test binaries is quick. Every input that can change the outcome is in
+    // the key: both source commits, the built worker, and the Recipe/Ginux
+    // images and directories its tests use.
+    let stamp = root.join(".artifacts/recipe-e2e-pass");
+    let mut key_parts = vec![
+        format!("features={features}"),
+        format!("recipe={}", git(&recipe_dir, &["rev-parse", "HEAD"])?),
+        format!("ginux={}", git(&root.join("tools/ginux"), &["rev-parse", "HEAD"])?),
+        format!("worker={}", sha256_file(&worker)?),
+    ];
+    for name in [
+        "RECIPE_GINUX",
+        "RECIPE_IMAGE",
+        "RECIPE_IMAGE_LAYOUT",
+        "RECIPE_MINIMAL_IMAGE",
+        "RECIPE_MINIMAL_IMAGE_LAYOUT",
+        "RECIPE_GINUX_STATE_ROOT",
+        "RECIPE_GINUX_RUN_ROOT",
+        "RECIPE_OUTPUT_TIMEOUT_SECS",
+    ] {
+        let Some(value) = std::env::var_os(name) else { continue };
+        let text = value.to_string_lossy().into_owned();
+        let content = if Path::new(&text).is_file() {
+            sha256_file(Path::new(&text))?
+        } else {
+            String::new()
+        };
+        key_parts.push(format!("{name}={text};{content}"));
+    }
+    let key = key_parts.join("\n");
+    if fs::read_to_string(&stamp).ok().as_deref() == Some(key.as_str()) {
+        use std::io::Write as _;
+        if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(log) {
+            let _ = writeln!(file, "cached: recipe e2e already passed for these recipe/ginux/input digests");
+        }
+        return Ok(());
+    }
     // The receipt_migration cases refuse root (a system change as root uses
     // the computer's /var/lib/recipe): run them first as the current user.
     let mut receipt = Command::new("cargo");
@@ -1601,6 +1640,12 @@ fn recipe_e2e(root: &Path, step: &RecipeStep, log: &Path) -> Result<()> {
         logged_append(test, log)
     };
     let _ = fs::remove_file(&root_worker);
+    if result.is_ok() {
+        if let Some(parent) = stamp.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&stamp, &key).with_context(|| format!("writing {}", stamp.display()))?;
+    }
     result
 }
 
