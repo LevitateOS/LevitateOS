@@ -60,8 +60,10 @@ cells = [
   # run), then what the base A/B install above feeds, then the mutable one.
   { scenario = "release-media" },
   { scenario = "install-guards" },
-  # Disk encryption, the install screen's default: makes its own installs, like the two above.
-  { scenario = "encrypted",             mode = "ab", flavour = "desktop" },
+  # Disk encryption: makes its own installs, like the two above. Run on the base
+  # flavour: the desktop default set is installed once by the desktop install cell,
+  # and the LUKS2/recab/boot paths are the same on either flavour.
+  { scenario = "encrypted",             mode = "ab" },
   { scenario = "encrypted",             mode = "mutable" },
   { scenario = "machine-state",         mode = "ab" },
   { scenario = "settings-fallback",     mode = "ab" },
