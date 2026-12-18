@@ -15,6 +15,8 @@ use regex::Regex;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 
 use super::inspect::{CaptureError, LiveCapture, Shot, Size, Wait, capture};
 use super::{Launch, Tools};
@@ -57,6 +59,7 @@ pub fn run(bless: bool, skip_scripts: bool) -> Result<()> {
     };
 
     if !skip_scripts {
+        let mut script_jobs: Vec<(String, std::path::PathBuf, &'static str)> = Vec::new();
         for dir in &workspace.packages {
             let name = dir.strip_prefix(&root).unwrap_or(dir).display().to_string();
             // Only the scripts the package defines, as the sweep does: a
@@ -67,9 +70,12 @@ pub fn run(bless: bool, skip_scripts: bool) -> Result<()> {
                     .as_ref()
                     .is_none_or(|defined| defined.iter().any(|s| s == script))
                 {
-                    step(format!("{script} {name}"), bun_run(dir, script));
+                    script_jobs.push((format!("{script} {name}"), dir.clone(), script));
                 }
             }
+        }
+        for (name, res) in run_parallel_jobs(script_jobs, |(_, dir, script)| bun_run(&dir, script)) {
+            step(name, res);
         }
     }
 
@@ -77,25 +83,41 @@ pub fn run(bless: bool, skip_scripts: bool) -> Result<()> {
         "install screen apps".to_string(),
         distro_builder::install_ux::Screen::resolve(&workspace).map(drop),
     );
+    enum CheckJob<'a> {
+        Render(&'a Launch, Vec<String>, Size),
+        RealStory(&'a Story),
+        Story(&'a Launch, &'a Story),
+        Snapshots(&'a Launch, std::path::PathBuf, Option<&'a Distro>),
+    }
+    let mut launches: Vec<(&TuiApp, Option<Launch>)> = Vec::with_capacity(workspace.apps.len());
     for app in &workspace.apps {
-        let name = &app.name;
-        let launch = match Launch::new(&root, app, Tools::StandIns) {
-            Ok(launch) => launch,
+        match Launch::new(&root, app, Tools::StandIns) {
+            Ok(launch) => launches.push((app, Some(launch))),
             Err(e) => {
-                step(format!("prepare {name}"), Err(e));
-                continue;
+                step(format!("prepare {}", app.name), Err(e));
+                launches.push((app, None));
             }
+        }
+    }
+    let mut jobs: Vec<(String, CheckJob<'_>)> = Vec::new();
+    for (app, launch_opt) in &launches {
+        let Some(launch) = launch_opt.as_ref() else {
+            continue;
         };
+        let name = &app.name;
         let told = told_distro(app);
         for distro in if told { &distros[..] } else { &[] } {
             let args = launch.distro_args(distro);
-            step(
+            jobs.push((
                 format!("render {name} on {} {}x{}", distro.id(), FULL.columns, FULL.rows),
-                render(&launch, &args, FULL),
-            );
+                CheckJob::Render(launch, args, FULL),
+            ));
         }
         if !told {
-            step(format!("render {name} {}x{}", FULL.columns, FULL.rows), render(&launch, &[], FULL));
+            jobs.push((
+                format!("render {name} {}x{}", FULL.columns, FULL.rows),
+                CheckJob::Render(launch, Vec::new(), FULL),
+            ));
         }
         let docs_pane = (name == DOCS).then_some(1);
         for (pane, distro) in docs_pane.into_iter().flat_map(|pane| distros.iter().map(move |d| (pane, d))) {
@@ -107,43 +129,102 @@ pub fn run(bless: bool, skip_scripts: bool) -> Result<()> {
                     columns: pane_columns,
                     rows: pane_rows,
                 };
-                step(
+                jobs.push((
                     format!("render {name} in {}'s install screen on a {columns}x{rows} console ({pane_columns}x{pane_rows})", distro.id()),
-                    render(&launch, &args, size),
-                );
+                    CheckJob::Render(launch, args.clone(), size),
+                ));
             }
         }
         for story_spec in &app.inspect.stories {
             if story_spec.real {
                 // Real tools on a live system only: parsed here, replayed by
                 // `cargo xtask test install <distro> --driver ui`.
-                step(
+                jobs.push((
                     format!("real story {name}: {} (parsed, not replayed)", story_spec.name),
-                    install_tests::story::check_real(story_spec),
-                );
+                    CheckJob::RealStory(story_spec),
+                ));
                 continue;
             }
-            step(format!("story {name}: {}", story_spec.name), story(&launch, story_spec));
+            jobs.push((
+                format!("story {name}: {}", story_spec.name),
+                CheckJob::Story(launch, story_spec),
+            ));
         }
         let snapshots = app.dir.join("snapshots");
         if snapshots.is_dir() {
             if told {
                 for distro in &distros {
-                    step(
+                    jobs.push((
                         format!("snapshots {name} on {}", distro.id()),
-                        compare_snapshots(&launch, &snapshots.join(distro.id()), Some(distro), bless),
-                    );
+                        CheckJob::Snapshots(launch, snapshots.join(distro.id()), Some(distro)),
+                    ));
                 }
             } else {
-                step(format!("snapshots {name}"), compare_snapshots(&launch, &snapshots, None, bless));
+                jobs.push((
+                    format!("snapshots {name}"),
+                    CheckJob::Snapshots(launch, snapshots, None),
+                ));
             }
         }
+    }
+    for (name, res) in run_parallel_jobs(jobs, |(_, job)| match job {
+        CheckJob::Render(launch, args, size) => render(launch, &args, size),
+        CheckJob::RealStory(spec) => install_tests::story::check_real(spec),
+        CheckJob::Story(launch, spec) => story(launch, spec),
+        CheckJob::Snapshots(launch, dir, distro) => compare_snapshots(launch, &dir, distro, bless),
+    }) {
+        step(name, res);
     }
 
     if !failed.is_empty() {
         bail!("{} check(s) failed: {}", failed.len(), failed.join(", "));
     }
     Ok(())
+}
+
+/// Run independent `(label, job)` items across `min(cpus, 8)` worker threads
+/// and return `(label, Result)` in deterministic input order.
+fn run_parallel_jobs<J, F>(jobs: Vec<(String, J)>, run: F) -> Vec<(String, Result<()>)>
+where
+    J: Send,
+    F: Fn(&(String, J)) -> Result<()> + Sync,
+{
+    if jobs.is_empty() {
+        return Vec::new();
+    }
+    let workers = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4)
+        .clamp(1, 8)
+        .min(jobs.len());
+    let next = AtomicUsize::new(0);
+    let slots: Vec<Mutex<Option<Result<()>>>> = (0..jobs.len()).map(|_| Mutex::new(None)).collect();
+    std::thread::scope(|s| {
+        for _ in 0..workers {
+            let jobs = &jobs;
+            let next = &next;
+            let slots = &slots;
+            let run = &run;
+            s.spawn(move || loop {
+                let idx = next.fetch_add(1, Ordering::Relaxed);
+                if idx >= jobs.len() {
+                    break;
+                }
+                let res = run(&jobs[idx]);
+                *slots[idx].lock().unwrap_or_else(|e| e.into_inner()) = Some(res);
+            });
+        }
+    });
+    jobs.into_iter()
+        .zip(slots)
+        .map(|((name, _), slot)| {
+            let res = slot
+                .into_inner()
+                .unwrap_or_else(|e| e.into_inner())
+                .unwrap_or_else(|| Err(anyhow::anyhow!("check worker did not produce a result")));
+            (name, res)
+        })
+        .collect()
 }
 
 /// Whether the app is told which distro it runs on (its manifest declares the flags).

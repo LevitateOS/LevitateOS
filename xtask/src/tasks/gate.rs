@@ -926,6 +926,7 @@ struct RunArgs {
     level: String,
     kind: String,
     max_hours: Option<f64>,
+    vm_jobs: usize,
     allow_dirty: bool,
     force_kind: Option<String>,
     scheduled: bool,
@@ -959,7 +960,7 @@ fn gate_run(args: &[String]) -> Result<()> {
     let (without, args) = take_without(args)?;
     let (positional, options) = parse(
         &args,
-        &["--level", "--kind", "--max-hours", "--force-kind"],
+        &["--level", "--kind", "--max-hours", "--vm-jobs", "--force-kind"],
         &["--allow-dirty", "--scheduled", "--updated"],
     )?;
     let root = crate::util::repo::repo_root()?;
@@ -1000,6 +1001,17 @@ fn gate_run(args: &[String]) -> Result<()> {
                     .with_context(|| format!("--max-hours {h} is not a number"))
             })
             .transpose()?,
+        vm_jobs: options
+            .get("--vm-jobs")
+            .cloned()
+            .or_else(|| std::env::var("XTASK_VM_JOBS").ok())
+            .map(|j| {
+                j.parse::<usize>()
+                    .with_context(|| format!("--vm-jobs {j} is not a positive integer"))
+            })
+            .transpose()?
+            .unwrap_or(1)
+            .clamp(1, 4),
         allow_dirty: options.contains_key("--allow-dirty"),
         force_kind: options.get("--force-kind").cloned(),
         scheduled: options.contains_key("--scheduled"),
@@ -1186,6 +1198,8 @@ fn gate_run(args: &[String]) -> Result<()> {
     for distro in &distros {
         // The release this run built for the distro, and when that build started.
         let mut built_release: Option<(Value, String)> = None;
+        // Hoist the git-tip / freshness check once per distro instead of once per product.
+        let mut distro_current: Option<std::result::Result<(), String>> = None;
         for &product in &level.products {
             let name = product.name();
             if cut.is_some() || out_of_time(&started) {
@@ -1201,18 +1215,28 @@ fn gate_run(args: &[String]) -> Result<()> {
             let entry = match reusable_product(&root, distro, product, &commit) {
                 // `cargo xtask build` refuses while a repository is not at its remote's tip;
                 // taking an earlier build is refused for the same reasons.
-                Ok(entry) => match crate::tasks::fresh::require_current(&root, std::slice::from_ref(distro), &run.without) {
-                    Ok(()) => {
-                        eprintln!(
-                            "[info] {distro}: {name} {}",
-                            entry["detail"].as_str().unwrap_or_default()
-                        );
-                        entry
+                Ok(entry) => {
+                    let current = distro_current.get_or_insert_with(|| {
+                        crate::tasks::fresh::require_current(
+                            &root,
+                            std::slice::from_ref(distro),
+                            &run.without,
+                        )
+                        .map_err(|e| format!("{e:#}"))
+                    });
+                    match current {
+                        Ok(()) => {
+                            eprintln!(
+                                "[info] {distro}: {name} {}",
+                                entry["detail"].as_str().unwrap_or_default()
+                            );
+                            entry
+                        }
+                        Err(e) => {
+                            json!({ "distro": distro, "product": name, "status": "fail", "detail": e.clone() })
+                        }
                     }
-                    Err(e) => {
-                        json!({ "distro": distro, "product": name, "status": "fail", "detail": format!("{e:#}") })
-                    }
-                },
+                }
                 Err(why) => {
                     // `build release` also builds test-release; take that one when it is safe.
                     let adopted = match (&built_release, product) {
@@ -1253,23 +1277,78 @@ fn gate_run(args: &[String]) -> Result<()> {
             }
             report.push("products", entry)?;
         }
-        for cell in level.cells.iter().filter(|c| c.runs_on(distro)) {
-            if cut.is_some() || out_of_time(&started) {
-                cut.get_or_insert_with(|| distro.clone());
-                report.push(
-                    "cells",
-                    cell_json(
-                        distro,
-                        cell,
-                        "not-run",
-                        Some("time limit reached".into()),
-                        None,
-                    ),
-                )?;
-                continue;
+        let distro_cells: Vec<&Cell> = level.cells.iter().filter(|c| c.runs_on(distro)).collect();
+        if run.vm_jobs <= 1 || distro_cells.len() <= 1 {
+            for cell in distro_cells {
+                if cut.is_some() || out_of_time(&started) {
+                    cut.get_or_insert_with(|| distro.clone());
+                    report.push(
+                        "cells",
+                        cell_json(
+                            distro,
+                            cell,
+                            "not-run",
+                            Some("time limit reached".into()),
+                            None,
+                        ),
+                    )?;
+                    continue;
+                }
+                let entry = run_cell(&root, distro, cell, &report.logs())?;
+                report.push("cells", entry)?;
             }
-            let entry = run_cell(&root, distro, cell, &report.logs())?;
-            report.push("cells", entry)?;
+        } else {
+            // Schedule independent cells concurrently across up to `run.vm_jobs`
+            // workers while preserving deterministic report ordering.
+            let logs = report.logs();
+            let workers = run.vm_jobs.min(distro_cells.len());
+            let next = std::sync::atomic::AtomicUsize::new(0);
+            let slots: Vec<std::sync::Mutex<Option<Result<Value>>>> = (0..distro_cells.len())
+                .map(|_| std::sync::Mutex::new(None))
+                .collect();
+            let hit_limit = std::sync::atomic::AtomicBool::new(cut.is_some());
+            std::thread::scope(|s| {
+                for _ in 0..workers {
+                    let distro_cells = &distro_cells;
+                    let next = &next;
+                    let slots = &slots;
+                    let hit_limit = &hit_limit;
+                    let root = &root;
+                    let logs = &logs;
+                    s.spawn(move || loop {
+                        let idx = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        if idx >= distro_cells.len() {
+                            break;
+                        }
+                        let cell = distro_cells[idx];
+                        let res = if hit_limit.load(std::sync::atomic::Ordering::Relaxed)
+                            || out_of_time(&started)
+                        {
+                            hit_limit.store(true, std::sync::atomic::Ordering::Relaxed);
+                            Ok(cell_json(
+                                distro,
+                                cell,
+                                "not-run",
+                                Some("time limit reached".into()),
+                                None,
+                            ))
+                        } else {
+                            run_cell(root, distro, cell, logs)
+                        };
+                        *slots[idx].lock().unwrap_or_else(|e| e.into_inner()) = Some(res);
+                    });
+                }
+            });
+            if hit_limit.load(std::sync::atomic::Ordering::Relaxed) {
+                cut.get_or_insert_with(|| distro.clone());
+            }
+            for slot in slots {
+                let entry = slot
+                    .into_inner()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .context("gate cell worker did not produce a result")??;
+                report.push("cells", entry)?;
+            }
         }
     }
 
@@ -1858,6 +1937,17 @@ fn passing_run(cell: &Cell, run: Option<&str>) -> Result<()> {
 
 /// Whether the release's base carries recab: an update then delivers it to both roots.
 fn recab_fact(release_dir: &Path) -> String {
+    // Fast path: the release directory carries a `rootfs-source` symlink to
+    // the exact tree `base.tar.zst` was packed from — O(1) stat instead of
+    // decompressing a 900 MB zstd archive.
+    let tree = release_dir.join("rootfs-source");
+    if tree.is_dir() {
+        return if tree.join("usr/bin/recab").exists() {
+            "release binary in both roots (base.tar.zst carries usr/bin/recab)".into()
+        } else {
+            "1.0 binary kept (recab is not in base.tar.zst)".into()
+        };
+    }
     let base = release_dir.join("base.tar.zst");
     let carries = (|| -> Result<bool> {
         let file = fs::File::open(&base)?;
