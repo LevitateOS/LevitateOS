@@ -624,10 +624,13 @@ CONFIG_BPF_JIT_DEFAULT_ON=y
 CONFIG_IO_URING=y
 
 # === PERFORMANCE (snappy desktop) ===
+# ZSTD kernel compression: fastest decompression at boot on x86_64.
+CONFIG_KERNEL_ZSTD=y
 # HZ=1000: lowest scheduling latency, for about 1% more CPU than 250Hz.
+# NO_HZ_IDLE: tickless idle without full-dynticks syscall/context-switch overhead.
 CONFIG_HIGH_RES_TIMERS=y
 CONFIG_NO_HZ_COMMON=y
-CONFIG_NO_HZ_FULL=y
+CONFIG_NO_HZ_IDLE=y
 CONFIG_HZ_1000=y
 CONFIG_HZ=1000
 CONFIG_PERF_EVENTS=y
