@@ -168,10 +168,10 @@ pub fn run(bless: bool, skip_scripts: bool) -> Result<()> {
         }
     }
     for (name, res) in run_parallel_jobs(jobs, |(_, job)| match job {
-        CheckJob::Render(launch, args, size) => render(launch, &args, *size),
+        CheckJob::Render(launch, args, size) => render(launch, args, *size),
         CheckJob::RealStory(spec) => install_tests::story::check_real(spec),
         CheckJob::Story(launch, spec) => story(launch, spec),
-        CheckJob::Snapshots(launch, dir, distro) => compare_snapshots(launch, &dir, *distro, bless),
+        CheckJob::Snapshots(launch, dir, distro) => compare_snapshots(launch, dir, *distro, bless),
     }) {
         step(name, res);
     }
