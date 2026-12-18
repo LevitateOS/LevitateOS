@@ -59,7 +59,7 @@ pub fn run(bless: bool, skip_scripts: bool) -> Result<()> {
     };
 
     if !skip_scripts {
-        let mut script_jobs: Vec<(String, std::path::PathBuf, &'static str)> = Vec::new();
+        let mut script_jobs: Vec<(String, (std::path::PathBuf, &'static str))> = Vec::new();
         for dir in &workspace.packages {
             let name = dir.strip_prefix(&root).unwrap_or(dir).display().to_string();
             // Only the scripts the package defines, as the sweep does: a
@@ -70,11 +70,11 @@ pub fn run(bless: bool, skip_scripts: bool) -> Result<()> {
                     .as_ref()
                     .is_none_or(|defined| defined.iter().any(|s| s == script))
                 {
-                    script_jobs.push((format!("{script} {name}"), dir.clone(), script));
+                    script_jobs.push((format!("{script} {name}"), (dir.clone(), script)));
                 }
             }
         }
-        for (name, res) in run_parallel_jobs(script_jobs, |(_, dir, script)| bun_run(&dir, script)) {
+        for (name, res) in run_parallel_jobs(script_jobs, |(_, (dir, script))| bun_run(dir, script)) {
             step(name, res);
         }
     }
@@ -84,10 +84,10 @@ pub fn run(bless: bool, skip_scripts: bool) -> Result<()> {
         distro_builder::install_ux::Screen::resolve(&workspace).map(drop),
     );
     enum CheckJob<'a> {
-        Render(&'a Launch, Vec<String>, Size),
+        Render(&'a Launch<'a>, Vec<String>, Size),
         RealStory(&'a Story),
-        Story(&'a Launch, &'a Story),
-        Snapshots(&'a Launch, std::path::PathBuf, Option<&'a Distro>),
+        Story(&'a Launch<'a>, &'a Story),
+        Snapshots(&'a Launch<'a>, std::path::PathBuf, Option<&'a Distro>),
     }
     let mut launches: Vec<(&TuiApp, Option<Launch>)> = Vec::with_capacity(workspace.apps.len());
     for app in &workspace.apps {
@@ -168,10 +168,10 @@ pub fn run(bless: bool, skip_scripts: bool) -> Result<()> {
         }
     }
     for (name, res) in run_parallel_jobs(jobs, |(_, job)| match job {
-        CheckJob::Render(launch, args, size) => render(launch, &args, size),
+        CheckJob::Render(launch, args, size) => render(launch, &args, *size),
         CheckJob::RealStory(spec) => install_tests::story::check_real(spec),
         CheckJob::Story(launch, spec) => story(launch, spec),
-        CheckJob::Snapshots(launch, dir, distro) => compare_snapshots(launch, &dir, distro, bless),
+        CheckJob::Snapshots(launch, dir, distro) => compare_snapshots(launch, &dir, *distro, bless),
     }) {
         step(name, res);
     }
@@ -186,7 +186,7 @@ pub fn run(bless: bool, skip_scripts: bool) -> Result<()> {
 /// and return `(label, Result)` in deterministic input order.
 fn run_parallel_jobs<J, F>(jobs: Vec<(String, J)>, run: F) -> Vec<(String, Result<()>)>
 where
-    J: Send,
+    J: Send + Sync,
     F: Fn(&(String, J)) -> Result<()> + Sync,
 {
     if jobs.is_empty() {
