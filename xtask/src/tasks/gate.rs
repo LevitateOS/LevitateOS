@@ -1508,6 +1508,8 @@ fn recipe_e2e(root: &Path, step: &RecipeStep, log: &Path) -> Result<()> {
         format!("features={features}"),
         format!("recipe={}", git(&recipe_dir, &["rev-parse", "HEAD"])?),
         format!("ginux={}", git(&root.join("tools/ginux"), &["rev-parse", "HEAD"])?),
+        format!("distro={}", git(root, &["rev-parse", "HEAD:distro"])?),
+        format!("recipes={}", git(&root.join("recipes"), &["rev-parse", "HEAD"])?),
         format!("worker={}", sha256_file(&worker)?),
     ];
     for name in [
@@ -1519,6 +1521,11 @@ fn recipe_e2e(root: &Path, step: &RecipeStep, log: &Path) -> Result<()> {
         "RECIPE_GINUX_STATE_ROOT",
         "RECIPE_GINUX_RUN_ROOT",
         "RECIPE_OUTPUT_TIMEOUT_SECS",
+        "GINUX_INSTANCE_HELPER",
+        "GINUX_IMAGE_TOOL",
+        "GINUX_RUNTIME",
+        "RECIPE_TEST_BUILDER",
+        "RECIPE_TEST_REPO_ROOT",
     ] {
         let Some(value) = std::env::var_os(name) else { continue };
         let text = value.to_string_lossy().into_owned();

@@ -86,9 +86,10 @@ cells = [
   # that changes the system. AcornOS: OpenRC for systemd (no user unit connects the programs, only
   # /etc/profile.d; no service events), doas for sudo, musl programs; root's helper is not built there.
   #
-  # Claude Code, Codex and OpenCode from Recipe, and Claude Code from its maker, connect by
-  # themselves; software for one and for everyone; into the other root and back. About 35 min.
-  { scenario = "recmcp-morning",        mode = "ab",      flavour = "desktop", distro = ["levitate"] },
+  # recmcp-morning (installs Claude Code, Codex and OpenCode through Recipe and tests their
+  # connections, ~35 min) and recmcp-agent (asks the real OpenCode model 18 questions, ~30 min)
+  # are third-party app/model integration checks, not LevitateOS release gates. Recipe's own
+  # e2e covers its installs; run these two by name when validating agent integrations.
   # With one root `prepare` is refused and `change` goes into the running system. About 8 min.
   { scenario = "recmcp-one-root",       mode = "mutable", distro = ["levitate"] },
   # What is refused, with the system unchanged each time. Needs the desktop's firewall, polkit and
@@ -96,10 +97,6 @@ cells = [
   { scenario = "recmcp-limits",         mode = "ab",      flavour = "desktop", distro = ["levitate"] },
   # `service_failed`, and `root_fell_back` after a start that went wrong. Three starts, about 12 min.
   { scenario = "recmcp-events",         mode = "ab",      distro = ["levitate"] },
-  # The real OpenCode with a real model, 18 questions, about 30 min. Needs the key in
-  # ~/.config/levitate-test/opencode.key on this host and costs a little; without the key it is
-  # "not run", which fails the gate.
-  { scenario = "recmcp-agent",          mode = "ab",      flavour = "desktop", distro = ["levitate"] },
   # Left out: loader-refresh* and the fresh-install ESP scenarios; add them when their
   # topics put them in the gate. late-update-from-1.0 and release-1.0-cache-workaround
   # cannot be cells: they need an install of the published 1.0 named with --install-run,
