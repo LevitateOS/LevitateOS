@@ -1299,32 +1299,95 @@ fn gate_run(args: &[String]) -> Result<()> {
             }
         } else {
             // Schedule independent cells concurrently across up to `run.vm_jobs`
-            // workers while preserving deterministic report ordering.
+            // workers while preserving install-before-consumer ordering,
+            // preventing two cells of the same scenario from colliding on
+            // `<distro>-<scenario>` libvirt domain names, and reporting
+            // deterministically in input order.
+            #[derive(Clone, Copy, PartialEq, Eq)]
+            enum CellState {
+                Pending,
+                Running,
+                Done,
+            }
+            struct Scheduler {
+                states: Vec<CellState>,
+                results: Vec<Option<Result<Value>>>,
+            }
             let logs = report.logs();
             let workers = run.vm_jobs.min(distro_cells.len());
-            let next = std::sync::atomic::AtomicUsize::new(0);
-            let slots: Vec<std::sync::Mutex<Option<Result<Value>>>> = (0..distro_cells.len())
-                .map(|_| std::sync::Mutex::new(None))
-                .collect();
+            let sched = std::sync::Mutex::new(Scheduler {
+                states: vec![CellState::Pending; distro_cells.len()],
+                results: (0..distro_cells.len()).map(|_| None).collect(),
+            });
+            let cvar = std::sync::Condvar::new();
             let hit_limit = std::sync::atomic::AtomicBool::new(cut.is_some());
             std::thread::scope(|s| {
                 for _ in 0..workers {
                     let distro_cells = &distro_cells;
-                    let next = &next;
-                    let slots = &slots;
+                    let sched = &sched;
+                    let cvar = &cvar;
                     let hit_limit = &hit_limit;
                     let root = &root;
                     let logs = &logs;
                     s.spawn(move || loop {
-                        let idx = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        if idx >= distro_cells.len() {
-                            break;
-                        }
+                        let (idx, timed_out) = {
+                            let mut guard = sched.lock().unwrap_or_else(|e| e.into_inner());
+                            loop {
+                                if !guard.states.contains(&CellState::Pending) {
+                                    return;
+                                }
+                                let limit = hit_limit.load(std::sync::atomic::Ordering::Relaxed)
+                                    || out_of_time(&started);
+                                if limit {
+                                    hit_limit.store(true, std::sync::atomic::Ordering::Relaxed);
+                                    if let Some(i) = guard
+                                        .states
+                                        .iter()
+                                        .position(|&st| st == CellState::Pending)
+                                    {
+                                        guard.states[i] = CellState::Running;
+                                        break (i, true);
+                                    }
+                                }
+                                let runnable = (0..distro_cells.len()).find(|&j| {
+                                    if guard.states[j] != CellState::Pending {
+                                        return false;
+                                    }
+                                    let cell = distro_cells[j];
+                                    let same_scenario_running = (0..distro_cells.len()).any(|k| {
+                                        guard.states[k] == CellState::Running
+                                            && distro_cells[k].scenario == cell.scenario
+                                    });
+                                    if same_scenario_running {
+                                        return false;
+                                    }
+                                    let blocked_by_earlier = (0..j).any(|i| {
+                                        if guard.states[i] == CellState::Done {
+                                            return false;
+                                        }
+                                        let earlier = distro_cells[i];
+                                        let same_target = earlier.mode == cell.mode
+                                            && earlier.flavour == cell.flavour;
+                                        if !same_target {
+                                            return false;
+                                        }
+                                        // Non-install consumers wait on earlier Install
+                                        // producers; an Install waits on any earlier
+                                        // same-target cell before overwriting the disk.
+                                        cell.scenario == ScenarioId::Install
+                                            || earlier.scenario == ScenarioId::Install
+                                    });
+                                    !blocked_by_earlier
+                                });
+                                if let Some(i) = runnable {
+                                    guard.states[i] = CellState::Running;
+                                    break (i, false);
+                                }
+                                guard = cvar.wait(guard).unwrap_or_else(|e| e.into_inner());
+                            }
+                        };
                         let cell = distro_cells[idx];
-                        let res = if hit_limit.load(std::sync::atomic::Ordering::Relaxed)
-                            || out_of_time(&started)
-                        {
-                            hit_limit.store(true, std::sync::atomic::Ordering::Relaxed);
+                        let res = if timed_out {
                             Ok(cell_json(
                                 distro,
                                 cell,
@@ -1335,17 +1398,18 @@ fn gate_run(args: &[String]) -> Result<()> {
                         } else {
                             run_cell(root, distro, cell, logs)
                         };
-                        *slots[idx].lock().unwrap_or_else(|e| e.into_inner()) = Some(res);
+                        let mut guard = sched.lock().unwrap_or_else(|e| e.into_inner());
+                        guard.results[idx] = Some(res);
+                        guard.states[idx] = CellState::Done;
+                        cvar.notify_all();
                     });
                 }
             });
             if hit_limit.load(std::sync::atomic::Ordering::Relaxed) {
                 cut.get_or_insert_with(|| distro.clone());
             }
-            for slot in slots {
+            for slot in sched.into_inner().unwrap_or_else(|e| e.into_inner()).results {
                 let entry = slot
-                    .into_inner()
-                    .unwrap_or_else(|e| e.into_inner())
                     .context("gate cell worker did not produce a result")??;
                 report.push("cells", entry)?;
             }
