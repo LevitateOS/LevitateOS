@@ -256,6 +256,7 @@ fn prerequisites(ctx: &Ctx, todo: &[&str]) -> Result<()> {
         tool("virt-install", "virt-install");
         tool("cpio", "cpio");
         tool("gzip", "gzip");
+        tool("zstd", "zstd");
         tool("timeout", "coreutils");
     }
     if has("upload") {
@@ -617,6 +618,13 @@ fn boot(ctx: &Ctx) -> Result<()> {
     let mut cp = Command::new("cp");
     cp.arg("-a").arg(ctx.pkg().join("staging/usr/lib/modules")).arg(root.join("lib/modules"));
     quick(ctx, "boot", "copy modules", cp, 5)?;
+    // The boot test's static BusyBox modprobe does not decompress .ko.zst modules;
+    // unpack them in the test initramfs (the installed system uses kmod/systemd).
+    let mut decompress = Command::new("sh");
+    decompress
+        .args(["-c", r#"find "$1" -name '*.ko.zst' -exec zstd -d -q --rm {} +"#, "sh"])
+        .arg(root.join("lib/modules"));
+    quick(ctx, "boot", "decompress modules", decompress, 120)?;
     fs::write(root.join("init"), INIT)?;
     fs::set_permissions(root.join("init"), std::os::unix::fs::PermissionsExt::from_mode(0o755))?;
     let initramfs = w.join("initramfs.gz");
