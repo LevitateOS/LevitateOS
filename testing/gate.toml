@@ -106,8 +106,8 @@ cells = [
 
 # Checks that can only run after `release publish`: they read what is on the public servers.
 # Not part of `nightly` or `release`, which run before publishing. Run it right after
-# publishing: `cargo xtask gate run --level published` (docs/release-runbook.md, step 8).
-# cold-fetch is written, not yet run.
+# publishing: `cargo xtask gate run --level published` (docs/release-runbook.md, step 10).
+# Passed for 1.2 serial 3 after the cold-fetch harness fix (`c34964cb`).
 [levels.published]
 cells = [
   { scenario = "cold-fetch", mode = "ab" },

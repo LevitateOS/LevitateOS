@@ -158,7 +158,7 @@ what = "The website shows LevitateOS, EmberOS, AcornOCI and AcornOS as four syst
 date = "2026-12-14"
 systems = ["levitate", "ember", "acorn", "acornoci"]
 state = "in"
-commit = "7b2de77"
+commit = "4b979020"
 
 [[requests]]
 id = "website-pages-1.2"

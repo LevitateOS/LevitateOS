@@ -177,10 +177,27 @@ from-release.
 
 ```sh
 cargo xtask gate run --level release <distro>   # on a clean tree; see 21-testing-and-ci.md
-cargo xtask gate check <distro>                  # what publish's gate step will say
-cargo xtask release site <distro> --dir <release_dir printed by gate check> [--tested-from FILE]
-cargo xtask release publish <distro>
+cargo xtask gate check <distro> --dir <release_dir from the gate report>  # refuses while hardware records are missing
+cargo xtask release site <distro> --dir <release_dir> [--tested-from FILE]
+cargo xtask release publish <distro> --dir <release_dir> --allow-plain-key \
+  --allow-unverified "<reason>" --dry-run
+cargo xtask release publish <distro> --dir <release_dir> --allow-plain-key \
+  --allow-unverified "<reason>"
 ```
+
+Take `<release_dir>` from the finished release gate report's `release_dir`. While
+`testing/verification/hardware/` has no records for the release's required
+machines, `gate check` and `release publish` refuse at the gate step unless
+`release publish` gets `--allow-unverified "<reason>"`; the reason must say what
+is missing (for the 1.2 serial 3/4 releases: the real-hardware records are
+missing and the full release-level gate passed in virtual machines only). The
+override skips checking the gate report, so confirm first that the report is
+finished with every step, product and cell passed. `--allow-plain-key` is
+required while signing uses the plain key file `~/.config/levitate/release.key`
+(docs/release-keys.md). Pass the same `--dir` to `release site` and both publish
+runs, and run them from the same checkout: `release site` writes the notes and
+`releases.json` in that checkout's repository root, and `release publish` reads
+the notes from its own checkout.
 
 `release site` writes `tested` and `tested_source` into
 `docs/website/src/releases/<os>-<version>.json` from the release build's
@@ -189,16 +206,16 @@ that build by run id, directly or through another successful run. It also
 replaces the distro's entry in `docs/website/src/data/releases.json`, which
 step 9 deploys, and leaves the rest of each file alone. It needs only the build
 folder, so it runs before `publish`: the release body and `check:truth` need
-`tested`. Pass it the same release folder `publish` will use (the gate report's
-`release_dir`, as `--dir`): without `--dir` it takes the newest release folder,
-which is not that one if another build landed meanwhile, and reads the runs from
-this checkout's `.artifacts/out/<distro>`. With `--dir` it reads them from that
-folder's own tree, `<checkout>/.artifacts/out/<distro>/scenarios/`, so the runs
-of a build made in a worktree are found where that worktree made them; a folder
-outside such a tree is refused. When no run leads back to the build it refuses
-as well: run the scenarios (`cargo xtask test all <distro>`), or pass
-`--tested-from FILE` with a list you checked by hand, which it records with
-`"tested_source": "hand-checked"`.
+`tested`. Without `--dir` it takes the newest release folder, which is not that
+one if another build landed meanwhile, and reads the runs from this checkout's
+`.artifacts/out/<distro>`. With `--dir` it reads them from that folder's own
+tree, `<checkout>/.artifacts/out/<distro>/scenarios/`, so the runs of a build
+made in a worktree are found where that worktree made them. When no run leads
+back to the build it refuses as well: run the scenarios (`cargo xtask test all
+<distro>`), or pass `--tested-from FILE` with a list you checked by hand, which
+it records with `"tested_source": "hand-checked"`. Do not reuse the previous
+serial's `tested` list. Commit and push the generated `docs/website` files and
+the superproject pointer before step 9 deploys them.
 
 Publish's first step, `gate`, publishes only what the local gate passed. Without
 `--dir` it takes the newest release-level gate report that ran the distro
@@ -292,9 +309,20 @@ to 1.7 GiB plus the parts).
 
 ## 9. Website deploy
 
-Deploy the website (`docs/website`). Step 8 already wrote the release's entry
-in `docs/website/src/data/releases.json` and its `tested` runs; the notes page
-from step 1 goes live with it. Time: minutes.
+From the checkout used in step 8, commit and push the `docs/website` changes
+(notes, `tested` runs, `releases.json`) and the superproject pointer, then
+check and deploy:
+
+```sh
+(cd docs/website && bun run check && bun run deploy)
+```
+
+`bun run check` runs `check:truth`, the type checks and the build; `bun run
+deploy` builds and uploads the site with Wrangler. Step 8 already wrote the
+release's entry in `docs/website/src/data/releases.json` and its `tested` runs;
+the notes page from step 1 goes live with it. After deploying, check the live
+download page, notes page and `releases.json` show the new serial, its
+`<os>-<serial>` download URL, and the new ISO's SHA-512 and size. Time: minutes.
 
 ## 10. Afterwards
 
@@ -304,7 +332,14 @@ from step 1 goes live with it. Time: minutes.
   ships and no override, so a part that is missing, or has a wrong hash, is found by you and
   not by a user. It fails at once, naming the missing channel, when nothing is published for
   the distro. It is not part of the `nightly` or `release` level, which run before
-  publishing. Written but not yet run (2026-12-14): its first run is the first proof it works.
+  publishing. It passed for 1.2 serial 3 after the cold-fetch harness fix (`c34964cb`);
+  run it after every publish.
+- Replace the copy of the release on `ssh infra` in `~/Downloads/<os>-<version>/` with
+  the published one: download every asset of the new tag (`levitateos-<serial>` for
+  LevitateOS) from GitHub into a fresh folder, verify each file's size against the
+  GitHub asset list and the signed manifest and the ISO's SHA-512 against the
+  published website data, then swap it into place. Change nothing else on infra, and
+  record what was checked.
 - `cargo xtask release status all` must show all channels fresh.
 - The channel file lasts 45 days; a month without a release needs `release
   refresh` before then.
