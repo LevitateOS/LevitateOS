@@ -472,7 +472,7 @@ fn build(ctx: &Ctx) -> Result<()> {
     let jobs = ctx
         .args
         .jobs
-        .unwrap_or_else(|| (std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2) / 2).max(1));
+        .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).saturating_sub(1).max(1));
     let log = ctx.log("build");
     let _ = fs::remove_file(&log);
     eprintln!("[info] make -j{jobs}; heartbeat every 60 s, stall limit 10 min, hard limit 120 min");
@@ -523,7 +523,8 @@ fn package(ctx: &Ctx) -> Result<()> {
     fs::create_dir_all(&dist)?;
     let tar = |from: &Path, out: &str, files: &[&str]| {
         let mut cmd = Command::new("tar");
-        cmd.args(["--owner=0", "--group=0", "--numeric-owner", "-cJf"])
+        cmd.env("XZ_OPT", "-T0")
+            .args(["--owner=0", "--group=0", "--numeric-owner", "-cJf"])
             .arg(dist.join(out))
             .current_dir(from)
             .args(files);
