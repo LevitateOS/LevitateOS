@@ -331,6 +331,7 @@ const KERNEL_DEPS: &[&str] = &[
     "openssl-devel",
     "zlib-ng-compat",
     "bzip2",
+    "zstd",
     "diffutils",
     "findutils",
 ];
