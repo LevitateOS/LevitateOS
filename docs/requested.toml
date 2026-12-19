@@ -220,7 +220,8 @@ id = "ember-release-after-1.2"
 what = "Finish EmberOS 1.1 with recmcp and the kernel 6.18.68 after LevitateOS 1.2 is published."
 date = "2026-12-17"
 systems = ["ember"]
-state = "open"
+state = "in"
+commit = "a8e92fb3"
 
 [[requests]]
 id = "acorn-release-after-1.2"
