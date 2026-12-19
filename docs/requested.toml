@@ -213,7 +213,8 @@ id = "release-tests-part2"
 what = "Rename the hardware switch to --allow-missing-hardware with missing-only semantics, build AcornOCI in the Acorn gate product, verify its digest at publish, and add the container scenario/cell."
 date = "2026-12-16"
 systems = ["acorn", "acornoci"]
-state = "open"
+state = "in"
+commit = "b50c76c6"
 
 [[requests]]
 id = "ember-release-after-1.2"
@@ -228,7 +229,8 @@ id = "acorn-release-after-1.2"
 what = "Finish AcornOS 1.2 with recmcp, kernel 6.18.68 and clean screenshots after LevitateOS 1.2 is published."
 date = "2026-12-17"
 systems = ["acorn"]
-state = "open"
+state = "in"
+commit = "b50c76c6"
 
 [[requests]]
 id = "acornoci-release-after-1.2"
