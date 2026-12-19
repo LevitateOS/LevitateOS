@@ -1877,12 +1877,8 @@ fn product_files(dir: &Path) -> Result<Value> {
 fn build_product(root: &Path, distro: &str, product: ProductId, log: &Path, without: &[(String, String)]) -> Value {
     let name = product.name();
     let mut args: Vec<String> = vec!["build".into(), name.into(), distro.into()];
-    // `build container` has no --without option; it is refused only when the
-    // latest check has an open item for the distro, which the gate refuses before.
-    if product != ProductId::Container {
-        for (id, reason) in without {
-            args.extend(["--without".into(), id.clone(), reason.clone()]);
-        }
+    for (id, reason) in without {
+        args.extend(["--without".into(), id.clone(), reason.clone()]);
     }
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let before = clean_commit(root);

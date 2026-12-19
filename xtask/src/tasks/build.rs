@@ -16,8 +16,27 @@ pub fn run(what: BuildCmd) -> Result<()> {
             let distros: Vec<String> = build.distros.distros()?.iter().map(|d| d.id().to_string()).collect();
             crate::tasks::fresh::require_current(&root, &distros, &build.without)?;
         }
-        BuildCmd::Erofs { distro, .. } | BuildCmd::Container { distro } => {
+        BuildCmd::Erofs { distro, .. } => {
             crate::tasks::fresh::require_current(&root, &[distro.id().to_string()], &[])?;
+        }
+        BuildCmd::Container { distro, without } => {
+            let pairs: Vec<(String, String)> = without
+                .chunks(2)
+                .map(|pair| match pair {
+                    [id, reason] => Ok((id.clone(), reason.clone())),
+                    _ => Err(crate::util::exit::usage(
+                        "--without needs an id and a reason: --without ID \"REASON\"",
+                    )),
+                })
+                .collect::<Result<Vec<_>>>()?;
+            for (id, reason) in &pairs {
+                if id.trim().is_empty() || reason.trim().is_empty() {
+                    return Err(crate::util::exit::usage(
+                        "--without needs an id and a non-empty reason: --without ID \"REASON\"",
+                    ));
+                }
+            }
+            crate::tasks::fresh::require_current(&root, &[distro.id().to_string()], &pairs)?;
         }
         _ => {}
     }
@@ -33,7 +52,7 @@ pub fn run(what: BuildCmd) -> Result<()> {
             },
         ),
         BuildCmd::Erofs { product, distro } => erofs(product, &distro),
-        BuildCmd::Container { distro } => container(&distro),
+        BuildCmd::Container { distro, without: _ } => container(&distro),
     }
 }
 

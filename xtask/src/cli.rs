@@ -442,6 +442,9 @@ pub enum BuildCmd {
     Container {
         #[arg(value_parser = DistroParser)]
         distro: Distro,
+        /// Items of the latest list waived on the owner's own word: `--without ID REASON`.
+        #[arg(long, num_args = 2, value_names = ["ID", "REASON"], action = clap::ArgAction::Append)]
+        without: Vec<String>,
     },
 }
 
