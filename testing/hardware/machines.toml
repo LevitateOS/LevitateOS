@@ -5,14 +5,14 @@
 #
 # id            the name of the ledger entry, testing/verification/hardware/<os>-<version>/<id>.md
 # description   what the machine is, so a record can be matched to it
-# required_for  the distro ids (levitate, acorn) whose releases need it
+# required_for  the distro ids (levitate, acorn, ember) whose releases need it
 
 [[machine]]
 id = "intel-laptop"
 description = "a laptop with Intel CPU, Intel graphics and Intel Wi-Fi (e.g. a ThinkPad)"
-required_for = ["levitate", "acorn"]
+required_for = ["levitate", "acorn", "ember"]
 
 [[machine]]
 id = "amd-laptop"
 description = "a laptop with AMD CPU and AMD graphics"
-required_for = ["levitate", "acorn"]
+required_for = ["levitate", "acorn", "ember"]

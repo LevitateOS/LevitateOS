@@ -1201,6 +1201,12 @@ fn gate_run(args: &[String]) -> Result<()> {
     };
     report.save()?;
     eprintln!("[info] gate report: {}", dir.display());
+    for (id, reason) in &run.without {
+        report.push(
+            "overrides",
+            json!({ "what": "--without", "detail": format!("{id}: {reason}") }),
+        )?;
+    }
 
     // 1. git facts.
     if dirty {
@@ -1880,7 +1886,6 @@ fn build_product(root: &Path, distro: &str, product: ProductId, log: &Path, with
     for (id, reason) in without {
         args.extend(["--without".into(), id.clone(), reason.clone()]);
     }
-    let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let before = clean_commit(root);
     let built = xtask_without_e2e_env(root).and_then(|mut command| {
         command.args(&args);
@@ -1897,7 +1902,10 @@ fn build_product(root: &Path, distro: &str, product: ProductId, log: &Path, with
         match product_files(Path::new(entry["run"].as_str().unwrap_or_default())) {
             Ok(files) => {
                 entry["source_commit"] = json!(before);
-                entry["build"] = json!(build_rule(&arg_refs));
+                // Waivers only let the build start; they do not change the
+                // product's build command, so a later run with another
+                // waiver can reuse the same files.
+                entry["build"] = json!(build_rule(&["build", name, distro]));
                 entry["files"] = files;
             }
             Err(e) => eprintln!("[warn] {distro}: {name} cannot be reused by a later run: {e:#}"),
