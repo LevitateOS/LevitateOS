@@ -180,19 +180,22 @@ cargo xtask gate run --level release <distro>   # on a clean tree; see 21-testin
 cargo xtask gate check <distro> --dir <release_dir from the gate report>  # refuses while hardware records are missing
 cargo xtask release site <distro> --dir <release_dir> [--tested-from FILE]
 cargo xtask release publish <distro> --dir <release_dir> --allow-plain-key \
-  --allow-unverified "<reason>" --dry-run
+  --allow-missing-hardware "<reason>" --dry-run
 cargo xtask release publish <distro> --dir <release_dir> --allow-plain-key \
-  --allow-unverified "<reason>"
+  --allow-missing-hardware "<reason>"
 ```
 
 Take `<release_dir>` from the finished release gate report's `release_dir`. While
 `testing/verification/hardware/` has no records for the release's required
-machines, `gate check` and `release publish` refuse at the gate step unless
-`release publish` gets `--allow-unverified "<reason>"`; the reason must say what
+machines, `gate check` and `release publish` refuse at the hardware step unless
+`release publish` gets `--allow-missing-hardware "<reason>"`; the reason must say what
 is missing (for the 1.2 serial 3/4 releases: the real-hardware records are
-missing and the full release-level gate passed in virtual machines only). The
-override skips checking the gate report, so confirm first that the report is
-finished with every step, product and cell passed. `--allow-plain-key` is
+missing and the full release-level gate passed in virtual machines only).
+`--allow-missing-hardware` waives only absent hardware records: the release-level
+gate report must still be finished and passed, and a hardware record that exists
+with a failed, blank or unrecognised line is still refused. The signed
+`release.json` records the missing machines and reason under `verification.hardware`.
+`--allow-plain-key` is
 required while signing uses the plain key file `~/.config/levitate/release.key`
 (docs/release-keys.md). Pass the same `--dir` to `release site` and both publish
 runs, and run them from the same checkout: `release site` writes the notes and
@@ -235,9 +238,10 @@ commit and date, refuses while a gate run is going on, and writes
 `verification` {gate, kind, report, commit} into the signed `release.json`
 (`commit` is what the release was built from; a `tested_commit` follows when
 the report checked a later one).
-`--allow-unverified "<reason>"` publishes without the gate and writes
-`{gate: overridden, reason, report: null}` instead; with `--prepare` and
-`--signatures` give it, and the same `--dir`, to both runs.
+`--allow-missing-hardware "<reason>"` waives only missing hardware records and
+writes `verification.hardware` {records: "missing", reason, machines}; the gate
+report must still pass, and failed or incomplete hardware records still refuse.
+With `--prepare` and `--signatures` give it, and the same `--dir`, to both runs.
 
 It signs (the offline key, through the installed signer), checks, uploads and
 updates the channel; each step prints `[ok]` or `[fail]`. Its `trust path`

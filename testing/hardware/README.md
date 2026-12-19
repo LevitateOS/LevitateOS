@@ -27,5 +27,7 @@ Design: `docs/production-readiness-designs/21-testing-and-ci.md`, parts 4 and 5.
 `cargo xtask release publish` reads the entries: a `full` release needs one on
 every machine `machines.toml` marks required for its distro, with every line
 `[pass]` or `[n/a]`; a `relock` release needs one required machine whose "Boot and login" lines
-passed (`testing/gate.toml` `[hardware]`). `--allow-unverified "<reason>"`
-publishes without them and says so in the signed `release.json`.
+passed (`testing/gate.toml` `[hardware]`). `--allow-missing-hardware "<reason>"`
+waives only missing records and writes them into the signed `release.json`
+under `verification.hardware`; the gate report must still pass, and an existing
+record with a failed or blank line still refuses.

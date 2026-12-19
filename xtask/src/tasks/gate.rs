@@ -234,11 +234,52 @@ struct MatrixFile {
 }
 
 #[derive(Deserialize)]
+#[serde(untagged)]
+enum ProductFile {
+    Name(String),
+    Scoped {
+        name: String,
+        #[serde(default)]
+        distro: Option<Vec<String>>,
+    },
+}
+
+impl ProductFile {
+    fn name(&self) -> &str {
+        match self {
+            Self::Name(name) => name,
+            Self::Scoped { name, .. } => name,
+        }
+    }
+
+    fn distros(&self) -> Option<&[String]> {
+        match self {
+            Self::Name(_) => None,
+            Self::Scoped { distro, .. } => distro.as_deref(),
+        }
+    }
+}
+
+#[derive(Clone)]
+struct WantedProduct {
+    id: ProductId,
+    distros: Option<Vec<String>>,
+}
+
+impl WantedProduct {
+    fn runs_on(&self, distro: &str) -> bool {
+        self.distros
+            .as_ref()
+            .is_none_or(|ds| ds.iter().any(|d| d == distro))
+    }
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LevelFile {
     extends: Option<String>,
     #[serde(default)]
-    products: Vec<String>,
+    products: Vec<ProductFile>,
     #[serde(default)]
     cells: Vec<toml::Spanned<CellFile>>,
 }
@@ -317,8 +358,19 @@ impl Cell {
 /// One level, with the levels it extends folded in, its cells in the order they run.
 struct Level {
     name: String,
-    products: Vec<ProductId>,
+    products: Vec<WantedProduct>,
     cells: Vec<Cell>,
+}
+
+impl Level {
+    /// The products this level builds for one distro, in build order.
+    fn products_for(&self, distro: &str) -> Vec<ProductId> {
+        self.products
+            .iter()
+            .filter(|p| p.runs_on(distro))
+            .map(|p| p.id)
+            .collect()
+    }
 }
 
 struct Matrix {
@@ -428,11 +480,35 @@ fn parse_matrix(root: &Path, text: &str) -> Result<Matrix> {
         for level in &chain {
             let level_file = &file.levels[level];
             for product in &level_file.products {
-                let id = ProductId::from_name(product).with_context(|| {
-                    format!("{MATRIX}: level '{level}' names product '{product}', which is not a product")
+                let name = product.name();
+                let id = ProductId::from_name(name).with_context(|| {
+                    format!("{MATRIX}: level '{level}' names product '{name}', which is not a product")
                 })?;
-                if !products.contains(&id) {
-                    products.push(id);
+                let scope = product.distros();
+                if let Some(ds) = scope {
+                    for d in ds {
+                        ensure!(
+                            distros.contains(d),
+                            "{MATRIX}: level '{level}' limits product '{name}' to unknown distro '{d}'"
+                        );
+                    }
+                }
+                if id == ProductId::Container {
+                    ensure!(
+                        scope.is_some_and(|ds| !ds.is_empty() && ds.iter().all(|d| d == "acorn")),
+                        "{MATRIX}: the container product is built only for acorn; write it as \
+                         {{ name = \"container\", distro = [\"acorn\"] }}"
+                    );
+                }
+                let wanted = WantedProduct {
+                    id,
+                    distros: scope.map(|ds| ds.to_vec()),
+                };
+                let same = |p: &WantedProduct| {
+                    p.id == id && p.distros == wanted.distros
+                };
+                if !products.iter().any(same) {
+                    products.push(wanted);
                 }
             }
             for spanned in &level_file.cells {
@@ -480,16 +556,36 @@ fn parse_matrix(root: &Path, text: &str) -> Result<Matrix> {
                         );
                     }
                 }
+                let cell_distros: Vec<String> = cell
+                    .distro
+                    .clone()
+                    .unwrap_or_else(|| distros.clone());
                 if let Some(product) = scenario.input_for(flavour).iso {
-                    ensure!(
-                        products.contains(&product),
-                        "{}",
-                        at(format!(
-                            "{} needs the {} product; add it to the products of level '{level}' or a level it extends",
-                            scenario.key(),
-                            product.name()
-                        ))
-                    );
+                    for d in &cell_distros {
+                        ensure!(
+                            products.iter().any(|p| p.id == product && p.runs_on(d)),
+                            "{}",
+                            at(format!(
+                                "{} needs the {} product for {d}; add it to the products of level '{level}' or a level it extends",
+                                scenario.key(),
+                                product.name()
+                            ))
+                        );
+                    }
+                }
+                if scenario.needs_container_product() {
+                    for d in &cell_distros {
+                        ensure!(
+                            products
+                                .iter()
+                                .any(|p| p.id == ProductId::Container && p.runs_on(d)),
+                            "{}",
+                            at(format!(
+                                "{} needs the container product for {d}; add it to the products of level '{level}' or a level it extends",
+                                scenario.key()
+                            ))
+                        );
+                    }
                 }
                 cells.push(Cell {
                     line,
@@ -1200,7 +1296,8 @@ fn gate_run(args: &[String]) -> Result<()> {
         let mut built_release: Option<(Value, String)> = None;
         // Hoist the git-tip / freshness check once per distro instead of once per product.
         let mut distro_current: Option<std::result::Result<(), String>> = None;
-        for &product in &level.products {
+        let distro_products = level.products_for(distro);
+        for product in distro_products {
             let name = product.name();
             if cut.is_some() || out_of_time(&started) {
                 cut.get_or_insert_with(|| distro.clone());
@@ -1276,6 +1373,12 @@ fn gate_run(args: &[String]) -> Result<()> {
                 report.value["facts"][format!("recab_on_updated_disk/{distro}")] = json!(fact);
             }
             report.push("products", entry)?;
+        }
+        if let Err(e) = attach_container_to_release(&mut report, distro) {
+            report.push(
+                "steps",
+                json!({ "name": format!("container attach ({distro})"), "status": "fail", "detail": format!("{e:#}") }),
+            )?;
         }
         let distro_cells: Vec<&Cell> = level.cells.iter().filter(|c| c.runs_on(distro)).collect();
         if run.vm_jobs <= 1 || distro_cells.len() <= 1 {
@@ -1774,8 +1877,12 @@ fn product_files(dir: &Path) -> Result<Value> {
 fn build_product(root: &Path, distro: &str, product: ProductId, log: &Path, without: &[(String, String)]) -> Value {
     let name = product.name();
     let mut args: Vec<String> = vec!["build".into(), name.into(), distro.into()];
-    for (id, reason) in without {
-        args.extend(["--without".into(), id.clone(), reason.clone()]);
+    // `build container` has no --without option; it is refused only when the
+    // latest check has an open item for the distro, which the gate refuses before.
+    if product != ProductId::Container {
+        for (id, reason) in without {
+            args.extend(["--without".into(), id.clone(), reason.clone()]);
+        }
     }
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let before = clean_commit(root);
@@ -1931,7 +2038,71 @@ fn product_entry(root: &Path, distro: &str, product: ProductId, log: &Path) -> V
             entry["version"] = manifest["version"].clone();
         }
     }
+    if product == ProductId::Container {
+        match crate::tasks::release::verify_container_archive(Path::new(&run.dir)) {
+            Ok(Some(info)) => {
+                entry["container_digest"] = json!(info.digest);
+                entry["container_sha256"] = json!(info.sha256);
+                entry["container_size"] = json!(info.size);
+            }
+            Ok(None) => {
+                entry["status"] = json!("fail");
+                entry["detail"] = json!("the container run has no acornoci.oci.tar");
+            }
+            Err(e) => {
+                entry["status"] = json!("fail");
+                entry["detail"] = json!(format!("{e:#}"));
+            }
+        }
+    }
     entry
+}
+
+/// Put the AcornOCI archive from this run's `container` product into the
+/// AcornOS release folder, so the signed manifest and the website carry the
+/// image built and tested with this release.
+fn attach_container_to_release(report: &mut Report, distro: &str) -> Result<()> {
+    if distro != "acorn" {
+        return Ok(());
+    }
+    let products = report.value["products"]
+        .as_array_mut()
+        .context("the report has no products list")?;
+    let Some(container) = products
+        .iter()
+        .find(|p| {
+            p["distro"] == distro
+                && p["product"] == ProductId::Container.name()
+                && p["status"] == "pass"
+        })
+        .cloned()
+    else {
+        return Ok(());
+    };
+    let Some(release_index) = products.iter().position(|p| {
+        p["distro"] == distro && p["product"] == ProductId::Release.name() && p["status"] == "pass"
+    }) else {
+        return Ok(());
+    };
+    let container_run = PathBuf::from(container["run"].as_str().unwrap_or_default());
+    let release_dir = PathBuf::from(products[release_index]["release_dir"].as_str().unwrap_or_default());
+    let expected = container["container_digest"].as_str().unwrap_or_default();
+    let info = crate::tasks::release::verify_container_archive(&container_run)?
+        .with_context(|| format!("{} holds no container image", container_run.display()))?;
+    ensure!(
+        info.digest == expected,
+        "the container run {} changed after the report recorded its digest",
+        container_run.display()
+    );
+    for name in ["acornoci.oci.tar", "acornoci.oci.tar.digest"] {
+        let src = container_run.join(name);
+        let dst = release_dir.join(name);
+        fs::copy(&src, &dst).with_context(|| format!("copying {} to {}", src.display(), dst.display()))?;
+    }
+    if products[release_index].get("files").is_some() {
+        products[release_index]["files"] = product_files(&release_dir)?;
+    }
+    report.save()
 }
 
 fn cell_json(
@@ -2500,32 +2671,33 @@ fn release_product<'a>(report: &'a Value, distro: &str) -> Option<&'a Value> {
         .find(|p| p["distro"] == distro && p["product"] == "release" && p["status"] == "pass")
 }
 
-/// `release publish`'s first step. Returns the folder to publish (None: the override with no
-/// --dir, so publish takes its own newest folder) and the `verification` block for the signed
-/// release.json.
+/// Whether the hardware records a release needs are present and valid, or
+/// which required machines have no record at all.
+enum HardwareStatus {
+    Complete,
+    Missing(Vec<String>),
+}
+
+/// `release publish`'s first step. Returns the folder to publish and the
+/// `verification` block for the signed release.json. `allow_missing_hardware`
+/// waives only absent hardware records; a missing or failing gate report and
+/// an invalid hardware record still refuse.
 pub fn publish_check(
     root: &Path,
     distro: &str,
     dir: Option<&Path>,
-    allow_unverified: Option<&str>,
+    allow_missing_hardware: Option<&str>,
 ) -> Result<(Option<PathBuf>, Value)> {
-    if let Some(reason) = allow_unverified {
+    if let Some(reason) = allow_missing_hardware {
         ensure!(
             !reason.trim().is_empty(),
-            "--allow-unverified needs a reason; it is published in release.json"
+            "--allow-missing-hardware needs a reason; it is published in release.json"
         );
-        eprintln!(
-            "[warn] publishing without a gate report or hardware record because of --allow-unverified: {reason}"
-        );
-        return Ok((
-            dir.map(Path::to_path_buf),
-            json!({ "gate": "overridden", "reason": reason, "report": null }),
-        ));
     }
     // Never read a report a run is still writing.
     let _lock = lock(false)?;
     let rerun = format!("cargo xtask gate run --level release {distro}");
-    let override_hint = "(or pass --allow-unverified \"<reason>\", which release.json records)";
+    let override_hint = "(or pass --allow-missing-hardware \"<reason>\", which release.json records)";
     let ran = |v: &Value| {
         v["level"] == "release"
             && v["distros"]
@@ -2603,6 +2775,40 @@ pub fn publish_check(
         }
     };
 
+    // AcornOS publishes AcornOCI with it: the archive in the release folder
+    // must be the one this report's container product built and recorded.
+    if distro == "acorn" {
+        let container = report["products"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|p| {
+                p["distro"] == distro
+                    && p["product"] == ProductId::Container.name()
+                    && p["status"] == "pass"
+            })
+            .context("the report has no passing container product for acorn")?;
+        let expected = container["container_digest"]
+            .as_str()
+            .context("the container product entry has no container_digest")?;
+        let archive = crate::tasks::release::verify_container_archive(&release_dir)?
+            .with_context(|| {
+                format!(
+                    "the AcornOS release folder {} has no valid acornoci.oci.tar/acornoci.oci.tar.digest; \
+                     copy them from the gate's container product run",
+                    release_dir.display()
+                )
+            })?;
+        ensure!(
+            archive.digest == expected,
+            "the AcornOCI archive in {} has manifest digest {}, but report {id}'s container product built {}; \
+             copy the gate-built archive into the release folder and publish again",
+            release_dir.display(),
+            archive.digest,
+            expected
+        );
+    }
+
     let manifest: Value = serde_json::from_slice(
         &fs::read(release_dir.join("release.json"))
             .with_context(|| format!("reading {}/release.json", release_dir.display()))?,
@@ -2648,7 +2854,7 @@ pub fn publish_check(
     let kind = report["kind"].as_str().unwrap_or("full").to_owned();
     // The matrix at the report's commit carries the [hardware] rule, validated by
     // load_matrix_at.
-    hardware_check(root, distro, &version, &kind)?;
+    let hardware = hardware_check(root, distro, &version, &kind)?;
 
     // `commit` is what the release was built from: the commit publish tags, and the one
     // `decide_kind` compares the next release's kernel and desktop inputs with. `tested_commit`
@@ -2657,6 +2863,29 @@ pub fn publish_check(
         json!({ "gate": "pass", "kind": kind, "report": id, "commit": source_commit });
     if source_commit != commit {
         verification["tested_commit"] = json!(commit);
+    }
+    if let HardwareStatus::Missing(machines) = hardware {
+        let Some(reason) = allow_missing_hardware else {
+            let variant = distro_contract::load(root, distro)?;
+            let os = &variant.contract.identity.os_id;
+            let name = &variant.contract.identity.os_name;
+            bail!(
+                "No hardware record for {name} {version} on {}; fill {CHECKLIST} on it and run `cargo xtask gate \
+                 record-hardware {os} {version} <machine> <checklist> <collector report>`, or pass \
+                 --allow-missing-hardware \"<reason>\" (the signed manifest and notes must say hardware is \
+                 unverified)",
+                machines.join(", ")
+            );
+        };
+        eprintln!(
+            "[warn] publishing with missing hardware records ({}) because of --allow-missing-hardware: {reason}",
+            machines.join(", ")
+        );
+        verification["hardware"] = json!({
+            "records": "missing",
+            "reason": reason,
+            "machines": machines,
+        });
     }
     Ok((Some(release_dir), verification))
 }
@@ -2693,7 +2922,8 @@ fn report_passed(distro: &str, report: &Value, matrix: &Matrix) -> Result<()> {
         .flatten()
         .filter(|p| p["distro"] == distro)
         .collect();
-    for wanted in &level.products {
+    let wanted_products = level.products_for(distro);
+    for wanted in &wanted_products {
         let entry = products.iter().find(|p| p["product"] == wanted.name());
         let status = entry
             .and_then(|p| p["status"].as_str())
@@ -2849,7 +3079,7 @@ fn ledger_dir(root: &Path, os: &str, version: &str) -> PathBuf {
 }
 
 /// The hardware rule of `testing/gate.toml` `[hardware]` for a release of this kind.
-fn hardware_check(root: &Path, distro: &str, version: &str, kind: &str) -> Result<()> {
+fn hardware_check(root: &Path, distro: &str, version: &str, kind: &str) -> Result<HardwareStatus> {
     let variant = distro_contract::load(root, distro)?;
     let os = variant.contract.identity.os_id.clone();
     let name = variant.contract.identity.os_name.clone();
@@ -2864,31 +3094,41 @@ fn hardware_check(root: &Path, distro: &str, version: &str, kind: &str) -> Resul
     );
     let entry = |m: &Machine| fs::read_to_string(dir.join(format!("{}.md", m.id))).ok();
     if kind == "relock" {
-        let ok = machines.iter().any(|m| {
-            entry(m).is_some_and(|text| {
+        let mut any_file = false;
+        let mut ok = false;
+        for m in &machines {
+            if let Some(text) = entry(m) {
+                any_file = true;
                 let lines: Vec<_> = checklist_lines(&text)
                     .into_iter()
                     .filter(|(s, _, _)| s == RELOCK_SECTION)
                     .collect();
-                !lines.is_empty() && lines.iter().all(|(_, r, _)| r == "pass" || r == "n/a")
-            })
-        });
+                if !lines.is_empty() && lines.iter().all(|(_, r, _)| r == "pass" || r == "n/a") {
+                    ok = true;
+                }
+            }
+        }
+        if ok {
+            return Ok(HardwareStatus::Complete);
+        }
+        if !any_file {
+            return Ok(HardwareStatus::Missing(
+                machines.iter().map(|m| m.id.clone()).collect(),
+            ));
+        }
         let ids: Vec<&str> = machines.iter().map(|m| m.id.as_str()).collect();
-        ensure!(
-            ok,
+        bail!(
             "No hardware record for {name} {version} with the \"{RELOCK_SECTION}\" lines passed on any of {} (a relock \
              release needs one); {fill}, with --relock.",
             ids.join(", ")
         );
-        return Ok(());
     }
+    let mut missing = Vec::new();
     for machine in &machines {
-        let text = entry(machine).with_context(|| {
-            format!(
-                "No hardware record for {name} {version} on {}; {fill}.",
-                machine.id
-            )
-        })?;
+        let Some(text) = entry(machine) else {
+            missing.push(machine.id.clone());
+            continue;
+        };
         let lines = checklist_lines(&text);
         ensure!(
             !lines.is_empty(),
@@ -2908,7 +3148,11 @@ fn hardware_check(root: &Path, distro: &str, version: &str, kind: &str) -> Resul
             );
         }
     }
-    Ok(())
+    if missing.is_empty() {
+        Ok(HardwareStatus::Complete)
+    } else {
+        Ok(HardwareStatus::Missing(missing))
+    }
 }
 
 // ---------------------------------------------------------------------------------------

@@ -52,7 +52,7 @@ shipping silently.
   now default-on in `disk-plan`, so the untested path is the default path.
   The publish gate correctly refuses without a clean release-level report
   (`xtask/src/tasks/gate.rs` `publish_check`); the only bypass is
-  `--allow-unverified`, recorded in the signed manifest.
+  `--allow-missing-hardware`, recorded in the signed manifest.
 - **G2. The shipped Recipe/Recdirstat binaries are stale (DSK2-01, high,
   new).** `recipes/rec-apps.rhai` pins `desktop-apps-dc09626d0561c3bf`
   (2026-12-09, before the schema-12/2, stop/close/timeouts and absolute-path

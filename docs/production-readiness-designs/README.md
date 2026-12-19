@@ -389,7 +389,7 @@ Answer by number, for example "02.4 yes" or "X1 (a)". "Rec." is the designer's r
 ### 21 Testing and CI
 - **21.1** Nightly gate as a user timer in a separate worktree? Rec.: yes.
 - **21.2** Nightly when `main` moved, capped at 7 h; release level before publish and Saturdays? Rec.: yes.
-- **21.3** Publish refuses without a gate pass, `--allow-unverified`? Rec.: yes. Flag: 08.10.
+- **21.3** Publish refuses without a gate pass, `--allow-missing-hardware`? Rec.: yes. Flag: 08.10.
 - **21.4** Two laptops (Intel, AMD) for full releases, one for relocks; owner names them? Rec.: yes. Done: the owner named them.
 - **21.6** `cargo deny` advisories on push and nightly? Rec.: yes.
 - **21.7** Actions pinned by SHA, enforced by `cargo xtask check`? Rec.: yes.

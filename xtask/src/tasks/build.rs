@@ -125,16 +125,25 @@ fn container(distro: &Distro) -> Result<()> {
     }
     let root = crate::util::repo::repo_root()?;
     let product = ProductId::Container;
-    let prepared = distro_contract::runs::prepared_dir(&root, distro.id(), product);
-    if prepared.exists() {
-        std::fs::remove_dir_all(&prepared)?;
-    }
-    std::fs::create_dir_all(&prepared)?;
     crate::util::distro_builder::run(
         &root,
-        &Command::ProductPrepare { product, distro: distro.id().to_string(), output: prepared.clone() },
+        &Command::ReleaseBuild {
+            product,
+            distro: distro.id().to_string(),
+            exact: false,
+            no_prebuilt: false,
+            allow_dirty: false,
+            allow_test_hooks: false,
+            allow_kconfig_drift: false,
+            no_sources: false,
+        },
     )?;
-    crate::util::distro_builder::run(&root, &Command::ContainerPack { prepared: prepared.clone() })?;
-    println!("built: {}", prepared.display());
+    let (dir, _) = distro_contract::runs::latest_success(&distro_contract::runs::release_dir(
+        &root,
+        distro.id(),
+        product,
+    ))?
+    .ok_or_else(|| anyhow::anyhow!("the container build left no successful run"))?;
+    println!("built: {}", dir.join("acornoci.oci.tar").display());
     Ok(())
 }

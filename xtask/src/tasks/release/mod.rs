@@ -67,7 +67,7 @@ const PREPARED_MAX_AGE_DAYS: i64 = 7;
 const OSES: [&str; 3] = ["levitateos", "acornos", "emberos"];
 
 pub const USAGE: &str = "usage:
-  cargo xtask release publish DISTRO [--dir DIR] [--allow-unverified REASON] [SIGNING] [--token FILE] [--dry-run]
+  cargo xtask release publish DISTRO [--dir DIR] [--allow-missing-hardware REASON] [SIGNING] [--token FILE] [--dry-run]
         [--allow-dirty] [--allow-unpushed] [--allow-serial-gap] [--skip-mirror-check] [--break-trust-of N]...
         [--allow-test-hooks] [--notes-file FILE] [--no-security-contact-check REASON]
         [--prepare DIR | --signatures DIR]
@@ -102,11 +102,12 @@ each printed [ok] or [fail]: gate (cargo xtask gate check: a release-level repor
 gate run` built this ISO, or reused it because only test code changed since (same sha256), from a
 clean tree, with every cell of the distro passed, and the hardware records its kind needs are in
 testing/verification/hardware/; it writes `verification` {gate, kind, report, commit}, and
-tested_commit when that differs, into the signed manifest; --allow-unverified REASON
-publishes without them and writes {gate: overridden, reason, report: null}; with --prepare and
---signatures give the same --allow-unverified REASON and the same --dir to both runs, since the
-signed bytes include the block and, without --dir, the override publishes the newest folder of
-this checkout), manifest (url, sha256, size, and `keys`: the public keys the base
+tested_commit when that differs, into the signed manifest; --allow-missing-hardware REASON
+waives only absent hardware records (the gate report must still pass, and an invalid hardware
+record still refuses) and writes a hardware block with records missing, reason and machines beside the
+gate block; with --prepare and --signatures give the same --allow-missing-hardware REASON and
+the same --dir to both runs, since the signed bytes include the block), manifest (url, sha256,
+size, and `keys`: the public keys the base
 trusts), test hooks (the live initramfs, the live overlay and the ISO's live UKIs carry no test
 hook and no video=; --allow-test-hooks publishes anyway and records `test_hooks: true` in the
 signed manifest), provenance (`source` committed, pushed and clean; --allow-dirty, --allow-unpushed), mirror
@@ -443,13 +444,37 @@ fn site(args: &[String]) -> Result<()> {
         "notes": field("notes")?,
         "parts": parts,
     });
-    // When the release folder also carries the AcornOCI image archive, its signed manifest entry
-    // becomes the website's container release (the AcornOS release it is built with).
-    if let Some(container) = manifest.get("container") {
+    // When the release folder also carries the AcornOCI image archive, its verified manifest
+    // entry becomes the website's container release (the AcornOS release it is built with).
+    if let Some(archive) = verify_container_archive(&dir)? {
+        if let Some(existing) = manifest.get("container")
+            && let Some(digest) = existing["digest"].as_str()
+        {
+            ensure!(
+                digest == archive.digest,
+                "{} names container digest {digest}, but the archive has {}",
+                path.display(),
+                archive.digest
+            );
+        }
         entry
             .as_object_mut()
             .context("release entry is not an object")?
-            .insert("container".into(), container.clone());
+            .insert(
+                "container".into(),
+                json!({
+                    "url": format!("https://github.com/{REPO}/releases/download/{os}-{serial}/{CONTAINER_TAR}"),
+                    "sha256": archive.sha256,
+                    "size": archive.size,
+                    "digest": archive.digest,
+                }),
+            );
+    } else if manifest.get("container").is_some() {
+        bail!(
+            "{} names a container image, but {} is missing",
+            path.display(),
+            dir.join(CONTAINER_TAR).display()
+        );
     }
 
     // The evidence: every successful scenario run whose inputs lead back to this build.
@@ -926,6 +951,59 @@ fn sha256_file(path: &Path) -> Result<String> {
         .collect())
 }
 
+/// The verified AcornOCI archive in a release folder: the tar's own SHA-256
+/// and size, plus the OCI manifest digest computed from the tar itself.
+pub(crate) struct ContainerArchive {
+    pub tar: PathBuf,
+    /// `sha256:<hex>`, the OCI manifest digest the registry names.
+    pub digest: String,
+    /// SHA-256 of the archive file.
+    pub sha256: String,
+    pub size: u64,
+}
+
+/// Verify `acornoci.oci.tar` and its `.digest` in `dir`: read the OCI layout
+/// out of the tar, hash its image manifest, require that byte-for-byte with
+/// the sidecar, and report the archive's own SHA-256 and size. `None` when
+/// the release folder has no container archive.
+pub(crate) fn verify_container_archive(dir: &Path) -> Result<Option<ContainerArchive>> {
+    let tar = dir.join(CONTAINER_TAR);
+    if !tar.is_file() {
+        if dir.join(CONTAINER_DIGEST).exists() {
+            bail!(
+                "{} is present without {}; a release folder carries both or neither",
+                dir.join(CONTAINER_DIGEST).display(),
+                tar.display()
+            );
+        }
+        return Ok(None);
+    }
+    let sidecar = dir.join(CONTAINER_DIGEST);
+    let declared = fs::read_to_string(&sidecar)
+        .with_context(|| format!("reading {}", sidecar.display()))?
+        .trim()
+        .trim_start_matches("sha256:")
+        .to_ascii_lowercase();
+    ensure!(
+        declared.len() == 64 && declared.chars().all(|c| c.is_ascii_hexdigit()),
+        "{} does not hold a 64-hex OCI manifest digest",
+        sidecar.display()
+    );
+    let digest = distro_builder::container::oci_manifest_digest(&tar)?;
+    let computed = digest.strip_prefix("sha256:").context("the OCI manifest digest has no sha256: prefix")?;
+    ensure!(
+        computed == declared,
+        "{} says sha256:{declared}, but the archive's OCI manifest hashes to {digest}",
+        sidecar.display()
+    );
+    Ok(Some(ContainerArchive {
+        sha256: sha256_file(&tar)?,
+        size: fs::metadata(&tar)?.len(),
+        digest,
+        tar,
+    }))
+}
+
 /// Read the unsigned manifest and fill url, sha256 and size for base, boot, recipes, iso, sources and every part.
 /// Returns the context, the filled manifest and the data files to upload.
 fn fill_manifest(dir: &Path) -> Result<(Ctx, Value, Vec<PathBuf>)> {
@@ -967,20 +1045,10 @@ fn fill_manifest(dir: &Path) -> Result<(Ctx, Value, Vec<PathBuf>)> {
     } else if let Some(object) = manifest.as_object_mut() {
         object.remove("sources");
     }
-    // The AcornOCI image, when it is in the release folder: its digest goes into the signed
-    // manifest beside url, sha256 and size. Releases without one carry no `container` field.
-    let container = dir.join(CONTAINER_TAR);
-    if container.is_file() {
-        let digest = fs::read_to_string(dir.join(CONTAINER_DIGEST))
-            .with_context(|| format!("{} is present without {}", container.display(), CONTAINER_DIGEST))?
-            .trim()
-            .trim_start_matches("sha256:")
-            .to_owned();
-        ensure!(
-            digest.len() == 64 && digest.chars().all(|c| c.is_ascii_hexdigit()),
-            "{} does not hold a 64-hex OCI manifest digest",
-            dir.join(CONTAINER_DIGEST).display()
-        );
+    // The AcornOCI image, when it is in the release folder: its verified manifest digest goes
+    // into the signed manifest beside url, sha256 and size. Releases without one carry no
+    // `container` field.
+    if let Some(container) = verify_container_archive(dir)? {
         let entry = manifest
             .as_object_mut()
             .unwrap()
@@ -989,8 +1057,8 @@ fn fill_manifest(dir: &Path) -> Result<(Ctx, Value, Vec<PathBuf>)> {
         entry
             .as_object_mut()
             .context("release.json: container is not an object")?
-            .insert("digest".into(), json!(format!("sha256:{digest}")));
-        members.push(("container".into(), None, container));
+            .insert("digest".into(), json!(container.digest));
+        members.push(("container".into(), None, container.tar));
     } else if let Some(object) = manifest.as_object_mut() {
         object.remove("container");
     }

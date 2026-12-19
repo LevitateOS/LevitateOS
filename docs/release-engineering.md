@@ -84,8 +84,10 @@ built and passed, with the hardware records its kind needs, and writes
 `verification` {gate, kind, report, commit} into the signed manifest (and
 `tested_commit`, when the report checked a later commit that differs only in
 test code);
-`--allow-unverified "<reason>"` publishes without it and records the reason
-there (docs/production-readiness-designs/21-testing-and-ci.md, part 4). It
+`--allow-missing-hardware "<reason>"` waives only absent hardware records (the
+gate report must still pass, and invalid hardware records still refuse) and
+records the reason and missing machines in `verification.hardware`
+(docs/production-readiness-designs/21-testing-and-ci.md, part 4). It
 then checks the release's provenance and serial, signs with the owner's key
 through the installed signer (one passphrase for the whole run), verifies the
 signatures, uploads the files, moves the channel pointer (section 4) last and

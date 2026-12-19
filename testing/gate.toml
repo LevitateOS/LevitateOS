@@ -16,7 +16,7 @@
 
 [levels.nightly]
 # Built in this order: the release image first, so that it can be tried on a real machine while the tests run.
-products = ["release", "test-release", "test-base-rootfs", "test-install-base"]
+products = ["release", "test-release", "test-base-rootfs", "test-install-base", { name = "container", distro = ["acorn"] }]
 cells = [
   { scenario = "build-preflight", early = true },
   # { scenario = "host-tools" },            # 21 part 1, not built yet
@@ -53,6 +53,9 @@ extends = "nightly"
 cells = [
   # Refuses a wrong, withdrawn or stale signing key. No VM.
   { scenario = "channel-trust", early = true },
+  # AcornOCI: the image built from the AcornOS base matches its manifest
+  # digest, loads in Podman, and its system and recmcp answer. No VM.
+  { scenario = "container", early = true, distro = ["acorn"] },
   # { scenario = "apps-real",        mode = "ab",      flavour = "desktop" },   # 21 part 6, later
   # { scenario = "apps-real",        mode = "mutable", flavour = "desktop" },   # 21 part 6, later
   # { scenario = "optional-recipes", mode = "mutable", flavour = "desktop", distro = ["levitate"] },  # 21 part 5, later

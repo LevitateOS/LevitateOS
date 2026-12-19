@@ -134,7 +134,7 @@ pub fn run(args: &[String]) -> Result<()> {
         "--signatures",
         "--break-trust-of",
         "--promote-without-sources",
-        "--allow-unverified",
+        "--allow-missing-hardware",
         "--notes-file",
         "--serial",
         NO_SECURITY_CHECK,
@@ -178,7 +178,7 @@ pub fn run(args: &[String]) -> Result<()> {
             &root,
             &distro,
             option(&options, "--dir").map(Path::new),
-            option(&options, "--allow-unverified"),
+            option(&options, "--allow-missing-hardware"),
         ),
     );
     let (ctx, mut manifest, mut files) = step(
