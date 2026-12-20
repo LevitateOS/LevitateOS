@@ -126,6 +126,7 @@ const ALLOWED_SKIPS: &[&str] = &["host checks", "desktop-apps stories"];
 const TEST_ONLY: &[&str] = &[
     "testing/install-tests",
     "testing/gate.toml",
+    "tools/recshuttle",
     "xtask/src/tasks/gate.rs",
     "xtask/src/tasks/tui/",
 ];
