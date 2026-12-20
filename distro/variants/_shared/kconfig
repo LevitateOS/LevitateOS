@@ -251,6 +251,9 @@ CONFIG_TUN=m
 CONFIG_VETH=m
 CONFIG_NETFILTER=y
 CONFIG_NF_CONNTRACK=y
+# Connection marks (nft `ct mark`, xt_connmark): Tailscale marks its connections
+# so that replies keep to the right route with an exit node or subnet routes.
+CONFIG_NF_CONNTRACK_MARK=y
 CONFIG_NF_NAT=y
 CONFIG_NF_TABLES=y
 CONFIG_NFT_MASQ=y
