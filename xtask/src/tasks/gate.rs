@@ -29,7 +29,8 @@ pub const USAGE: &str = "usage:
 
 run does, in order: git facts (a dirty tree is refused unless --allow-dirty, which the report
 records), quick checks (cargo xtask check, cargo xtask check tui, cargo deny check licenses
-advisories), Recipe e2e (tools/recipe with --features test-hooks; needs RECIPE_GINUX,
+advisories, recmcp's MCP conformance tests), Recipe e2e
+(tools/recipe with --features test-hooks; needs RECIPE_GINUX,
 RECIPE_IMAGE and RECIPE_IMAGE_LAYOUT from `recipe runtime stage`; the timers read them from
 ~/.config/levitate-gate/env), then for each distro
 (default: all) the level's products (cargo xtask build) and its cells (cargo xtask test): the
@@ -1239,7 +1240,7 @@ fn gate_run(args: &[String]) -> Result<()> {
     let out_of_time = |started: &Instant| limit.is_some_and(|l| started.elapsed() >= l);
 
     // 2. Quick checks.
-    let quick: [(&str, &str, Command); 3] = [
+    let quick: [(&str, &str, Command); 4] = [
         ("cargo xtask check", "check", {
             let mut c = xtask(&root)?;
             c.arg("check");
@@ -1255,6 +1256,13 @@ fn gate_run(args: &[String]) -> Result<()> {
             let mut c = Command::new("cargo");
             c.current_dir(&root)
                 .args(["deny", "check", "licenses", "advisories"]);
+            c
+        }),
+        // Against the recmcp that `cargo xtask check` just built; needs node and npm.
+        ("recmcp MCP conformance tests", "conformance", {
+            let mut c = Command::new("sh");
+            c.current_dir(&root)
+                .arg("tools/recmcp/scripts/conformance.sh");
             c
         }),
     ];
