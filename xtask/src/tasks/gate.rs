@@ -1841,8 +1841,12 @@ fn build_rule(args: &[&str]) -> String {
     )
 }
 
-/// The SHA-256 of every file under a product's run directory, and where its links point. A link
-/// must lead somewhere: the scenarios read the rootfs and the overlay through them.
+/// The SHA-256 of every file under a product's run directory, and where its links point.
+///
+/// A link is recorded by its target, not by what the target holds on this host:
+/// `test-hooks` carries links into the guest root (for example OpenRC's
+/// `/etc/runlevels/default/sshd -> /etc/init.d/sshd`), which need not exist at
+/// the same absolute path on the machine running the gate.
 fn product_files(dir: &Path) -> Result<Value> {
     use std::os::unix::fs::MetadataExt;
     let mut files = BTreeMap::new();
@@ -1857,7 +1861,6 @@ fn product_files(dir: &Path) -> Result<Value> {
                 pending.push(path);
                 continue;
             } else if meta.is_symlink() {
-                ensure!(path.exists(), "{} leads nowhere", path.display());
                 format!("-> {}", fs::read_link(&path)?.display())
             } else {
                 let id = (meta.dev(), meta.ino());
