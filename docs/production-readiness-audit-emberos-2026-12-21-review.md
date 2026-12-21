@@ -2,11 +2,12 @@
 
 Date: 2026-12-21.
 Subject: `docs/production-readiness-audit-emberos-2026-12-21.md` (committed
-at `71d8ea57`), its raw 20-agent reports in `/tmp/opencode/ember-audit/`, and
+at `71d8ea57`), its raw 20-agent reports archived in
+`docs/emberos-audit-2026-12-21/raw/`, and
 the EmberOS 1.2 serial 3 release built from `c0f734b9`.
 Method: 20 concurrent `opencode-go/deepseek-v4.1-flash` reviewers, one per
 audit area, read-only against the checkout, artifacts, gate reports and
-published metadata. Raw review reports: `/tmp/opencode/ember-audit-review/`.
+published metadata. Raw review reports: `docs/emberos-audit-2026-12-21/deepseek-reviews/`.
 
 ## Verdict summary
 

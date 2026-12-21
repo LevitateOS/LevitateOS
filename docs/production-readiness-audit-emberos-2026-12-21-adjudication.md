@@ -342,7 +342,9 @@ Required adjudications (review verdict → my verdict):
    /var/tmp", which is correct; the literal "zero" error is in the raw MAC report.
 6. **Review 09's restored AUDIT-6 title** is right. The committed audit appendix row is already
    correct; the malformed heading is in the raw report `09-audit-subsystem.md:41` and in
-   `/tmp/opencode/ember-audit/all-findings.json` (outside the committed audit).
+   `docs/emberos-audit-2026-12-21/raw/09-audit-subsystem.md:41` and in
+   `docs/emberos-audit-2026-12-21/all-findings.json` (the committed audit
+   appendix row is correct).
 7. **Raw CRYPTO-9 and the release-keys doc vs review 18 on the expiry workflow:** review 18 is
    right (not deployed); `docs/release-keys.md:222-224` still cites it.
 
@@ -586,7 +588,8 @@ Corrections applied to this file:
 - **Review misattributions fixed** (§3): raw WEB-1 (not review 11) mis-cited
   `system-auth:14`; review 20's verdict column (not its raw-quote column)
   correctly narrows CHAIN-4; the AUDIT-6 malformed title is in the raw report and
-  `/tmp/opencode/ember-audit/all-findings.json`, not the committed appendix.
+  `docs/emberos-audit-2026-12-21/raw/09-audit-subsystem.md` and
+  `docs/emberos-audit-2026-12-21/all-findings.json`, not the committed appendix.
 - **Stale contradiction rows marked resolved** (§4 rows 1, 2, 5, 10, 26).
 - **§9 reconciled with the backlog**: backlog P0 is the ten canonical High rows
   (T-01, B-01, B-07, M-02, M-04, U-01, U-02, P-01, P-02, Q-01); B-07 was added,

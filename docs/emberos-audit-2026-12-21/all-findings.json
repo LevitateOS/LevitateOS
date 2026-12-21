@@ -1,0 +1,1328 @@
+[
+ {
+  "file": "01-release-trust.md",
+  "id": "EMBER-RELEASE-TRUST-1",
+  "severity": "High",
+  "title": "No root key exists anywhere; the sole release key is irrevocable on every shipped system"
+ },
+ {
+  "file": "01-release-trust.md",
+  "id": "EMBER-RELEASE-TRUST-2",
+  "severity": "Medium",
+  "title": "`recupdate check` reports `revocations: \"checked\"` when no revocation check was possible"
+ },
+ {
+  "file": "01-release-trust.md",
+  "id": "EMBER-RELEASE-TRUST-3",
+  "severity": "Medium",
+  "title": "Expired/replayed channel is accepted indefinitely (freeze attack); \"up to date\" still reported"
+ },
+ {
+  "file": "01-release-trust.md",
+  "id": "EMBER-RELEASE-TRUST-4",
+  "severity": "Medium",
+  "title": "GitHub tag `emberos-3` in `LevitateOS/releases` does not identify serial 3"
+ },
+ {
+  "file": "01-release-trust.md",
+  "id": "EMBER-RELEASE-TRUST-5",
+  "severity": "Medium",
+  "title": "Test/env overrides remain live in root update paths (`RECUPDATE_KEYS_DIR` etc.)"
+ },
+ {
+  "file": "01-release-trust.md",
+  "id": "EMBER-RELEASE-TRUST-6",
+  "severity": "Low",
+  "title": "Resume path lacks a serial-vs-installed invariant; intent record is unsigned"
+ },
+ {
+  "file": "01-release-trust.md",
+  "id": "EMBER-RELEASE-TRUST-7",
+  "severity": "Low",
+  "title": "\"Is the installed release complete?\" fails open; broken Recipe \u21d2 \"up to date\""
+ },
+ {
+  "file": "01-release-trust.md",
+  "id": "EMBER-RELEASE-TRUST-8",
+  "severity": "Low",
+  "title": "`fetch-parts` skips unpacked parts on a `.done` marker without re-verifying contents"
+ },
+ {
+  "file": "01-release-trust.md",
+  "id": "EMBER-RELEASE-TRUST-9",
+  "severity": "Info",
+  "title": "Manual ISO verification is self-referential (unsigned checksum, in-band key)"
+ },
+ {
+  "file": "01-release-trust.md",
+  "id": "EMBER-RELEASE-TRUST-10",
+  "severity": "Info",
+  "title": "Freshness/signature parsing loose ends"
+ },
+ {
+  "file": "02-update-ab.md",
+  "id": "EMBER-AB-1",
+  "severity": "Medium",
+  "title": "No power-loss/interruption test for recab copy/update/make-default; shared-ESP FAT rename windows untested"
+ },
+ {
+  "file": "02-update-ab.md",
+  "id": "EMBER-AB-2",
+  "severity": "Medium",
+  "title": "Crash between make-default steps can leave the boot default carrying `rd.emergency=reboot` (reboot loop, no emergency shell)"
+ },
+ {
+  "file": "02-update-ab.md",
+  "id": "EMBER-AB-3",
+  "severity": "Medium",
+  "title": "Other-root health checks never validate ESP boot-file contents or entry contents beyond existence"
+ },
+ {
+  "file": "02-update-ab.md",
+  "id": "EMBER-AB-4",
+  "severity": "Medium",
+  "title": "Plain-install updates never inspect the fetched (or tailored) initramfs for the immutable boot protocol"
+ },
+ {
+  "file": "02-update-ab.md",
+  "id": "EMBER-AB-5",
+  "severity": "Low",
+  "title": "Encrypted A/B `recab update` is not gate-tested, and step 5 never verifies the other root's disk key"
+ },
+ {
+  "file": "02-update-ab.md",
+  "id": "EMBER-AB-6",
+  "severity": "Low",
+  "title": "Corrupt `.previous` loader makes `recboot refresh` fail every boot with no way forward; refresh can overwrite a good `.previous` with a corrupt loader"
+ },
+ {
+  "file": "02-update-ab.md",
+  "id": "EMBER-AB-7",
+  "severity": "Low",
+  "title": "Base \u201cwire-delta segments\u201d path is dead: builder emits none, Recipe ignores them, fetch would double-download and never clean the cache"
+ },
+ {
+  "file": "02-update-ab.md",
+  "id": "EMBER-AB-8",
+  "severity": "Low",
+  "title": "`before-<serial>` settings snapshot is not crash-faithful despite REQ-7's \u201cfaithful copy\u201d"
+ },
+ {
+  "file": "02-update-ab.md",
+  "id": "EMBER-AB-9",
+  "severity": "Low",
+  "title": "Interrupted copy/update leaves orphan temp files on the ESP; nothing sweeps them and the space error misdirects"
+ },
+ {
+  "file": "02-update-ab.md",
+  "id": "EMBER-AB-10",
+  "severity": "Low",
+  "title": "User docs contradict held-back behaviour and EmberOS update test evidence"
+ },
+ {
+  "file": "02-update-ab.md",
+  "id": "EMBER-AB-11",
+  "severity": "Low",
+  "title": "New boot-option hardening defaults do not propagate on update, and `recab update` stays silent"
+ },
+ {
+  "file": "02-update-ab.md",
+  "id": "EMBER-AB-12",
+  "severity": "Low",
+  "title": "recab's lock wait ignores `--stop-on-stdin-close`; a hung holder wedges the waiter indefinitely"
+ },
+ {
+  "file": "03-update-mutable.md",
+  "id": "EMBER-UPD-1",
+  "severity": "High",
+  "title": "New kernel becomes the permanent default with no trial boot, no boot-success check, and no way back into the boot step"
+ },
+ {
+  "file": "03-update-mutable.md",
+  "id": "EMBER-UPD-2",
+  "severity": "High",
+  "title": "Power loss during the actual mutable apply is untested, and recovery depends on the half-updated system still booting and on an operator noticing"
+ },
+ {
+  "file": "03-update-mutable.md",
+  "id": "EMBER-UPD-3",
+  "severity": "Medium",
+  "title": "No disk-space preflight for a multi-gigabyte in-place update; the fetched cache is retained after success and segments are never pruned"
+ },
+ {
+  "file": "03-update-mutable.md",
+  "id": "EMBER-UPD-4",
+  "severity": "Medium",
+  "title": "The running system is replaced live with no service restart, no restart-pending state, and a known setuid-broken window that the Ember limits omit"
+ },
+ {
+  "file": "03-update-mutable.md",
+  "id": "EMBER-UPD-5",
+  "severity": "Medium",
+  "title": "`fetch-parts` cold path cannot resume, contrary to the documented resume behaviour"
+ },
+ {
+  "file": "03-update-mutable.md",
+  "id": "EMBER-UPD-6",
+  "severity": "Medium",
+  "title": "Encrypted mutable updates are untested, and the LUKS/initramfs refusal is only discovered after the base has been replaced"
+ },
+ {
+  "file": "03-update-mutable.md",
+  "id": "EMBER-UPD-7",
+  "severity": "Low",
+  "title": "Concurrent `fetch`/`fetch-parts` are not locked against `apply` or each other"
+ },
+ {
+  "file": "03-update-mutable.md",
+  "id": "EMBER-UPD-8",
+  "severity": "Low",
+  "title": "Boot-step failure swallowing: stale `LoaderEntryOneShot` and failed initramfs tailoring pass silently"
+ },
+ {
+  "file": "03-update-mutable.md",
+  "id": "EMBER-UPD-9",
+  "severity": "Low",
+  "title": "Resumed applies verify the release offline only, skipping the online revocation freshness a fresh fetch requires"
+ },
+ {
+  "file": "03-update-mutable.md",
+  "id": "EMBER-UPD-10",
+  "severity": "Low",
+  "title": "Dormant segment downloads: `fetch` always downloads the monolith and then unused segments; shared segment cache never cleaned"
+ },
+ {
+  "file": "03-update-mutable.md",
+  "id": "EMBER-UPD-11",
+  "severity": "Low",
+  "title": "Documentation drift: README \"not run yet\" claims, and no irreversibility warning at the point of action on headless Ember"
+ },
+ {
+  "file": "04-install-recovery.md",
+  "id": "EMBER-INSTALL-1",
+  "severity": "Medium",
+  "title": "MBR ESP is accepted at plan level but can never be installed"
+ },
+ {
+  "file": "04-install-recovery.md",
+  "id": "EMBER-INSTALL-2",
+  "severity": "Medium",
+  "title": "Template ESP size is unvalidated; a tiny ESP passes plan, then the disk is wiped and mkfs fails"
+ },
+ {
+  "file": "04-install-recovery.md",
+  "id": "EMBER-INSTALL-3",
+  "severity": "Medium",
+  "title": "`recsetup plan` passes boot requests that `recab init` refuses only at the final step"
+ },
+ {
+  "file": "04-install-recovery.md",
+  "id": "EMBER-INSTALL-4",
+  "severity": "Medium",
+  "title": "Installer payload (EROFS, kernel, initramfs) is never hash-verified; signed manifest does not even name the EROFS"
+ },
+ {
+  "file": "04-install-recovery.md",
+  "id": "EMBER-INSTALL-5",
+  "severity": "Medium",
+  "title": "ESP-check, prepopulated-entry, no-efivars and loader-refresh scenarios exist but are not in the release gate"
+ },
+ {
+  "file": "04-install-recovery.md",
+  "id": "EMBER-INSTALL-6",
+  "severity": "Low",
+  "title": "Killed software step leaves Recipe scratch on root A; resume reuses it blindly and `--boot-unfinished` copies it to root B"
+ },
+ {
+  "file": "04-install-recovery.md",
+  "id": "EMBER-INSTALL-7",
+  "severity": "Low",
+  "title": "LUKS disk key (slot 2) can never be rotated; leaking it permanently opens /var and the other root"
+ },
+ {
+  "file": "04-install-recovery.md",
+  "id": "EMBER-INSTALL-8",
+  "severity": "Low",
+  "title": "No LUKS header backup; a damaged header is total data loss and the built-in advice is `luksFormat`"
+ },
+ {
+  "file": "04-install-recovery.md",
+  "id": "EMBER-INSTALL-9",
+  "severity": "Low",
+  "title": "Encrypted mutable installs have no supported passphrase/recovery-key change path"
+ },
+ {
+  "file": "04-install-recovery.md",
+  "id": "EMBER-INSTALL-10",
+  "severity": "Low",
+  "title": "A foreign fallback byte-identical to a shipped loader counts as \"ours\" and may be overwritten"
+ },
+ {
+  "file": "04-install-recovery.md",
+  "id": "EMBER-INSTALL-11",
+  "severity": "Low",
+  "title": "Manual install docs omit `--expect`, the binding recpart's own README requires"
+ },
+ {
+  "file": "04-install-recovery.md",
+  "id": "EMBER-INSTALL-12",
+  "severity": "Low",
+  "title": "`audit=1`/`lockdown=integrity` reach fresh installs only; updated systems need manual edits in up to six entries"
+ },
+ {
+  "file": "04-install-recovery.md",
+  "id": "EMBER-INSTALL-13",
+  "severity": "Low",
+  "title": "Fresh EmberOS install is console-only by default; SSH is off and the release text implies otherwise"
+ },
+ {
+  "file": "05-boot-initramfs.md",
+  "id": "EMBER-BOOT-1",
+  "severity": "Medium",
+  "title": "One cmdline token disables module-signature enforcement *and* kexec disabling, and it persists across installs/updates"
+ },
+ {
+  "file": "05-boot-initramfs.md",
+  "id": "EMBER-BOOT-2",
+  "severity": "Medium",
+  "title": "Enforcement is fail-open: kernel defaults off, init-script writes are warnings only, one failure path is silent"
+ },
+ {
+  "file": "05-boot-initramfs.md",
+  "id": "EMBER-BOOT-3",
+  "severity": "Medium",
+  "title": "Unauthenticated root shell in the installed initramfs on any default-entry failure, including on the serial console"
+ },
+ {
+  "file": "05-boot-initramfs.md",
+  "id": "EMBER-BOOT-4",
+  "severity": "High",
+  "title": "Installed boot chain on the ESP has no integrity at all: loose unsigned kernel+initramfs, fake LUKS prompt captures the passphrase"
+ },
+ {
+  "file": "05-boot-initramfs.md",
+  "id": "EMBER-BOOT-5",
+  "severity": "Medium",
+  "title": "Install/update \"tailoring\" strips the other CPU vendor's microcode and all but two keymaps, with no re-verification of the rewritten initramfs"
+ },
+ {
+  "file": "05-boot-initramfs.md",
+  "id": "EMBER-BOOT-6",
+  "severity": "Medium",
+  "title": "`repair-modes` executes the booted root's own Recipe binary, read-write, before the A/B lock \u2014 existence checks only"
+ },
+ {
+  "file": "05-boot-initramfs.md",
+  "id": "EMBER-BOOT-7",
+  "severity": "Medium",
+  "title": "Kernel signing key is a build-time autogenerated, 100-year, effectively irrevocable key kept in the builder's artifact tree"
+ },
+ {
+  "file": "05-boot-initramfs.md",
+  "id": "EMBER-BOOT-8",
+  "severity": "Low",
+  "title": "Live init lacks the installed init's kernel-release check, and both inits treat module-load failure as a warning; live medium lookup has no ambiguity check"
+ },
+ {
+  "file": "05-boot-initramfs.md",
+  "id": "EMBER-BOOT-9",
+  "severity": "Low",
+  "title": "Boot-menu editor is only disabled on a freshly created `loader.conf`; fixed 30 s device deadline and no multipath for a server OS"
+ },
+ {
+  "file": "06-kernel-hardening.md",
+  "id": "EMBER-KERN-1",
+  "severity": "Medium",
+  "title": "Module-signature & lockdown enforcement is fail-open, late, and not kernel-compiled"
+ },
+ {
+  "file": "06-kernel-hardening.md",
+  "id": "EMBER-KERN-2",
+  "severity": "Medium",
+  "title": "Ephemeral per-build module-signing key; prebuilt kernel not reproducible, out-of-tree modules effectively incompatible"
+ },
+ {
+  "file": "06-kernel-hardening.md",
+  "id": "EMBER-KERN-3",
+  "severity": "Medium",
+  "title": "No shipped sysctl restricts io_uring, user namespaces, perf, or kptr for unprivileged users"
+ },
+ {
+  "file": "06-kernel-hardening.md",
+  "id": "EMBER-KERN-4",
+  "severity": "Medium",
+  "title": "Hardening posture mostly inherited from x86_64_defconfig, not pinned; a one-line kernel bump can silently flip it"
+ },
+ {
+  "file": "06-kernel-hardening.md",
+  "id": "EMBER-KERN-5",
+  "severity": "Low",
+  "title": "Desktop-first shared kernel inherited wholesale by the headless server; only GPUs are dropped"
+ },
+ {
+  "file": "06-kernel-hardening.md",
+  "id": "EMBER-KERN-6",
+  "severity": "Low",
+  "title": "Production kernel carries a broad debug/tracing surface"
+ },
+ {
+  "file": "06-kernel-hardening.md",
+  "id": "EMBER-KERN-7",
+  "severity": "Low",
+  "title": "SELinux compiled in permissive-develop mode with no policy (disclosed `no-mac`; residual confusion risk)"
+ },
+ {
+  "file": "06-kernel-hardening.md",
+  "id": "EMBER-KERN-8",
+  "severity": "Low",
+  "title": "Shipped kernel carries no embedded config; config cannot be verified from the published ISO"
+ },
+ {
+  "file": "06-kernel-hardening.md",
+  "id": "EMBER-KERN-9",
+  "severity": "Low",
+  "title": "Kernel pin currency relies on manual bumps; no freshness gate"
+ },
+ {
+  "file": "06-kernel-hardening.md",
+  "id": "EMBER-KERN-10",
+  "severity": "Info",
+  "title": "Public debug bundle publishes System.map for the monoculture kernel"
+ },
+ {
+  "file": "07-auth-pam-ssh.md",
+  "id": "EMBER-AUTH-1",
+  "severity": "Medium",
+  "title": "Root passwords have no quality or length enforcement anywhere"
+ },
+ {
+  "file": "07-auth-pam-ssh.md",
+  "id": "EMBER-AUTH-2",
+  "severity": "Medium",
+  "title": "pam_faillock thresholds disagree with each other and with the docs"
+ },
+ {
+  "file": "07-auth-pam-ssh.md",
+  "id": "EMBER-AUTH-3",
+  "severity": "Medium",
+  "title": "Network-reachable lockout DoS on the admin account, including pubkey SSH"
+ },
+ {
+  "file": "07-auth-pam-ssh.md",
+  "id": "EMBER-AUTH-4",
+  "severity": "Medium",
+  "title": "Builder sysusers can hand out a duplicate UID; diverges from Recipe's fixed copy"
+ },
+ {
+  "file": "07-auth-pam-ssh.md",
+  "id": "EMBER-AUTH-5",
+  "severity": "Medium",
+  "title": "Test coverage asserts auth by grep, not by behaviour"
+ },
+ {
+  "file": "07-auth-pam-ssh.md",
+  "id": "EMBER-AUTH-6",
+  "severity": "Low",
+  "title": "SSH hardening leaves password auth permanently on and several defaults unexamined"
+ },
+ {
+  "file": "07-auth-pam-ssh.md",
+  "id": "EMBER-AUTH-7",
+  "severity": "Low",
+  "title": "Password hashing pinned to sha512crypt; no reuse history; nothing pinned"
+ },
+ {
+  "file": "07-auth-pam-ssh.md",
+  "id": "EMBER-AUTH-8",
+  "severity": "Low",
+  "title": "NSS references modules the Ember base does not ship"
+ },
+ {
+  "file": "07-auth-pam-ssh.md",
+  "id": "EMBER-AUTH-9",
+  "severity": "Low",
+  "title": "sudo-rs runs Rocky's C-sudo sudoers with untested semantic drift, and a duplicate wheel rule"
+ },
+ {
+  "file": "07-auth-pam-ssh.md",
+  "id": "EMBER-AUTH-10",
+  "severity": "Low",
+  "title": "Locked root (`!`) silently defeats key-based root SSH that prohibit-password implies"
+ },
+ {
+  "file": "08-mac-sandbox.md",
+  "id": "EMBER-MAC-1",
+  "severity": "High",
+  "title": "No MAC policy, and most own/upstream services have little or no systemd sandboxing either"
+ },
+ {
+  "file": "08-mac-sandbox.md",
+  "id": "EMBER-MAC-2",
+  "severity": "High",
+  "title": "recweb: network admin console deliberately runs with no sandbox, and brokers user passwords"
+ },
+ {
+  "file": "08-mac-sandbox.md",
+  "id": "EMBER-MAC-3",
+  "severity": "Medium",
+  "title": "Recipe/Ginux guard: passwordless root helper for all of wheel, shared host uid, no per-user caps"
+ },
+ {
+  "file": "08-mac-sandbox.md",
+  "id": "EMBER-MAC-4",
+  "severity": "High",
+  "title": "recmcp grant is per-UID, not per-agent: any process as that user bypasses the human ask"
+ },
+ {
+  "file": "08-mac-sandbox.md",
+  "id": "EMBER-MAC-5",
+  "severity": "Medium",
+  "title": "A/B rollback does not undo shared-state damage: prepare-level installs write accounts into shared /etc and /var"
+ },
+ {
+  "file": "08-mac-sandbox.md",
+  "id": "EMBER-MAC-6",
+  "severity": "Medium",
+  "title": "Published claim \"Landlock confines Recipe's sandboxed programs\" is not true of the shipped code"
+ },
+ {
+  "file": "08-mac-sandbox.md",
+  "id": "EMBER-MAC-7",
+  "severity": "Low",
+  "title": "Kernel MAC posture is unpinned: SELinux/LSM selection comes only from x86_64_defconfig; unprivileged userns unrestricted"
+ },
+ {
+  "file": "08-mac-sandbox.md",
+  "id": "EMBER-MAC-8",
+  "severity": "Low",
+  "title": "Root-effects recipe runs target-root programs on the host; mount-namespace protection has a silent fallback"
+ },
+ {
+  "file": "08-mac-sandbox.md",
+  "id": "EMBER-MAC-9",
+  "severity": "Low",
+  "title": "Live medium: passwordless root on every console (disclosed in /etc/issue, still an unattended-boot risk)"
+ },
+ {
+  "file": "09-audit-subsystem.md",
+  "id": "EMBER-AUDIT-1",
+  "severity": "High",
+  "title": "Rules are mutable at runtime, failures are fail-open, logs are local-only: the audited principal can erase the trail"
+ },
+ {
+  "file": "09-audit-subsystem.md",
+  "id": "EMBER-AUDIT-2",
+  "severity": "Medium",
+  "title": "`root_exec` is blind to privileged execution that is not descended from an interactive login"
+ },
+ {
+  "file": "09-audit-subsystem.md",
+  "id": "EMBER-AUDIT-3",
+  "severity": "Medium",
+  "title": "Baseline coverage omits persistence, time, mount and tamper classes it claims to cover"
+ },
+ {
+  "file": "09-audit-subsystem.md",
+  "id": "EMBER-AUDIT-4",
+  "severity": "Medium",
+  "title": "Stock `auditd.conf` (builder never edits it): 40 MB of rotating local log, then SUSPEND \u2014 a trivial evidence-erasure / audit-DoS"
+ },
+ {
+  "file": "09-audit-subsystem.md",
+  "id": "EMBER-AUDIT-5",
+  "severity": "Medium",
+  "title": "Audit failure degrades silently: rules are a weak `Wants`, boot proceeds unaudited/rule-less"
+ },
+ {
+  "file": "09-audit-subsystem.md",
+  "id": "EMBER-AUDIT-6",
+  "severity": "Medium",
+  "title": "EMBER-AUDIT-6 \u2014 Medium \u2014 confirmed-by-code"
+ },
+ {
+  "file": "09-audit-subsystem.md",
+  "id": "EMBER-AUDIT-7",
+  "severity": "Low",
+  "title": "Recipe changes never refresh audit rules until reboot; RO shipped-settings boots can freeze stale rules"
+ },
+ {
+  "file": "09-audit-subsystem.md",
+  "id": "EMBER-AUDIT-8",
+  "severity": "Low",
+  "title": "`audit=1` is guaranteed only on the recsetup fresh-install path; explicit `audit=0` is silently honoured"
+ },
+ {
+  "file": "09-audit-subsystem.md",
+  "id": "EMBER-AUDIT-9",
+  "severity": "Low",
+  "title": "Augenrules is reimplemented in Rhai with only substring drift-guards and silent-skip paths"
+ },
+ {
+  "file": "09-audit-subsystem.md",
+  "id": "EMBER-AUDIT-10",
+  "severity": "Low",
+  "title": "The audit log itself is unwatched, shared across A/B slots, and volatile on live media"
+ },
+ {
+  "file": "10-network-firewall.md",
+  "id": "EMBER-NET-1",
+  "severity": "Medium",
+  "title": "Official docs open recweb in the `trusted` zone, which either does nothing or opens everything"
+ },
+ {
+  "file": "10-network-firewall.md",
+  "id": "EMBER-NET-2",
+  "severity": "Medium",
+  "title": "recweb's wildcard socket makes 9090's closure depend entirely on firewalld staying alive"
+ },
+ {
+  "file": "10-network-firewall.md",
+  "id": "EMBER-NET-3",
+  "severity": "Medium",
+  "title": "9090 closure is only proven on fresh installs; the 1.1\u21921.2 update path (both modes) has no firewall assertion"
+ },
+ {
+  "file": "10-network-firewall.md",
+  "id": "EMBER-NET-4",
+  "severity": "Medium",
+  "title": "Effective sshd config is weaker than the marketed hardening: GSSAPI on, forwarding on, password auth with no key-only path"
+ },
+ {
+  "file": "10-network-firewall.md",
+  "id": "EMBER-NET-5",
+  "severity": "Low",
+  "title": "Public zone pre-opens mDNS (UDP 5353) on a server with no mDNS responder installed"
+ },
+ {
+  "file": "10-network-firewall.md",
+  "id": "EMBER-NET-6",
+  "severity": "Low",
+  "title": "chronyd always enabled, binds UDP 123, trusts DHCP NTP; live session runs it with no firewall at all"
+ },
+ {
+  "file": "10-network-firewall.md",
+  "id": "EMBER-NET-7",
+  "severity": "Low",
+  "title": "Network sysctl / NM / DNS / IPv6 posture is entirely inherited upstream default \u2014 nothing pinned, nothing tested"
+ },
+ {
+  "file": "10-network-firewall.md",
+  "id": "EMBER-NET-8",
+  "severity": "Low",
+  "title": "Docs/test drift around exactly this area: stale gate comment, SSH-login implication, shallow firewall checks"
+ },
+ {
+  "file": "11-web-console-recmcp.md",
+  "id": "EMBER-MCP-1",
+  "severity": "High",
+  "title": "The chat question is not a limit on root changes; person-facing texts say it is"
+ },
+ {
+  "file": "11-web-console-recmcp.md",
+  "id": "EMBER-MCP-2",
+  "severity": "Medium",
+  "title": "Recipe approval digests are dropped on the root-helper path (question\u2194execution TOCTOU)"
+ },
+ {
+  "file": "11-web-console-recmcp.md",
+  "id": "EMBER-WEB-1",
+  "severity": "Medium",
+  "title": "Shipped PAM faillock makes recweb sign-in a remote account-lockout oracle; README says locking never happens"
+ },
+ {
+  "file": "11-web-console-recmcp.md",
+  "id": "EMBER-WEB-2",
+  "severity": "Medium",
+  "title": "recweb has no installed-system exercise in the gate; the refusal/limits suite never runs on EmberOS"
+ },
+ {
+  "file": "11-web-console-recmcp.md",
+  "id": "EMBER-MCP-3",
+  "severity": "Low",
+  "title": "All users' root runs (args + output) are readable (and stoppable via recweb) across accounts"
+ },
+ {
+  "file": "11-web-console-recmcp.md",
+  "id": "EMBER-WEB-3",
+  "severity": "Low",
+  "title": "Sign-in refusal texts enumerate account existence/state"
+ },
+ {
+  "file": "11-web-console-recmcp.md",
+  "id": "EMBER-WEB-4",
+  "severity": "Low",
+  "title": "recweb.service ships with no sandboxing at all"
+ },
+ {
+  "file": "11-web-console-recmcp.md",
+  "id": "EMBER-WEB-5",
+  "severity": "Low",
+  "title": "Self-signed certificate trains click-through; no HSTS; SANs disclose host addressing"
+ },
+ {
+  "file": "11-web-console-recmcp.md",
+  "id": "EMBER-MCP-4",
+  "severity": "Low",
+  "title": "speculative \u2014 Service-limit checker does not inspect bind/mount unit properties or specifier/env paths"
+ },
+ {
+  "file": "11-web-console-recmcp.md",
+  "id": "EMBER-WEB-6",
+  "severity": "Low",
+  "title": "recweb launches `sudo` by bare name via PATH"
+ },
+ {
+  "file": "11-web-console-recmcp.md",
+  "id": "EMBER-MCP-5",
+  "severity": "Info",
+  "title": "Grants can last 10 years or until removed"
+ },
+ {
+  "file": "11-web-console-recmcp.md",
+  "id": "EMBER-DOC-1",
+  "severity": "Low",
+  "title": "Stale security decisions in REQUIREMENTS/gate comments contradict shipped behaviour"
+ },
+ {
+  "file": "11-web-console-recmcp.md",
+  "id": "EMBER-MCP-6",
+  "severity": "Info",
+  "title": "`recmcp connect` auto-executes discovered agent binaries and is triggered by any /usr/bin change"
+ },
+ {
+  "file": "12-recipe-supply-chain.md",
+  "id": "EMBER-RECIPE-1",
+  "severity": "High",
+  "title": "Unsigned recipe index is the sole trust root for catalog installs/updates"
+ },
+ {
+  "file": "12-recipe-supply-chain.md",
+  "id": "EMBER-RECIPE-2",
+  "severity": "High",
+  "title": "Ginux-run programs get port-only network: any IP on a granted port, no byte cap"
+ },
+ {
+  "file": "12-recipe-supply-chain.md",
+  "id": "EMBER-RECIPE-3",
+  "severity": "Medium",
+  "title": "RPM/APK signatures are never verified at install; SHA-256 pin is the only authenticity check"
+ },
+ {
+  "file": "12-recipe-supply-chain.md",
+  "id": "EMBER-RECIPE-4",
+  "severity": "Medium",
+  "title": "`recipe --system apply-release` performs no signature verification (trusts caller)"
+ },
+ {
+  "file": "12-recipe-supply-chain.md",
+  "id": "EMBER-RECIPE-5",
+  "severity": "Medium",
+  "title": "Builder prebuilt downloads are verified only against their own manifest; \"signed = exact\" is unenforced"
+ },
+ {
+  "file": "12-recipe-supply-chain.md",
+  "id": "EMBER-RECIPE-6",
+  "severity": "Medium",
+  "title": "No approval/digest or NEEDS-expansion gate by default in the CLI; `--approve` is opt-in and refused for `--system`"
+ },
+ {
+  "file": "12-recipe-supply-chain.md",
+  "id": "EMBER-RECIPE-7",
+  "severity": "Low",
+  "title": "Release limits falsely claim Landlock confines Recipe programs"
+ },
+ {
+  "file": "12-recipe-supply-chain.md",
+  "id": "EMBER-RECIPE-8",
+  "severity": "Low",
+  "title": "Sysusers creation permits explicit uid/gid 0 for new names and duplicate ids"
+ },
+ {
+  "file": "12-recipe-supply-chain.md",
+  "id": "EMBER-RECIPE-9",
+  "severity": "Low",
+  "title": "Effects-recipe read-only mount view silently falls back to the live root"
+ },
+ {
+  "file": "12-recipe-supply-chain.md",
+  "id": "EMBER-RECIPE-10",
+  "severity": "Low",
+  "title": "Mirror-fallback install scenario is not gated for EmberOS"
+ },
+ {
+  "file": "13-backup-restore.md",
+  "id": "EMBER-BACKUP-1",
+  "severity": "High",
+  "title": "No backup system ships: no wrapper, schedule, status or reminders \u2014 only raw restic"
+ },
+ {
+  "file": "13-backup-restore.md",
+  "id": "EMBER-BACKUP-2",
+  "severity": "High",
+  "title": "Documented headless mount steps fail on the default A/B install; no unmount step"
+ },
+ {
+  "file": "13-backup-restore.md",
+  "id": "EMBER-BACKUP-3",
+  "severity": "Medium",
+  "title": "Docs backup command backs up its own restore destination (`~/Restored`)"
+ },
+ {
+  "file": "13-backup-restore.md",
+  "id": "EMBER-BACKUP-4",
+  "severity": "Medium",
+  "title": "`restic check` as documented does not verify the data; after-reinstall flow omits mount/password"
+ },
+ {
+  "file": "13-backup-restore.md",
+  "id": "EMBER-BACKUP-5",
+  "severity": "Medium",
+  "title": "Automated coverage proves almost none of the documented user flow; no backup scenario exists"
+ },
+ {
+  "file": "13-backup-restore.md",
+  "id": "EMBER-BACKUP-6",
+  "severity": "Medium",
+  "title": "Backup covers only the caller\u2019s home; Ember-critical `/etc`/`/var` state has no documented backup path"
+ },
+ {
+  "file": "13-backup-restore.md",
+  "id": "EMBER-BACKUP-7",
+  "severity": "Medium",
+  "title": "Password handling forces interactive typing on every run; no strength, file, or second-key guidance"
+ },
+ {
+  "file": "13-backup-restore.md",
+  "id": "EMBER-BACKUP-8",
+  "severity": "Low",
+  "title": "SFTP/cloud claims exceed the shipped docs and default set"
+ },
+ {
+  "file": "13-backup-restore.md",
+  "id": "EMBER-BACKUP-9",
+  "severity": "Low",
+  "title": "Version pins are hand-moved with no cross-version or post-update repo test; glibc comment understates requirements"
+ },
+ {
+  "file": "13-backup-restore.md",
+  "id": "EMBER-BACKUP-10",
+  "severity": "Low",
+  "title": "Backup/update ordering traps on A/B; no \u201cfinish and unmount before updating\u201d guidance"
+ },
+ {
+  "file": "14-release-provenance.md",
+  "id": "EMBER-RELEASE-1",
+  "severity": "High",
+  "title": "`release publish` creates the GitHub release non-draft; it is public before assets and channel exist"
+ },
+ {
+  "file": "14-release-provenance.md",
+  "id": "EMBER-RELEASE-2",
+  "severity": "Medium",
+  "title": "Gate\u2192publish binding covers only the ISO SHA-256; the signed files systems actually fetch are not bound to the gate report"
+ },
+ {
+  "file": "14-release-provenance.md",
+  "id": "EMBER-RELEASE-3",
+  "severity": "Medium",
+  "title": "Weekly `sources-check` never checks EmberOS, and its only run ever failed"
+ },
+ {
+  "file": "14-release-provenance.md",
+  "id": "EMBER-RELEASE-4",
+  "severity": "Medium",
+  "title": "Published \"tested\" runs are labelled \"(A/B, desktop)\" for a headless server OS"
+ },
+ {
+  "file": "14-release-provenance.md",
+  "id": "EMBER-RELEASE-5",
+  "severity": "Medium",
+  "title": "Licence completeness is asserted unconditionally for RPM systems; user-facing copy overclaims"
+ },
+ {
+  "file": "14-release-provenance.md",
+  "id": "EMBER-RELEASE-6",
+  "severity": "Medium",
+  "title": "No byte-reproducibility for the ISO (or whole OS); busybox check fell back to the local store"
+ },
+ {
+  "file": "14-release-provenance.md",
+  "id": "EMBER-RELEASE-7",
+  "severity": "Low",
+  "title": "Release tags are unsigned, and the releases-repo tag names the wrong commit"
+ },
+ {
+  "file": "14-release-provenance.md",
+  "id": "EMBER-RELEASE-8",
+  "severity": "Low",
+  "title": "Publication infrastructure copy/settings still describe only LevitateOS + AcornOS"
+ },
+ {
+  "file": "14-release-provenance.md",
+  "id": "EMBER-RELEASE-9",
+  "severity": "Low",
+  "title": "Gate report is an unsigned local file; \"gate: pass\" glosses one cached cell and two skipped steps"
+ },
+ {
+  "file": "14-release-provenance.md",
+  "id": "EMBER-RELEASE-10",
+  "severity": "Low",
+  "title": "Provenance checks prove submodule SHAs exist somewhere, not that they are the pinned gitlinks; builder ignores untracked files"
+ },
+ {
+  "file": "14-release-provenance.md",
+  "id": "EMBER-RELEASE-11",
+  "severity": "Low",
+  "title": "Publish does not reject unexpected extra assets on the GitHub release"
+ },
+ {
+  "file": "14-release-provenance.md",
+  "id": "EMBER-RELEASE-12",
+  "severity": "Low",
+  "title": "`release.json` publishes an empty `base_manifest` placeholder; delta manifest silently absent"
+ },
+ {
+  "file": "14-release-provenance.md",
+  "id": "EMBER-RELEASE-13",
+  "severity": "Info",
+  "title": "Plain signing key: warning is ephemeral, no artefact records it"
+ },
+ {
+  "file": "14-release-provenance.md",
+  "id": "EMBER-RELEASE-14",
+  "severity": "Info",
+  "title": "Small integrity/copy inconsistencies"
+ },
+ {
+  "file": "15-gate-test-coverage.md",
+  "id": "EMBER-GATE-1",
+  "severity": "High",
+  "title": "Security-baseline checks in the installed-boot script are conditional and grep-only; a pass cannot show which ran"
+ },
+ {
+  "file": "15-gate-test-coverage.md",
+  "id": "EMBER-GATE-2",
+  "severity": "High",
+  "title": "No end-to-end SSH login to an *installed* EmberOS is ever tested"
+ },
+ {
+  "file": "15-gate-test-coverage.md",
+  "id": "EMBER-GATE-3",
+  "severity": "Medium",
+  "title": "Updated systems' security and server posture is never verified; the gate cannot see the known audit/lockdown downgrade"
+ },
+ {
+  "file": "15-gate-test-coverage.md",
+  "id": "EMBER-GATE-4",
+  "severity": "Medium",
+  "title": "ESP/firmware scenarios exist but are excluded from the release gate"
+ },
+ {
+  "file": "15-gate-test-coverage.md",
+  "id": "EMBER-GATE-5",
+  "severity": "Medium",
+  "title": "No power-loss-during-update, disk-full, or mid-update network-failure cells"
+ },
+ {
+  "file": "15-gate-test-coverage.md",
+  "id": "EMBER-GATE-6",
+  "severity": "Medium",
+  "title": "`cached` counts as pass at publish time, and publish revalidates only the report's shape"
+ },
+ {
+  "file": "15-gate-test-coverage.md",
+  "id": "EMBER-GATE-7",
+  "severity": "Medium",
+  "title": "recmcp coverage on Ember is one mutable-mode cell; the A/B agent path and agent events are untested there"
+ },
+ {
+  "file": "15-gate-test-coverage.md",
+  "id": "EMBER-GATE-8",
+  "severity": "Medium",
+  "title": "Backup and web-console claims outrun their tests"
+ },
+ {
+  "file": "15-gate-test-coverage.md",
+  "id": "EMBER-GATE-9",
+  "severity": "Medium",
+  "title": "`--allow-missing-hardware` is mechanically narrow but effectively waives VM-testable behaviour, not just hardware"
+ },
+ {
+  "file": "15-gate-test-coverage.md",
+  "id": "EMBER-GATE-10",
+  "severity": "Medium",
+  "title": "Update cells prove the mechanism with a throwaway key and revocation-check skipped; the from-serial set is dynamic and unasserted"
+ },
+ {
+  "file": "15-gate-test-coverage.md",
+  "id": "EMBER-GATE-11",
+  "severity": "Low",
+  "title": "Pass evidence can silently contain sub-checks that \"did not run\""
+ },
+ {
+  "file": "15-gate-test-coverage.md",
+  "id": "EMBER-GATE-12",
+  "severity": "Low",
+  "title": "The published-level gate runs after publishing and is not a publish precondition; the full evidence trail is local and prunable"
+ },
+ {
+  "file": "16-docs-claims.md",
+  "id": "EMBER-DOCS-1",
+  "severity": "High",
+  "title": "\"First production release\" label is unqualified where it is repeated"
+ },
+ {
+  "file": "16-docs-claims.md",
+  "id": "EMBER-DOCS-2",
+  "severity": "High",
+  "title": "Plain-text release signing key is absent from the public limits"
+ },
+ {
+  "file": "16-docs-claims.md",
+  "id": "EMBER-DOCS-3",
+  "severity": "Medium",
+  "title": "Updating page and agent page still say EmberOS updates / recmcp are untested"
+ },
+ {
+  "file": "16-docs-claims.md",
+  "id": "EMBER-DOCS-4",
+  "severity": "Medium",
+  "title": "Boot-option migration after update is only in the release notes, not the Updating guide"
+ },
+ {
+  "file": "16-docs-claims.md",
+  "id": "EMBER-DOCS-5",
+  "severity": "Medium",
+  "title": "Privacy page is inaccurate for EmberOS in four places"
+ },
+ {
+  "file": "16-docs-claims.md",
+  "id": "EMBER-DOCS-6",
+  "severity": "Medium",
+  "title": "Channel-help URL sends EmberOS users to the LevitateOS verification page"
+ },
+ {
+  "file": "16-docs-claims.md",
+  "id": "EMBER-DOCS-7",
+  "severity": "Medium",
+  "title": "Disk encryption and unprotected boot files are undisclosed for EmberOS"
+ },
+ {
+  "file": "16-docs-claims.md",
+  "id": "EMBER-DOCS-8",
+  "severity": "Low",
+  "title": "\"What was tested\" does not contain the runs behind the headline claims"
+ },
+ {
+  "file": "16-docs-claims.md",
+  "id": "EMBER-DOCS-9",
+  "severity": "Medium",
+  "title": "\"Open 9090 on a trusted network\" firewall instructions do not bind anything to the trusted zone"
+ },
+ {
+  "file": "16-docs-claims.md",
+  "id": "EMBER-DOCS-10",
+  "severity": "Low",
+  "title": "Server-group lists and support-policy supply-chain claim omit `backup` (and its Fedora origin)"
+ },
+ {
+  "file": "16-docs-claims.md",
+  "id": "EMBER-DOCS-11",
+  "severity": "Low",
+  "title": "Troubleshooting Secure-Boot answer describes a signed-release path EmberOS 1.2 does not have"
+ },
+ {
+  "file": "16-docs-claims.md",
+  "id": "EMBER-DOCS-12",
+  "severity": "Low",
+  "title": "Backup docs never say no schedule is installed"
+ },
+ {
+  "file": "17-rootfs-os-contract.md",
+  "id": "EMBER-ROOTFS-1",
+  "severity": "Medium",
+  "title": "No polkit daemon anywhere, while polkit-mediated admin tools and policies ship"
+ },
+ {
+  "file": "17-rootfs-os-contract.md",
+  "id": "EMBER-ROOTFS-2",
+  "severity": "Low",
+  "title": "dracut ships in full although the builder asserts \"there is no dracut\""
+ },
+ {
+  "file": "17-rootfs-os-contract.md",
+  "id": "EMBER-ROOTFS-3",
+  "severity": "Low",
+  "title": "Build-tooling dotfiles ship at `/` in the EROFS and base.tar, and are copied to installed roots"
+ },
+ {
+  "file": "17-rootfs-os-contract.md",
+  "id": "EMBER-ROOTFS-4",
+  "severity": "Low",
+  "title": "Hand-replicated systemd presets silently drop upstream-preset units, undocumented"
+ },
+ {
+  "file": "17-rootfs-os-contract.md",
+  "id": "EMBER-ROOTFS-5",
+  "severity": "Low",
+  "title": "`/etc/system-release` (and `redhat-release`) declared provided-elsewhere but never written"
+ },
+ {
+  "file": "17-rootfs-os-contract.md",
+  "id": "EMBER-ROOTFS-6",
+  "severity": "Low",
+  "title": "Shipped sudoers is C sudo's file, but the binary is sudo-rs; wheel rule duplicated"
+ },
+ {
+  "file": "17-rootfs-os-contract.md",
+  "id": "EMBER-ROOTFS-7",
+  "severity": "Low",
+  "title": "Cross-distro residue: Fedora/RPMFusion/Valve keys and dnf configs ship with no dnf/rpm binary"
+ },
+ {
+  "file": "17-rootfs-os-contract.md",
+  "id": "EMBER-ROOTFS-8",
+  "severity": "Info",
+  "title": "Vestigial `systemd-oom` account with no oomd; smartd disabled with mail alerts to no MTA"
+ },
+ {
+  "file": "17-rootfs-os-contract.md",
+  "id": "EMBER-ROOTFS-9",
+  "severity": "Info",
+  "title": "chrony keeps Rocky's unauthenticated pool; the Fedora-pool rewrite does not apply"
+ },
+ {
+  "file": "18-crypto-keys-secrets.md",
+  "id": "EMBER-CRYPTO-1",
+  "severity": "Critical",
+  "title": "One clear-text release key signs the production release; no root key, no revocation"
+ },
+ {
+  "file": "18-crypto-keys-secrets.md",
+  "id": "EMBER-CRYPTO-2",
+  "severity": "High",
+  "title": "Shipped kernel's module-signing private key is retained on the build machine after publish"
+ },
+ {
+  "file": "18-crypto-keys-secrets.md",
+  "id": "EMBER-CRYPTO-3",
+  "severity": "High",
+  "title": "Default disk encryption is defeated by ESP tampering; Ember notes omit encryption and this limit"
+ },
+ {
+  "file": "18-crypto-keys-secrets.md",
+  "id": "EMBER-CRYPTO-4",
+  "severity": "Medium",
+  "title": "LUKS disk.key is never rotated; passphrase rotation does not revoke it"
+ },
+ {
+  "file": "18-crypto-keys-secrets.md",
+  "id": "EMBER-CRYPTO-5",
+  "severity": "Medium",
+  "title": "Installer-set passwords have no quality/length enforcement; initial hashes are sha512crypt"
+ },
+ {
+  "file": "18-crypto-keys-secrets.md",
+  "id": "EMBER-CRYPTO-6",
+  "severity": "Medium",
+  "title": "Signed-module/boot hardening is soft-fail and absent on updated systems"
+ },
+ {
+  "file": "18-crypto-keys-secrets.md",
+  "id": "EMBER-CRYPTO-7",
+  "severity": "Low",
+  "title": "recpart writes secret files world-readable before chmod"
+ },
+ {
+  "file": "18-crypto-keys-secrets.md",
+  "id": "EMBER-CRYPTO-8",
+  "severity": "Low",
+  "title": "\"revocations: checked\" is reported on bases where revocation cannot apply"
+ },
+ {
+  "file": "18-crypto-keys-secrets.md",
+  "id": "EMBER-CRYPTO-9",
+  "severity": "Low",
+  "title": "Channel freshness is warn-only and renewal is a manual 45-day signer run"
+ },
+ {
+  "file": "18-crypto-keys-secrets.md",
+  "id": "EMBER-CRYPTO-10",
+  "severity": "Low",
+  "title": "Future age-encrypted keys may use a 12-character passphrase"
+ },
+ {
+  "file": "18-crypto-keys-secrets.md",
+  "id": "EMBER-CRYPTO-11",
+  "severity": "Low",
+  "title": "Cloning an installed disk silently duplicates machine identity and host keys"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-1",
+  "severity": "High",
+  "title": "Whole classes of server storage controllers (and all SAN boot) are not in the kernel at all"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-2",
+  "severity": "Medium",
+  "title": "Hardware records are missing (disclosed), and the gate that was waived would not prove much anyway"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-3",
+  "severity": "Medium",
+  "title": "The Ember hardware checklist and collector do not cover the server platform"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-4",
+  "severity": "Medium",
+  "title": "Root on software RAID or LVM cannot boot: the installed initramfs has no md/LVM assembly"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-5",
+  "severity": "Medium",
+  "title": "No BMC/IPMI userspace: kernel modules exist, nothing can talk to the BMC"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-6",
+  "severity": "Medium",
+  "title": "No automatic hang recovery: hardware watchdog never armed, lockup detectors do not panic"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-7",
+  "severity": "Medium",
+  "title": "Intel ECC is unreported: no Intel EDAC driver in the shipped kernel, no RAS userspace"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-8",
+  "severity": "Medium",
+  "title": "Every gate cell runs one virtio device profile; the server-relevant paths are never exercised, even in a VM"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-9",
+  "severity": "Medium",
+  "title": "LUKS is preselected for a headless server, with no TPM or network unlock to survive a reboot"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-10",
+  "severity": "Medium",
+  "title": "Secure Boot off (accurately disclosed) still means a default-configured server will not boot, and there is no signed path"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-11",
+  "severity": "Low",
+  "title": "PCIe error reporting, SR-IOV and NIC teaming are off in the shipped kernel"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-12",
+  "severity": "Low",
+  "title": "Suspend remains enabled on the server; only hibernation is turned off"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-13",
+  "severity": "Low",
+  "title": "Crash capture is impossible: kexec is disabled at boot and no crashkernel/kdump payload exists"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-14",
+  "severity": "Low",
+  "title": "Serial console is hard-coded to ttyS0 @ 115200; other BMC SOL ports get nothing"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-15",
+  "severity": "Low",
+  "title": "Kernel is capped at 256 CPUs; high-core-count servers are silently truncated"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-16",
+  "severity": "Low",
+  "title": "Microcode reaches the machine only inside a full release, and Broadwell-EP/EX is excluded entirely"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-17",
+  "severity": "Low",
+  "title": "Server dataplane tooling gaps: no nvme-cli, no fwupd route, no sensor readers"
+ },
+ {
+  "file": "19-hardware-firmware.md",
+  "id": "EMBER-HW-18",
+  "severity": "Info",
+  "title": "\"Server-only configuration\" is overstated: the full desktop/laptop driver stack ships"
+ },
+ {
+  "file": "20-redteam-chains.md",
+  "id": "EMBER-CHAIN-1",
+  "severity": "High",
+  "title": "Release-key compromise \u2192 signed hostile update \u2192 irrevocable fleet-wide root"
+ },
+ {
+  "file": "20-redteam-chains.md",
+  "id": "EMBER-CHAIN-2",
+  "severity": "High",
+  "title": "Malicious/compromised Recipe (index, Ginux build, or payload) \u2192 exfiltration + persistence that survives A/B rollback"
+ },
+ {
+  "file": "20-redteam-chains.md",
+  "id": "EMBER-CHAIN-3",
+  "severity": "High",
+  "title": "Compromised/low-trust process as the agent user \u2192 recmcp root helper \u2192 persistent root (agent-with-root abuse)"
+ },
+ {
+  "file": "20-redteam-chains.md",
+  "id": "EMBER-CHAIN-4",
+  "severity": "High",
+  "title": "Network \u2192 admin root (or permanent admin lockout): recweb/SSH password surface behind one firewall"
+ },
+ {
+  "file": "20-redteam-chains.md",
+  "id": "EMBER-CHAIN-5",
+  "severity": "High",
+  "title": "ESP write access (physical or any root/code-exec foothold) \u2192 fake LUKS prompt \u2192 passphrase + disk.key \u2192 permanent data compromise"
+ },
+ {
+  "file": "20-redteam-chains.md",
+  "id": "EMBER-CHAIN-6",
+  "severity": "High",
+  "title": "Power loss / disk-full / bad kernel \u2192 bricked or silently downgraded server (A/B windows + mutable no-trial)"
+ },
+ {
+  "file": "20-redteam-chains.md",
+  "id": "EMBER-CHAIN-7",
+  "severity": "Medium",
+  "title": "Local unprivileged user/service compromise \u2192 root: unrestricted kernel surface, no MAC, passwordless guards"
+ },
+ {
+  "file": "20-redteam-chains.md",
+  "id": "EMBER-CHAIN-8",
+  "severity": "Medium",
+  "title": "DoS & evidence destruction: audit flood/rotate/suspend, disk fill, hung-server with no watchdog/BMC recovery"
+ },
+ {
+  "file": "20-redteam-chains.md",
+  "id": "EMBER-CHAIN-9",
+  "severity": "Medium",
+  "title": "Backup compromise \u2192 unrecoverable server: no schedule, broken headless mount, unverified checks, home-only scope"
+ },
+ {
+  "file": "20-redteam-chains.md",
+  "id": "EMBER-CHAIN-10",
+  "severity": "Medium",
+  "title": "Admin-recovery deadlock: encrypted headless server, no TPM/network unlock, no header backup, recovery paths that fight each other"
+ }
+]
