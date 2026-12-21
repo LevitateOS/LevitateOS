@@ -127,6 +127,11 @@ true` in the signed manifest; the release notes must then say so). The
   never refuses, when the channel is expired, older than one it saw before,
   dated after its own clock, or has no dates: someone may be hiding newer
   releases from it. `release.json` itself has no `channel` object.
+- `stable.json` may also carry `app_updates`, inside the same signed bytes: a newer
+  recipe and pins for Firefox, for the release the file names and no other (section 8,
+  item 7; the fields are in section 10). `cargo xtask release app-update <distro>
+  firefox` publishes one, `release refresh` keeps it, and the next release drops it.
+  `release.json` never has it, and a recupdate from before it ignores it.
 - Withdrawn keys: `channels/revoked.json` (+ `.sig`), `{"kind": "revoked", "schema": 1,
   "serial": N, "date": "YYYY-MM-DD", "revoked": [{"name", "key", "reason"}]}`,
   signed by a root key. The `kind` field separates the list from a release manifest: a
@@ -285,7 +290,8 @@ Recipe, Recdirstat and the recab app each get a "Check for updates" button.
 The button calls `recupdate check` and shows the same answer the system
 updater would. The apps are part of the release (`rec-apps` is a group recipe),
 so a newer app arrives with the release that carries it, through (a) or (b).
-There is no separate app updater.
+There is no separate app updater. Firefox alone can also change between releases
+(section 8, item 7); `recipe --system update firefox` or the Recipe app installs that.
 
 On other distributions, where Recipe is installed standalone
 (`docs/recipe-standalone-release.md`), the same button reads a channel file for
@@ -310,7 +316,7 @@ Recipe alone and Recipe replaces its own files.
 4. **Checking: on the button, and once a day with a notice and nothing more.**
 5. **The signing key is one Ed25519 key in a file on the owner's machine.**
 6. **App buttons show the system release** that carries the newer app. Apps
-   are not published or updated on their own.
+   are not published or updated on their own (Firefox is the one exception, item 7).
 7. **System groups change only with a release.** Each release carries its own
    copy of the recipes pinned to its package snapshot or making up the system
    (every package group for its OS, apps such as konsole included, every other
@@ -319,6 +325,16 @@ Recipe alone and Recipe replaces its own files.
    that copy: to install a group later, and to decide that nothing newer is
    offered between releases. The public catalog never updates a system group
    on an installed system. Apps and tools keep updating from the catalog.
+
+   *Amended by the owner on 2026-12-21:* Firefox, and only Firefox, may also change
+   between releases, through an update signed with the release key, because Mozilla
+   ships about every two weeks and our releases are monthly. The update is part of the
+   signed channel file, so it has the release's checks (signature, withdrawn keys,
+   serial, OS) and adds its own: the names recupdate and Recipe accept are a list in
+   their code (`firefox`), it counts only for the release the channel names, and its
+   number never goes down. Everything it needs still comes from the installed release.
+   The daily check downloads its recipe (a few KiB) and shows a notice. The browser
+   itself is downloaded and installed only when the person, or their agent, asks.
 
 ## 9. Order of work
 
@@ -344,11 +360,20 @@ Files:
 | Channel pointer | `https://raw.githubusercontent.com/LevitateOS/releases/main/channels/<os>/stable.json` and `.sig` |
 | Fetched release | `/var/cache/recupdate/<serial>/` holding `release.json`, `release.json.sig`, `base.tar.zst`, `boot.tar.zst`, `recipes.tar.zst` |
 | Last daily check | `/var/lib/recupdate/available.json` (world-readable; the answer of the last `check`) |
+| Signed app updates kept for a release | `/var/lib/recupdate/app-updates/<serial>/`: `firefox.rhai`, `firefox.pins` and `update.json` (`{"schema":1,"os","serial","number","signer","apps":[{"name","app_version","version","date","notes","files":{NAME: SHA-256}}]}`). Folders 0755, files 0644, all root's; Recipe reads nothing there that anyone else could have written |
 | The release's group recipes | `/usr/lib/recipe/system-recipes/<name>.rhai` (base files; the same recipes as `recipes.tar.zst`). `/usr/lib/recipe/release-recipes/`, their place in 1.0, is an empty folder in every later release (section 6, "Updating from 1.0 takes two steps") |
 
 Manifest additions to section 2: `"schema": 1`, and `recipes` is an archive
 like the others: `{ "url", "sha256", "size", "revision" }`. It holds the group
 recipes of this release.
+
+Channel file only, optional, at most 64 KiB with the rest of the file:
+`"app_updates": {"number": N, "apps": [{"name": "firefox", "app_version": "162.0.2",
+"date": "YYYY-MM-DD", "notes": "<advisory URL, or empty>", "files": [{"path":
+"firefox.rhai", "text": "..."}, {"path": "firefox.pins", "text": "..."}]}]}`.
+`number` only goes up for one OS and serial. Exactly those two files, each once, at
+most 32 KiB. An app of another name is left out and reported; any other fault refuses
+the whole set, and what a computer kept before stays.
 
 Signatures: Ed25519 over the exact bytes of the file. A `.sig` file is one or
 more lines, each a 64-byte signature in base64. 1.0 systems read only the
@@ -382,7 +407,12 @@ it; `fetch-parts --from` and a resumed `apply` use only the lists on disk. A
   "channel":{"issued":"<RFC 3339>","expires":"<RFC 3339>","signer":"2026-11",
   "stale":null | {"reason":"<text>","since":"<RFC 3339>"|null,"message":"<text for the user>"}},
   "revocations":"checked" | "unchecked",
-  "revocation_list":{"date":"<date of the newest list known>","notes":["<ignored list or entry>"]}}`. `interrupted` names a release whose `apply`
+  "revocation_list":{"date":"<date of the newest list known>","notes":["<ignored list or entry>"]},
+  "app_updates":[{"name":"firefox","app_version":"162.0.2","date":"2026-12-21","notes":"<url>","stored":true}],
+  "app_update_notes":["<refused or ignored>"]}`. `app_updates` lists the signed app updates for the
+  installed release that are newer than the program this computer has (on A/B in either root), and
+  not a program that is not installed; `stored` is false until root has kept it (`notice` or
+  `app-updates`). `interrupted` names a release whose `apply`
   on a mutable install did not finish; running `apply` again finishes it. `available` with the
   installed serial is the installed release itself, only partly installed, and `unfinished` names its
   programs that still have to be updated (`[]` for a newer release; a recupdate before 1.1 writes no such
@@ -407,9 +437,15 @@ it; `fetch-parts --from` and a resumed `apply` use only the lists on disk. A
   writes a report with `"channel":{"error":"<text>"}`; when the network or the
   server is down, it keeps the last report, sets its `automatic` again and adds
   `"attempted_at"`.
+- `recupdate app-updates [--json]`: root. Checks now and keeps the channel's app updates for
+  the installed release, as `notice` does every day. It installs nothing. A set with a lower
+  number than the kept one, or the same number and other content, is refused with a non-zero
+  exit. A channel that is refused, out of reach or without `app_updates` leaves what is kept.
+  A set whose signer is withdrawn is dropped.
 - `recupdate notify-user`: run at session start for each user: reads
   `available.json` and sends one desktop notification per new serial, one for a
-  partly installed release, and one per new channel error or stale reason.
+  partly installed release, one per new app version kept for this release, and one per
+  new channel error or stale reason.
 - `recupdate apply [--json]`: root, mutable installs only (refuses on A/B and
   names `recab update`): fetch if needed, then Recipe applies the release to
   `/`, then the new kernel becomes the default boot entry and the previous one
@@ -436,7 +472,14 @@ signature (the callers above did, and the folder is root-owned). A serial that i
 not newer is refused, unless it is the installed one and not complete, or
 `--reinstall` is given. `recipe --system [--root DIR] release-state --json` says
 which: `{"schema_version":1,"root":"/","os":"levitateos","version":"1.1","serial":2,
-"unfinished":["desktop-libs"],"complete":false}`.
+"unfinished":["desktop-libs"],"complete":false,"apps":{"firefox":"2026.12.19"}}`. `apps`
+has the recipe versions of the programs an app update may change; recupdate compares with them.
+
+For the names an app update may carry, Recipe takes the recipe kept for the target root's own
+serial before that root's `system-recipes`; what it needs still comes from the release. An app
+update, kept or installed, never makes a release incomplete. A newer release's `apply-release`
+installs that release's Firefox, and applying the same serial again leaves an installed app
+update as it is.
 
 JSON lines, the same for `recupdate fetch|apply --json` and
 `recab update --json`, one object per line on stdout:

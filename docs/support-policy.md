@@ -21,7 +21,8 @@ These are targets, not promises. This is a small project, and an urgent release 
 - **Urgent: a release within 7 days of the upstream fix.** This covers a flaw in anything we ship that is on the CISA list of known exploited vulnerabilities, that Fedora rates Critical, or the equivalent severity from Alpine or Rocky Linux, a kernel line that reached end of life, and a base past its support end.
 - **Everything else: the next monthly release**, at most about four weeks away. Routine Firefox, OpenSSL, curl and glibc advisories are in this group.
 - **Catalog recipes** (the programs you install through Recipe, which are not part of an OS release) reach you through the recipe catalog: an urgent catalog fix is refreshed in the recipes repository within 7 days, and other refreshes go in with a monthly sweep.
-- Firefox, the kernel and OpenSSL have no fast path of their own. Firefox's own updater is off by policy and the base is replaced only by a signed release, so the release is the security channel for everything the system ships.
+- The kernel and OpenSSL have no fast path of their own: the base is replaced only by a signed release, so the release is their security channel, as for nearly everything the system ships.
+- **Firefox has a path of its own (decided 2026-12-21), from the next release of LevitateOS and AcornOS on.** Firefox's own updater stays off by policy. Between two releases we can publish a newer Firefox as an update signed with the release key. The daily check finds it and shows a notice, and `recipe --system update firefox` or the Recipe app installs it; nothing is downloaded or installed until you ask. The build is the one Fedora or Alpine signed, so it comes only after they have built it. The targets above do not change, and we promise no number of days for it. Systems on today's releases do not have this path: they get a newer Firefox with the next release.
 
 ## Support period of a release line
 

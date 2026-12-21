@@ -87,7 +87,7 @@ fn libc_of(backend: PackageBackend) -> &'static str {
 #[derive(Clone, Debug)]
 pub(super) struct Row {
     pub(super) name: String,
-    nv: String,
+    pub(super) nv: String,
     pub(super) url: String,
     pub(super) sha256: String,
 }
@@ -1453,6 +1453,50 @@ pub(super) fn read_rows(path: &Path) -> Result<Vec<Row>> {
         bail!("{} lists no packages", path.display());
     }
     Ok(rows)
+}
+
+/// The lock rows a system with `group` installed holds for certain: the base's, and those of
+/// `group` and the groups it depends on. What another group owns may not be there.
+pub(super) fn rows_with(
+    root: &Path,
+    bundle: &distro_contract::Variant,
+    distro: &Distro,
+    group: &str,
+) -> Result<Vec<Row>> {
+    let backend = bundle.contract.profile.packages;
+    let libc = libc_of(backend);
+    let upstream = bundle.contract.sources.rootfs_source.base.upstream(backend);
+    let recipes = root.join("recipes");
+    let groups = read_groups(&recipes, backend, libc, upstream, &bundle.contract.identity.os_id)?;
+    let present: BTreeMap<&str, &Group> = groups.iter().map(|g| (g.name.as_str(), g)).collect();
+    if !present.contains_key(group) {
+        bail!("{} has no group recipe {group} for {}", recipes.display(), distro.id());
+    }
+    let mut there = transitive_deps(&present, group);
+    there.insert(group);
+    let (mut mine, mut elsewhere) = (BTreeSet::new(), BTreeSet::new());
+    for g in &groups {
+        let Ok(text) = fs::read_to_string(g.path.with_extension("pins")) else { continue };
+        let owned = if there.contains(g.name.as_str()) { &mut mine } else { &mut elsewhere };
+        owned.extend(pin_lines(&text, libc).iter().filter_map(|l| l.split(' ').next()).map(str::to_owned));
+    }
+    let mut rows = read_rows(&base::lock_path(root, distro, backend, Layer::Base))?;
+    rows.retain(|r| !elsewhere.contains(&r.name));
+    let desktop = read_rows(&base::lock_path(root, distro, backend, Layer::Desktop))?;
+    rows.extend(desktop.into_iter().filter(|r| mine.contains(&r.name)));
+    Ok(rows)
+}
+
+/// The lines of a C library's section of a pins file.
+fn pin_lines(text: &str, libc: &str) -> Vec<String> {
+    let mut written = read_written(text);
+    let body = written.sections.remove(section_header(libc)).unwrap_or_default();
+    body.lines().map(str::to_owned).collect()
+}
+
+/// The line `NAME SHA256 BYTES VAR URL LICENCE` that pins `package` for a backend.
+pub(super) fn pin_line(text: &str, backend: PackageBackend, package: &str) -> Option<String> {
+    pin_lines(text, libc_of(backend)).into_iter().find(|l| l.split(' ').next() == Some(package))
 }
 
 fn locked_on(path: &Path) -> Result<String> {

@@ -16,6 +16,8 @@ use super::{Ctx, SIGNING_FLAGS, SIGNING_VALUED, flag, option, options_all, step}
 const NOTES_ONLY: &str = "--notes-only";
 /// The override that records why security reporting is not ready.
 const NO_SECURITY_CHECK: &str = "--no-security-contact-check";
+/// Publish a release whose app is older than the signed update of it that systems have now.
+const ALLOW_OLDER_APPS: &str = "--allow-older-apps";
 /// `SECURITY.md` sends reporters here for both OSes.
 const SECURITY_REPO: &str = "LevitateOS/LevitateOS";
 /// The site's RFC 9116 file, which the release body's reporters rely on.
@@ -146,6 +148,7 @@ pub fn run(args: &[String]) -> Result<()> {
         "--allow-unpushed",
         "--allow-serial-gap",
         "--skip-mirror-check",
+        ALLOW_OLDER_APPS,
         NOTES_ONLY,
         distro_builder::release_media::ALLOW_FLAG,
     ];
@@ -275,6 +278,14 @@ pub fn run(args: &[String]) -> Result<()> {
             Ok(current)
         })(),
     );
+
+    // A new release drops the channel's app updates, so it must not take the app back.
+    if let Some(c) = &current {
+        step(
+            "app updates",
+            super::app_update::publish_gate(&root, &distro, &c.manifest, &ctx.dir, flag(&options, ALLOW_OLDER_APPS)),
+        );
+    }
 
     let security_override = step("security", security_gate(&root, &options));
     let release_body = step("notes", body(&root, &distro, &options, &ctx, &manifest, security_override.as_deref()));
@@ -651,6 +662,14 @@ pub fn push_channel(os: &str, stable: &Path, message: &str, serial: u64) -> Resu
         && let Some(old) = old["serial"].as_u64()
     {
         ensure!(old <= serial, "the channel moved to serial {old} meanwhile, higher than {serial}; serials only go up");
+        // An app update pushed since this run read the channel must not be lost.
+        let ours: Value = serde_json::from_slice(&fs::read(stable)?)?;
+        let number = |channel: &Value| channel["app_updates"]["number"].as_u64().unwrap_or(0);
+        let there = serde_json::from_str::<Value>(&text).map(|channel| number(&channel)).unwrap_or(0);
+        ensure!(
+            old != serial || there <= number(&ours),
+            "the channel moved to app updates number {there} meanwhile; run the command again"
+        );
     }
     fs::create_dir_all(&folder)?;
     fs::copy(stable, &target)?;

@@ -3,7 +3,7 @@ use anyhow::{Result, bail};
 pub fn run(args: Vec<String>) -> Result<()> {
     match args.first().map(String::as_str) {
         Some("recipe") => super::recipe_release::run(args[1..].to_vec()),
-        Some("publish" | "refresh" | "status" | "resign" | "revoke" | "site" | "sources" | "sources-check" | "withdraw") => super::release::run(&args),
+        Some("publish" | "refresh" | "app-update" | "status" | "resign" | "revoke" | "site" | "sources" | "sources-check" | "withdraw") => super::release::run(&args),
         None | Some("--help" | "-h") => {
             println!(
                 "Usage: cargo xtask release recipe [ARGS]...\n\n`release recipe --help` lists its arguments.\n\n{}",
@@ -12,7 +12,7 @@ pub fn run(args: Vec<String>) -> Result<()> {
             Ok(())
         }
         Some(other) => bail!(
-            "unknown release command '{other}'; the release commands are recipe, publish, refresh, status, resign, revoke, site, sources, sources-check and withdraw"
+            "unknown release command '{other}'; the release commands are recipe, publish, refresh, app-update, status, resign, revoke, site, sources, sources-check and withdraw"
         ),
     }
 }

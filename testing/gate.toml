@@ -80,8 +80,11 @@ cells = [
   { scenario = "ab-unhealthy-other",    mode = "ab" },
   { scenario = "ab-lock",               mode = "ab" },
   { scenario = "group-mirror-fallback", mode = "ab",      distro = ["levitate", "acorn"] },
+  # A signed update to Firefox between releases. EmberOS has no Firefox.
+  { scenario = "app-update",            mode = "ab",      distro = ["levitate", "acorn"] },
   { scenario = "machine-state-mutable", mode = "mutable" },
   { scenario = "mutable-update",        mode = "mutable" },
+  { scenario = "app-update",            mode = "mutable", distro = ["levitate", "acorn"] },
   { scenario = "update",                mode = "mutable", distro = ["ember"] },
   { scenario = "interrupted-change",    mode = "mutable" },
   # ESP safety on a fresh EmberOS install (no network needed; the base has no

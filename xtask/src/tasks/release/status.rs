@@ -24,11 +24,12 @@ fn oses(root: &Path, which: Option<&str>) -> Result<Vec<String>> {
     }
 }
 
-/// The current channel without its `channel` object: the release's own manifest.
-fn without_channel(manifest: &Value) -> Value {
-    let mut copy = manifest.clone();
+/// The current channel without what only a channel carries: the release's own manifest.
+pub(super) fn release_manifest(channel: &Value) -> Value {
+    let mut copy = channel.clone();
     if let Some(object) = copy.as_object_mut() {
         object.remove("channel");
+        object.remove("app_updates");
     }
     copy
 }
@@ -41,25 +42,40 @@ fn release_asset(os: &str, serial: u64) -> Result<Value> {
 }
 
 /// One OS's channel, checked before it is re-signed.
-struct Refresh {
-    os: String,
-    current: Current,
+pub(super) struct Refresh {
+    pub os: String,
+    pub current: Current,
     trusted_now: Vec<PubKey>,
     own: Vec<PubKey>,
-    file: PathBuf,
+    pub file: PathBuf,
 }
 
-fn check_current(root: &Path, os: &str, folder: &Path) -> Result<Refresh> {
+pub(super) fn check_current(root: &Path, os: &str, folder: &Path) -> Result<Refresh> {
     let current = publish::current_channel(os)?
         .with_context(|| format!("{} has no channel for {os}; `release publish` makes the first one", remote::REPO))?;
     let trusted_now = publish::current_trust(root, &current)?;
     let serial = current.serial();
     let asset = release_asset(os, serial)?;
     ensure!(
-        without_channel(&current.manifest) == without_channel(&asset),
-        "channels/{os}/stable.json differs from the release.json of {os}-{serial} in more than its `channel` object; \
+        release_manifest(&current.manifest) == release_manifest(&asset),
+        "channels/{os}/stable.json differs from the release.json of {os}-{serial} in more than `channel` and `app_updates`; \
          refresh only re-signs a channel that points at a published release (look at both before going on)"
     );
+    // The release's asset says nothing about its app updates, so only a signature by a key of this
+    // tree that is not withdrawn vouches for them. current_revoked is a network read: ask only here.
+    if current.manifest.get("app_updates").is_some() {
+        let committed = keys::committed(root)?;
+        let revoked = publish::current_revoked(root)?;
+        let trusted = keys::signers(&committed, &current.bytes, &current.sig)
+            .into_iter()
+            .any(|key| !revoked.iter().any(|r| r.raw == key.raw));
+        ensure!(
+            trusted,
+            "channels/{os}/stable.json carries app updates and no key of {} that is still trusted signed it; \
+             find out who wrote them. The next `release publish` drops them",
+            keys::KEYS_DIR
+        );
+    }
     let own = keys::from_manifest(&current.manifest)?;
     // A release from before `keys` was recorded (1.0): its systems trust what verifies its channel.
     let own = if own.is_empty() { trusted_now.clone() } else { own };
@@ -95,19 +111,9 @@ pub fn refresh(args: &[String]) -> Result<()> {
             (|| {
                 super::check_sums(dir)?;
                 for r in &checked {
-                    let bytes = fs::read(&r.file)?;
-                    let prepared: Value = serde_json::from_slice(&bytes)?;
-                    let channel = prepared["channel"].clone();
-                    let issued = channel["issued"].as_str().and_then(time::parse).context("no channel.issued")?;
-                    ensure!(
-                        time::now() - issued <= super::PREPARED_MAX_AGE_DAYS * time::DAY,
-                        "the prepared {} channel was issued more than {} days ago; prepare and sign again",
-                        r.os,
-                        super::PREPARED_MAX_AGE_DAYS
-                    );
-                    let fresh = super::manifest_bytes(&super::channel_copy(&without_channel(&r.current.manifest), &channel)?)?;
+                    let (bytes, prepared) = r.prepared()?;
+                    let fresh = super::manifest_bytes(&super::channel_copy(&r.current.manifest, &prepared["channel"])?)?;
                     ensure!(fresh == bytes, "{} is not the current {} channel with a new channel object; prepare again", r.file.display(), r.os);
-                    ensure!(super::sig_path(&r.file).is_file(), "{} is missing; sign the folder first", super::sig_path(&r.file).display());
                 }
                 Ok(())
             })(),
@@ -116,7 +122,7 @@ pub fn refresh(args: &[String]) -> Result<()> {
     } else {
         let channel = super::new_channel_object();
         for r in &checked {
-            let bytes = super::manifest_bytes(&super::channel_copy(&without_channel(&r.current.manifest), &channel)?)?;
+            let bytes = super::manifest_bytes(&super::channel_copy(&r.current.manifest, &channel)?)?;
             fs::create_dir_all(r.file.parent().unwrap())?;
             fs::write(&r.file, bytes)?;
         }
@@ -137,32 +143,59 @@ pub fn refresh(args: &[String]) -> Result<()> {
         step("sign", signing.sign(&checked.iter().map(|r| r.file.clone()).collect::<Vec<_>>()).map(|_| ()));
         Some(signing)
     };
+    verify(&root, &checked);
+    step("token", signer::use_publish_token(&options, signing.as_ref()));
+    push(&root, &checked, "refresh")
+}
 
+impl Refresh {
+    /// The channel file a `--prepare` run wrote, signed since: its bytes and what they say.
+    pub(super) fn prepared(&self) -> Result<(Vec<u8>, Value)> {
+        let bytes = fs::read(&self.file)?;
+        let prepared: Value = serde_json::from_slice(&bytes)?;
+        let issued = prepared["channel"]["issued"].as_str().and_then(time::parse).context("no channel.issued")?;
+        ensure!(
+            time::now() - issued <= super::PREPARED_MAX_AGE_DAYS * time::DAY,
+            "the prepared {} channel was issued more than {} days ago; prepare and sign again",
+            self.os,
+            super::PREPARED_MAX_AGE_DAYS
+        );
+        let sig = super::sig_path(&self.file);
+        ensure!(sig.is_file(), "{} is missing; sign the folder first", sig.display());
+        Ok((bytes, prepared))
+    }
+}
+
+/// Step `verify`: systems on each channel's release accept the signed files.
+pub(super) fn verify(root: &Path, checked: &[Refresh]) {
     step(
         "verify",
         (|| {
-            let revoked = publish::current_revoked(&root)?;
-            for r in &checked {
+            let revoked = publish::current_revoked(root)?;
+            for r in checked {
                 let bytes = fs::read(&r.file)?;
                 let sig = fs::read_to_string(super::sig_path(&r.file))?;
                 publish::check_signature(&format!("{} stable.json", r.os), &bytes, &sig, &r.own, Some(&r.trusted_now), &revoked)?;
-                keys::require_one_line_before_cutoff(&root, &sig, &format!("{} stable.json.sig", r.os))?;
+                keys::require_one_line_before_cutoff(root, &sig, &format!("{} stable.json.sig", r.os))?;
             }
             Ok(())
         })(),
     );
-    step("token", signer::use_publish_token(&options, signing.as_ref()));
-    for r in &checked {
+}
+
+/// Push each signed channel file and read it back; `what` names the change in the commit.
+pub(super) fn push(root: &Path, checked: &[Refresh], what: &str) -> Result<()> {
+    for r in checked {
         let serial = r.current.serial();
         step(
             &format!("channel {}", r.os),
-            publish::push_channel(&r.os, &r.file, &format!("Channel stable: refresh {} (serial {serial})", r.os), serial),
+            publish::push_channel(&r.os, &r.file, &format!("Channel stable: {what} {} (serial {serial})", r.os), serial),
         );
         let bytes = fs::read(&r.file)?;
-        step(&format!("read back {}", r.os), publish::read_back(&root, &r.os, &bytes));
+        step(&format!("read back {}", r.os), publish::read_back(root, &r.os, &bytes));
         let manifest: Value = serde_json::from_slice(&bytes)?;
         println!(
-            "refreshed {} (serial {serial}): issued {}, expires {}",
+            "{what} {} done (serial {serial}): issued {}, expires {}",
             r.os,
             manifest["channel"]["issued"].as_str().unwrap_or(""),
             manifest["channel"]["expires"].as_str().unwrap_or("")
@@ -201,6 +234,7 @@ pub fn status(args: &[String]) -> Result<()> {
                 keys::sig_lines(&current.sig).map(|l| l.len()).unwrap_or(0)
             );
         }
+        println!("  {}", super::app_update::summary(manifest));
         let issued = manifest["channel"]["issued"].as_str();
         let expires = manifest["channel"]["expires"].as_str();
         match (issued, expires.and_then(time::parse)) {

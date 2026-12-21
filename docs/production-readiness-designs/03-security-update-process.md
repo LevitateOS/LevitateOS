@@ -54,7 +54,7 @@ What is true today. File references are relative to the superproject.
 ## Constraints and prior decisions
 
 - Recipe is the package manager and Ginux is the sandbox. Firefox and the desktop stay Recipe group recipes. There is no Flatpak and no Firefox self-update.
-- Decision 8.7 stays: system groups change only with a signed release. The fast path for Firefox and the kernel is a faster release, not a second channel.
+- Decision 8.7 stays: system groups change only with a signed release. The fast path for Firefox and the kernel is a faster release, not a second channel. *(Superseded for Firefox on 2026-12-21, here, in the first section and in the out-of-band rule below: a signed app update in the channel may change Firefox, and only Firefox, between releases; `docs/release-engineering.md` section 8, item 7.)*
 - Nothing downloads or applies an update without the person asking (`docs/release-engineering.md` §7). The daily job only shows a notice.
 - No feature calls an AI model. The watch described here is a plain program that compares versions and advisory lists.
 - Releases are built, tested and signed on the owner's machine. CI runs quick checks only. A read-only daily fetch of upstream indexes counts as a quick check (decision **D5**).

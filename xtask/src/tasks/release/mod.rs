@@ -16,6 +16,7 @@
 //! `publish`), `sources-check` HEAD-checks a published release's source list, `withdraw` deletes
 //! an old release's ISO and boot part once the channel names a newer one.
 
+mod app_update;
 mod keys;
 mod publish;
 mod remote;
@@ -69,11 +70,13 @@ const OSES: [&str; 3] = ["levitateos", "acornos", "emberos"];
 pub const USAGE: &str = "usage:
   cargo xtask release publish DISTRO [--dir DIR] [--allow-missing-hardware REASON] [SIGNING] [--token FILE] [--dry-run]
         [--allow-dirty] [--allow-unpushed] [--allow-serial-gap] [--skip-mirror-check] [--break-trust-of N]...
-        [--allow-test-hooks] [--notes-file FILE] [--no-security-contact-check REASON]
+        [--allow-older-apps] [--allow-test-hooks] [--notes-file FILE] [--no-security-contact-check REASON]
         [--prepare DIR | --signatures DIR]
   cargo xtask release publish DISTRO --notes-only [--serial N] [--dir DIR] [--notes-file FILE] [--token FILE]
         [--dry-run] [--no-security-contact-check REASON]
   cargo xtask release refresh OS|all [SIGNING] [--token FILE] [--prepare DIR | --signatures DIR]
+  cargo xtask release app-update DISTRO firefox [--package URL] [--notes URL] [--recipe-from-tree]
+        [SIGNING] [--token FILE] [--dry-run] [--prepare DIR | --signatures DIR]
   cargo xtask release status [OS|all]
   cargo xtask release resign TAG [SIGNING] [--token FILE] [--replace NAME [--bridge]]
         [--prepare DIR | --signatures DIR]
@@ -112,7 +115,9 @@ trusts), test hooks (the live initramfs, the live overlay and the ISO's live UKI
 hook and no video=; --allow-test-hooks publishes anyway and records `test_hooks: true` in the
 signed manifest), provenance (`source` committed, pushed and clean; --allow-dirty, --allow-unpushed), mirror
 (every file the tree pins is in the LevitateOS mirror; --skip-mirror-check), serial
-(exactly the channel's serial + 1; --allow-serial-gap allows more), sign (release.json and the
+(exactly the channel's serial + 1; --allow-serial-gap allows more), app updates (the release's
+Firefox is not older than the signed update of it in the channel, which the new channel no longer
+carries; --allow-older-apps publishes anyway), sign (release.json and the
 channel copy stable.json with `channel` {issued, expires = issued + 45 days}, one signer run),
 verify (both signatures with a key of this release's `keys` and with a key systems on the current
 release trust, none withdrawn), trust path (both signatures verify with the keys the bases of
@@ -149,8 +154,20 @@ another, whose version must be the tag's), so one release's notes never replace 
 ISO's SHA-512 comes from the release folder --dir names, which must hold that tag's version, else
 from the website's data file when that holds this version.
 refresh re-signs the channel of an OS (or both, one passphrase) with new issued and expires dates,
-everything else unchanged, then pushes and reads it back. status prints each channel's serial,
-signer, issued, expires and days left (exit 1 below 10 days), and the bridge URL for 1.0 systems
+everything else unchanged (the app updates too), then pushes and reads it back. app-update puts a
+newer Firefox into the channel of the release that is published now, and changes nothing else:
+systems of that release then offer it, and older recupdates ignore it. It takes the recipe and the
+pins the channel or else the release has (--recipe-from-tree: this tree's firefox.rhai), and the
+newest build in the distribution's stable repository or the one at --package URL (a signed build
+at Koji, or a file of the Alpine release). Steps: current (as refresh), release tree (the source
+the release names), package (newer than what systems have; the distribution's signature),
+scripts (the ledger distro/package-scripts/), requirements (rpm or apk itself, over the packages
+the release has for certain), recipe (pins written, Recipe reads the result), channel size, sign,
+verify, mirror (uploads the package to LevitateOS/mirror when it lacks it, with the everyday gh
+login), channel and read back. --notes URL is the advisory. --dry-run stops before sign and prints
+what would be published. A bad update is replaced by a newer one; there is no way to take one
+back. status prints each channel's serial,
+signer, app updates, issued, expires and days left (exit 1 below 10 days), and the bridge URL for 1.0 systems
 once a cut-off is set in distro/keys/release/README.md.
 resign adds one signature line to a published release's release.json.sig (the bytes of release.json
 never change); --replace NAME drops the lines of key NAME instead of keeping them, and --bridge
@@ -215,6 +232,7 @@ pub fn run(args: &[String]) -> Result<()> {
     match args.first().map(String::as_str) {
         Some("publish") => publish::run(&args[1..]),
         Some("refresh") => status::refresh(&args[1..]),
+        Some("app-update") => app_update::run(&args[1..]),
         Some("status") => status::status(&args[1..]),
         Some("resign") => resign::run(&args[1..]),
         Some("revoke") => revoke::run(&args[1..]),
@@ -296,7 +314,8 @@ fn manifest_bytes(manifest: &Value) -> Result<Vec<u8>> {
     Ok(text.into_bytes())
 }
 
-/// The channel copy of a manifest: the manifest plus its `channel` object.
+/// The channel copy of a manifest: the manifest plus its `channel` object. The channel's own
+/// `app_updates`, when `manifest` is a channel's, stay.
 fn channel_copy(manifest: &Value, channel: &Value) -> Result<Value> {
     let mut copy = manifest.clone();
     copy.as_object_mut()

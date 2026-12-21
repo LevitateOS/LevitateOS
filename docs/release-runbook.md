@@ -357,6 +357,31 @@ download page, notes page and `releases.json` show the new serial, its
 - The channel file lasts 45 days; a month without a release needs `release
   refresh` before then.
 
+### Firefox between two releases
+
+Mozilla ships about every two weeks. When Fedora or Alpine has a newer signed build, put it into the
+channel of the release that is published now, with no image build:
+
+```sh
+cargo xtask release app-update <distro> firefox --notes <advisory URL> --dry-run
+cargo xtask release app-update <distro> firefox --notes <advisory URL>
+```
+
+LevitateOS takes the newest build of the Fedora updates repository, AcornOS of Alpine's community
+repository. `--package URL` names an exact one, for example a build that is signed at Koji and not in
+updates yet (`https://kojipkgs.fedoraproject.org/packages/firefox/.../data/signed/<key>/x86_64/...`);
+an unsigned build is refused. The command checks the package's signature, that its install scripts are
+the ones we reviewed, and that everything it needs is in the published release (not in today's locks);
+when the release lacks something, only a new release can bring that Firefox. It uploads the package to
+the mirror, signs and pushes the channel and reads it back. Signing on another machine works as for
+`publish` (`--prepare`, `--signatures`).
+
+Before publishing, install the update once on a system of that release: the command checks that the
+packages fit, not that the browser starts. A bad update cannot be taken back. Publish a newer one, which
+gets the next number. A new release must not have an older Firefox than the update systems already
+have: relock first, or `release publish` refuses (`--allow-older-apps` goes on). Only releases whose
+recupdate and Recipe know app updates offer it; the ones before ignore it.
+
 ## 11. Withdraw the 1.0 boot media (once, after 1.1 is on stable)
 
 1.0's initramfs runs busybox.net's prebuilt busybox 1.35.0, whose build

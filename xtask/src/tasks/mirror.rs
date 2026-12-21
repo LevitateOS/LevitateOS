@@ -384,7 +384,7 @@ pub fn sync() -> Result<()> {
 
 /// Download `urls` in turn into `target` until one serves bytes matching
 /// `hex`. False when none does.
-fn fetch_checked(urls: &[String], hex: &str, target: &Path) -> Result<bool> {
+pub(super) fn fetch_checked(urls: &[String], hex: &str, target: &Path) -> Result<bool> {
     let partial = target.with_extension("partial");
     for url in urls {
         let ok = Command::new("curl")
@@ -521,6 +521,30 @@ fn upload(tag: &str, path: &Path) -> Result<bool> {
         return Ok(false);
     }
     bail!("uploading {} to {REPO} {tag} failed: {}", path.display(), error.trim())
+}
+
+/// Make the mirror hold the one file `hex` that `url` serves (`release app-update`). Like
+/// `sync`, it writes with the everyday `gh` login.
+pub fn hold(root: &Path, url: &str, hex: &str) -> Result<()> {
+    if in_mirror(BASE, hex)? {
+        eprintln!("[info] {} is there already", object_url(BASE, hex));
+        return Ok(());
+    }
+    gh_ready()?;
+    let out = root.join(".artifacts/mirror-out");
+    fs::create_dir_all(&out)?;
+    let file = out.join(hex);
+    ensure!(
+        file.is_file() && sha256_file(&file)? == hex || fetch_checked(&[url.to_owned()], hex, &file)?,
+        "{url} does not serve the file with the SHA-256 {hex}"
+    );
+    let tag = format!("sha256-{}", &hex[..2]);
+    if !mirror_releases()?.contains(&tag) {
+        create_release(&tag)?;
+    }
+    upload(&tag, &file)?;
+    ensure!(in_mirror(BASE, hex)?, "{} is not served after the upload; run the command again", object_url(BASE, hex));
+    Ok(())
 }
 
 pub struct FetchArgs {

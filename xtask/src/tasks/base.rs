@@ -30,13 +30,13 @@ use super::package_scripts::{self, Package};
 use crate::cli::Distro;
 use distro_contract::profile::PackageBackend;
 
-const MIRROR: &str = "https://dl.fedoraproject.org/pub/fedora/linux";
-const KOJI: &str = "https://kojipkgs.fedoraproject.org/packages";
+pub(super) const MIRROR: &str = "https://dl.fedoraproject.org/pub/fedora/linux";
+pub(super) const KOJI: &str = "https://kojipkgs.fedoraproject.org/packages";
 /// Short id of Fedora 45's signing key (distro.toml `signing_key`). koji's
 /// plain file of a build is the unsigned one; the signed RPM the repositories
 /// carry, with the same checksum, is under `data/signed/<key id>/`. Change it
 /// with the release.
-const KOJI_KEY: &str = "f577861e";
+pub(super) const KOJI_KEY: &str = "f577861e";
 
 /// One RPM build as a repository's primary index lists it.
 #[derive(Clone, Debug)]
@@ -858,7 +858,7 @@ pub(super) fn pinned_url(repo: &str, href: &str, sourcerpm: &str, arch: &str) ->
 
 /// Fold a repository's x86_64 and noarch packages into `newest`, keeping the
 /// newest build of each name.
-fn primary_index(repo: &str, newest: &mut BTreeMap<String, Rpm>) -> Result<()> {
+pub(super) fn primary_index(repo: &str, newest: &mut BTreeMap<String, Rpm>) -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let repomd_path = tmp.path().join("repomd.xml");
     curl(&format!("{repo}repodata/repomd.xml"), &repomd_path)?;
@@ -1040,7 +1040,7 @@ fn evr_cmp(a: &Rpm, b: &Rpm) -> Ordering {
 
 /// rpm's `rpmvercmp`: alternating numeric and alphabetic segments, `~` sorts
 /// before everything and `^` after the base version.
-fn rpmvercmp(a: &str, b: &str) -> Ordering {
+pub(super) fn rpmvercmp(a: &str, b: &str) -> Ordering {
     let (mut a, mut b) = (a.as_bytes(), b.as_bytes());
     loop {
         a = skip_separators(a);
@@ -1180,7 +1180,7 @@ pub(super) fn cache_dir(root: &Path, upstream: distro_contract::PackageUpstream,
 }
 
 /// Every RPM must carry a valid signature from the release key.
-fn check_signatures(key: &Path, files: &[PathBuf]) -> Result<()> {
+pub(super) fn check_signatures(key: &Path, files: &[PathBuf]) -> Result<()> {
     if !key.is_file() {
         bail!("signing key {} does not exist", key.display());
     }

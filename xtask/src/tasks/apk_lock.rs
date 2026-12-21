@@ -15,7 +15,7 @@ use super::package_scripts::{self, Package};
 use crate::cli::Distro;
 use distro_contract::profile::PackageBackend;
 
-const MIRROR: &str = "https://dl-cdn.alpinelinux.org/alpine";
+pub(super) const MIRROR: &str = "https://dl-cdn.alpinelinux.org/alpine";
 const REPOS: [&str; 2] = ["main", "community"];
 
 /// One package as an APKINDEX stanza lists it.
@@ -37,7 +37,7 @@ fn name_of(token: &str) -> &str {
 
 /// apk's version order, close enough to pick a repository's newest build:
 /// digit runs compare as numbers, letter runs as text.
-fn version_key(v: &str) -> Vec<(u8, u64, String)> {
+pub(super) fn version_key(v: &str) -> Vec<(u8, u64, String)> {
     let mut out = Vec::new();
     let mut rest = v.replacen("-r", ".", 1);
     rest.push('.');
@@ -232,6 +232,14 @@ fn fetch_index(tmp: &Path, mirror: &str) -> Result<Index> {
     Ok(Index::new(pkgs))
 }
 
+/// `name-version` and URL of the newest build of `name` in `release`'s repositories.
+pub(super) fn newest(release: &str, name: &str) -> Result<(String, String)> {
+    let mirror = format!("{MIRROR}/{release}");
+    let index = fetch_index(tempfile::tempdir()?.path(), &mirror)?;
+    let builds = index.by_name.get(name).with_context(|| format!("{release} has no {name}"))?;
+    row(&index.pkgs[index.latest(builds)], &mirror)
+}
+
 pub fn lock(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, check: bool) -> Result<()> {
     let base = &bundle.contract.sources.rootfs_source.base;
     let release = &base.release;
@@ -373,7 +381,7 @@ fn report_changes(locked: &BTreeMap<String, String>, rows: &[(&str, String, Stri
 /// apk checks every package's signature, and the repository indexes, against
 /// only the variant's key. The first download is apk-tools-static, whose
 /// binary does the checking (and checks itself too).
-fn verify(keys_dir: &Path, tmp: &Path, mirror: &str, downloads: &[(String, String, PathBuf)]) -> Result<()> {
+pub(super) fn verify(keys_dir: &Path, tmp: &Path, mirror: &str, downloads: &[(String, String, PathBuf)]) -> Result<()> {
     let tools = &downloads[0].2;
     let status = Command::new("tar")
         .arg("-xzf")

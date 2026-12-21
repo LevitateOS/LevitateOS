@@ -381,6 +381,20 @@ pub fn gate(root: &Path, distro: &Distro, backend: PackageBackend, packages: &[P
     verdict(root, distro, &findings)
 }
 
+/// The same stop for one package that is taken on its own (`release app-update`).
+pub fn gate_one(root: &Path, distro: &Distro, backend: PackageBackend, package: Package) -> Result<()> {
+    let mut ledger = load(root, distro)?.unwrap_or_default();
+    ledger.retain(|name, _| *name == package.name);
+    let packages = [package];
+    let scripts = scripts_of(backend, &packages)?;
+    if let Some(script) = scripts.first() {
+        let dir = out_dir(root, distro);
+        fs::create_dir_all(&dir)?;
+        fs::write(dir.join(format!("{}.txt", script.package.name)), &script.text)?;
+    }
+    verdict(root, distro, &compare(&ledger, &scripts))
+}
+
 /// `base scripts`: the same check on the packages the committed locks name,
 /// with every script text and `index.tsv` written out. Moves no lock.
 pub fn scripts(distro: &Distro) -> Result<()> {
