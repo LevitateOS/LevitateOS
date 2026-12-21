@@ -1,7 +1,7 @@
 # AI accounts: each person's AI has its own account
 
-Status: design, 2026-12-21. Nothing built. Not yet accepted by the owner; the
-open questions are in section 9.
+Status: design, 2026-12-21. Nothing built. The owner decided what has friction
+and what has none (section 9); the open questions are in section 10.
 
 ## 1. What it is for
 
@@ -128,7 +128,54 @@ a grant today).
 The journal keeps what `sudo` and `doas` ran, with the account, so the person
 can see what their AI did as root, apart from what they did themselves.
 
-## 9. Open questions for the owner
+## 9. What has friction and what has none (the owner, 2026-12-21)
+
+The rule of section 2 says who the AI may act for. This says, for an
+administrator's AI, where a person still comes in. Everything not named here
+is frictionless.
+
+**Frictionless: the AI does it, with no grant and no question.**
+
+- Everyday system work that recab undoes by going back: software for everyone,
+  preparing and choosing roots, services, the firewall, restarting.
+- Settings in `/etc` and the home folders, although both roots share them and
+  recab does not undo them there. Like a human administrator.
+- Other people's accounts and homes: whatever the administrator may do, their AI
+  may do, homes included.
+- Steps that can leave the computer unable to start, when they are the system's
+  own automatic step, such as `recboot refresh` after a start that proved good.
+
+**Friction on purpose.**
+
+- **Secrets are never the AI's:** the disk passphrase, the recovery key and
+  people's login passwords. A secret the AI sees stays in its chat. Only a
+  person types or changes them.
+- **A person confirms** a step that can leave the computer unable to start when
+  it is not automatic: writing the boot loader or the firmware's entries by hand,
+  starting a root that recab found broken (`--unchecked`), erasing a disk.
+- **A restart while somebody is signed in** warns that person and gives them
+  time to save; then it goes ahead. With nobody signed in it is frictionless.
+- **The install stays by hand**, as today.
+
+**Always visible to the person, although nothing asks them.**
+
+- A log of every root action of the AI, kept in the journal.
+- A live notification for a big change: a restart, a new root, a change of
+  accounts.
+- A kill switch: one command, or one button, takes the AI's root away at once.
+
+What follows for what exists today (none of it done):
+
+- The administrator group's rule (`distro/profile/src/lib.rs`, written by
+  `distro/builder/os-recipes/installed-system.rhai`) asks the person's password;
+  the AI account gets its password-free rule beside it (section 5).
+- recmcp's grant (`sudo recmcp allow …`) and its question for every change go
+  away for everything frictionless above. What stays with a person in recmcp is
+  what this section keeps: `recab passphrase`, `--unchecked`, and `recboot
+  refresh` by hand.
+- The log, the notifications and the kill switch are new.
+
+## 10. Open questions for the owner
 
 1. The name of the account: `<person>-ai`, or another form.
 2. How the AI's rule follows the person's group: a hook wherever accounts and
