@@ -84,10 +84,10 @@ cells = [
   { scenario = "mutable-update",        mode = "mutable" },
   { scenario = "update",                mode = "mutable", distro = ["ember"] },
   { scenario = "interrupted-change",    mode = "mutable" },
-  # Loader refresh and ESP migration from the published 1.0 on EmberOS. The
-  # install base has no NetworkManager (the server set is installed only by
-  # the release medium), so esp-checks cannot reach its update channel there.
-  { scenario = "loader-refresh-same-version", mode = "ab", distro = ["ember"] },
+  # Firmware entry and ESP safety on a fresh EmberOS install. The base has no
+  # NetworkManager (the server set is installed only by the release medium),
+  # so update-channel ESP scenarios do not apply; this one needs no network.
+  { scenario = "firmware-entry-prepopulated", mode = "ab", distro = ["ember"] },
   { scenario = "guest-session",         mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "suspend-lock",          mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "busybox-reproducible" },
