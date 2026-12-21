@@ -2,7 +2,8 @@
 
 Status: design, 2026-12-21. Nothing built. The owner chose this design over an
 account of its own for each AI (section 9); the friction split is in section 7;
-what is still open is in section 10.
+what is still open is in section 10; the holes a review found, and their fixes,
+are in section 11.
 
 ## 1. What it is for
 
@@ -49,9 +50,12 @@ did itself.
   shell, its `sudo`, its builds) inherits the mark. No program of the person can
   move itself in: moving a process into a cgroup needs write access to that
   cgroup and to the common parent, and root owns both.
-- **It cannot be reached into from outside.** With Yama's `ptrace_scope` 1 only
+- **It is hard to reach into from outside.** With Yama's `ptrace_scope` 1 only
   a process's ancestors may attach to it or write its memory, and the agent's
-  ancestor is the launcher, not the person's shell.
+  ancestor is the launcher, not the person's shell. Yama limits attaching only:
+  reading a same-account process (its environment, its open files) stays open,
+  and processes the agent puts into a user namespace can be attached
+  (section 11, hole 9).
 - **The kernel answers the question:** `/proc/<pid>/cgroup` says whether a
   process is inside the person's agent mark.
 
@@ -60,9 +64,11 @@ Who may have the mark given, which is the real decision:
 - **An event:** the system starts the agent itself, from a root-owned unit the
   person set up once. Nobody needs to be there, and nothing can pass as it.
 - **Summoned by the person:** a command in their terminal (say `agent claude`),
-  or a desktop launcher, asks the root launcher over its socket. The launcher
-  checks that the caller is the person (`SO_PEERCRED`), starts the agent in a new
-  mark, logs it and shows a notice. A program running as the person could ask
+  or a desktop launcher, asks the root launcher over its socket. The launcher is
+  a small root service of LevitateOS's own, never a polkit rule on systemd
+  (section 11, hole 1). It checks that the caller is the person and could have
+  run sudo itself (section 11, hole 2), records the mark, starts the agent in it
+  with its own session and terminal, and shows a notice. A program running as the person could ask
   too. That is the level the owner accepted (section 9): as safe as the sudo
   password is today, which such a program can already capture, and loud.
 - **After a restart** the mark in memory is gone with the process. An agent that
@@ -73,7 +79,8 @@ Who may have the mark given, which is the real decision:
 
 - **`sudo` without a password, only inside the mark.** One rule in the
   authentication step of sudo's PAM stack (`/etc/pam.d/sudo`, and doas's on
-  AcornOS): `auth sufficient pam_exec.so quiet <check>`, where `<check>` succeeds
+  AcornOS; never in `system-auth`, which login and sshd include): `auth
+  sufficient pam_exec.so quiet <check>`, where `<check>` succeeds
   when the calling process is inside the person's agent mark and the person is
   in the administrator group (`wheel`). Then the agent types `sudo …` as agents
   already do and nobody is asked. The same `sudo` in the person's own shell still
@@ -208,3 +215,113 @@ a root agent can reach what root reaches. How they hold is open (section 10).
 4. **Desktop apps:** whether starting through a launcher entry is enough per
    app (section 6).
 5. **Who pays for an agent woken by an event:** whose provider account it uses.
+
+## 11. Holes found in review, and their fixes (2026-12-21)
+
+An adversarial review of this design (one agent at the highest effort, reading
+this machine without root and the upstream source of systemd 262, sudo-rs
+0.2.16, Linux-PAM 1.7.1 `pam_exec` and polkit 127) found the core sound for the
+level the owner accepted: a place the system puts the agent, a cgroup the
+kernel reports, and a check in sudo's authentication step. It holds only with
+the fixes below. Nothing here is tested with root yet.
+
+1. **The systemd variant is rejected.** Letting the person start an
+   `agent-*.scope` through systemd with a polkit rule cannot be confined:
+   `StartTransientUnit` makes one polkit check, by unit name and the verb
+   `start`, and then accepts any properties, extra units of any type, and
+   processes to adopt. A program of an administrator could have systemd run a
+   root service of its choosing, with no mark. The client also moves itself,
+   so its ancestor stays the person's shell. **Fix:** only LevitateOS's own root
+   service talks to systemd about marks. It asks for a transient service unit
+   per mark, with `User=`, `Slice=agent.slice`, no `Delegate=`, no `PAMName=`,
+   ending with its main process.
+2. **Sandboxed programs could get root.** A program that cannot use set-uid
+   programs (`no_new_privs`, bubblewrap, a user-namespace container, an agent's
+   own command sandbox) cannot get root today, even with the password. A root
+   service reached over a socket has no such limit. **Fix:** a mark only for a
+   caller that could have run sudo itself: identify it by `SO_PEERPIDFD`, refuse
+   it with `NoNewPrivs`, outside the first user namespace, as uid 0, or outside
+   `wheel`; the socket is a path in a root-owned folder, never abstract.
+3. **Event agents can be steered by other people, with nobody there.** Anybody,
+   another account included, can cause `service_failed` or `disk_nearly_full`,
+   and the woken root agent then reads logs and file names others wrote. This is
+   the one place where the design is worse than today for somebody other than
+   the person. **Open:** the review proposed giving an event mark only the
+   recmcp operations its unit names, which is a fixed list of operations, and
+   the owner rejected fixed lists. Another fix is needed (section 10).
+4. **sudo moves its root command out of the mark.** sudo's PAM session step runs
+   `pam_systemd`, and logind registers each sudo from outside a login session as
+   a new session of root, in its own scope. `cgroup.kill` on the mark then
+   misses the root processes, and the journal no longer names the mark.
+   **Fix:** no `pam_systemd` in sudo's session step for a call from a mark.
+5. **The notice and the log can be beaten by the program they are for.** Every
+   path to the desktop runs as the person, so a program of the person can
+   silence notices. Sealing works per interval (15 minutes by default), so a
+   fresh mark can rewrite its own record before the seal; the journal's limit
+   and rate limits can be flooded. **Fix:** the launcher writes the record of a
+   mark before starting it, durably, in its own journal namespace with its own
+   limit; the login screen shows the marks since the last login; `agent list`
+   shows the running ones. "Loud" means recorded before the start and shown at
+   the next login, not a notice that cannot be hidden.
+6. **sudo-rs's remembered authentication leaks out of the mark.** After a
+   successful sudo, sudo-rs keeps a record for 15 minutes, by terminal and
+   session (or by parent without a terminal), and checks it before PAM. Programs
+   sharing the agent's terminal session get sudo with no password and no mark.
+   **Fix:** each agent gets its own session and pseudo-terminal, which the
+   client relays; `timestamp_timeout=0` as a second lock.
+7. **The kill switch has gaps.** It misses root work moved out of the mark
+   (hole 4), units and timers the agent started, recmcp runs, and sudo records
+   (hole 6); a program of the person could turn it back on. **Fix:** the check
+   tells the launcher of each sudo, which keeps a root-owned ledger; the switch
+   kills the marks, stops what the ledger lists and the recmcp runs from marks,
+   and clears the sudo records. How it is turned back on is open.
+8. **Marks outlive the agent.** A daemon started inside (a terminal
+   multiplexer, a build daemon, an editor server) keeps the mark after the
+   agent ends. **Fix:** a mark ends with its main process.
+9. **Reaching into a mark** is weaker than "cannot" (section 3): read access to a
+   same-account process stays open, and processes in a user namespace the agent
+   made can be attached. **Fix:** the launcher and the check refuse to work
+   below `ptrace_scope` 1; marked processes get a group of their own as primary
+   group (to test); a mark is never proven by a token in the environment.
+10. **Mistakes in building it** that each give root without a mark: a cgroup path
+    not anchored at the root of the tree (the person can name a unit of their own
+    the same way); names that collide (`vince` and `vince-2`: use the uid);
+    `Delegate=` on a mark unit (then `AttachProcessesToUnit` lets the person's
+    programs join it); the PAM line in `system-auth`; a check written as a
+    script (it is a small compiled program that ignores environment and
+    arguments, reads its own cgroup and takes the person from `getuid()`).
+11. **`sudo -n` does not work as written.** sudo-rs refuses `-n` before PAM
+    unless sudoers has `Defaults noninteractive_auth`. Agents and recmcp use
+    `-n`. Without it, a lost mark falls back to a password prompt in the
+    agent's chat, which teaches people to give the AI the password.
+12. **Desktop apps,** both ways: an unmarked running copy takes over a new start
+    and nothing is marked; a marked running copy takes requests from unmarked
+    programs; marked apps sit outside the login session, so polkit sees them as
+    neither active nor local.
+13. **Other accounts:** marks only for `wheel`; every check tests the uid and
+    the mark's owner, not the cgroup alone.
+14. **The scheme lives in the shared `/etc`:** a root agent that adds `NOPASSWD`
+    or loosens the PAM file to get past a prompt turns the scheme off, and recab
+    does not undo it. **Fix:** the launcher compares the PAM file and sudoers
+    with what the release ships, at start and at each mark, and the login screen
+    says so.
+
+**AcornOS:** its doas (Alpine's 6.8.2) is most likely built without PAM, so
+there is no step to put the check in: it needs a PAM build of doas, sudo-rs, or
+another check. There is no systemd and no journald (no sealed log). To check.
+
+**EmberOS:** as LevitateOS without a desktop: no desktop notice at all, and
+events are the main use, so holes 3 and 5 weigh most there.
+
+**Tests with root before building,** in short: the check's cgroup and uids
+inside sudo's auth step, with `-n`, `-i`, `-s`, `sudoedit`, `-u other` and
+without a terminal; where a sudo from a mark lands, with and without
+`pam_systemd`, and `cgroup.kill` on it; sudo records after a marked sudo;
+joining a mark as the person (writing `cgroup.procs`, `AttachProcessesToUnit`,
+a user unit named like a mark); leaving a mark through the desktop; reaching a
+marked process under `ptrace_scope` 1, also in a user namespace and with an own
+group; polkit for a marked caller; the kill switch against root children and
+recmcp runs; flooding the journal, sealing and `--verify`; what a program can
+do to a notice on Plasma and LXQt; launcher requests from a `no_new_privs`
+process, bubblewrap and a container; doas, cgroups and Yama on AcornOS; an event
+unit across a restart; each desktop app beside an unmarked and a marked copy.
