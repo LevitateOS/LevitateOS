@@ -7,3 +7,6 @@ CONFIG_KMALLOC_PARTITION_CACHES=y
 # ZSTD-compressed kernel modules (kmod + systemd support ZSTD natively).
 CONFIG_MODULE_COMPRESS=y
 CONFIG_MODULE_COMPRESS_ZSTD=y
+# I2C from user space (/dev/i2c-*): i2c-tools' modules-load.d asks for i2c-dev,
+# and external monitors' brightness is set over it (DDC/CI).
+CONFIG_I2C_CHARDEV=m

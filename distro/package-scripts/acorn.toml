@@ -8,7 +8,7 @@
 
 [alpine-baselayout]
 scripts = "04163c4882d038e646adb62b0c7b856490b38ab8a349192deaf23bd02b0b735e"
-missing = "/etc/shadow is group shadow but mode 0600, Alpine has 0640: unix_chkpwd cannot read it, so screen lockers without root refuse the password"
+done = "installed-system.rhai lock_root() keeps /etc/shadow 0640 root:shadow; package effects make the groups shadow and render"
 
 [audit]
 scripts = "f1cb7b1aa33f4a545aa4551d2dbfc360a242b7f7032d37a6e1490bb186df7de8"
@@ -28,7 +28,7 @@ done = "alpine-apk-package-effects.rhai busybox_applets() and script_accounts() 
 
 [ca-certificates]
 scripts = "72a0842f4a73d06ac944424e1c11c5535031a4cb10f7bb535bd4712032f0cc68"
-missing = "update-ca-certificates never runs: a CA put in /usr/local/share/ca-certificates is not trusted. The standard CAs work"
+missing = "no hash links in /etc/ssl/certs until a CA is in /etc/ca-certificates/local (ca-anchors). Standard CAs work from the bundle"
 
 [chrony-common]
 scripts = "296e7240069e5dfa7e32e4ee249d5679d63c036dae62471409900a82bb14d47c"

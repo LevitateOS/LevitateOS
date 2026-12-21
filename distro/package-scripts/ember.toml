@@ -52,7 +52,7 @@ not_needed = "we run dbus-broker, and the distribution's presets leave dbus-daem
 
 [device-mapper-event]
 scripts = "0fc61b98005fd8ae3cb1a4f12856c5e0e586b6517e71391e4105c491965eb436"
-missing = "dm-event.socket is not enabled: with lvm2-monitor off too, LVM mirrors, snapshots and thin pools may go unwatched"
+done = "filesystems.rhai configure() enables dm-event.socket; restarting a running dmeventd is for upgrades of a live system"
 
 [filesystem]
 scripts = "22e44fbfb484867b02a5f74e11f9713672fdc870c65c34446bc74b878f1751f2"
@@ -96,7 +96,7 @@ done = "rocky-rpm-package-effects.rhai scriptlet_accounts() makes utempter; utmp
 
 [lvm2]
 scripts = "fb9b0ce9304e21f0c9c4530a322c78ff1515827a7d79475e589d43e5359b8a1a"
-missing = "lvm2-monitor.service and lvm2-lvmpolld.socket are not enabled: full snapshots or thin pools and failed mirrors may go unhandled"
+done = "filesystems.rhai configure() enables lvm2-monitor.service and lvm2-lvmpolld.socket; blk-availability is in no Rocky preset"
 
 [man-db]
 scripts = "c5e5a2b6ca2cf463540b30ed9b4727055d259536eaf017f08e68c63ad59da1ec"
@@ -104,7 +104,7 @@ done = "manuals.rhai configure(): the man, apropos and whatis links, and a timer
 
 [mdadm]
 scripts = "8e37cf01e905b3964e328ddd177000ee81191798d537047c8eaf2ee788aeab0f"
-missing = "raid-check.timer is not enabled: RAID arrays are never scrubbed for bad blocks. mdmonitor is started by the udev rule"
+done = "filesystems.rhai configure() enables raid-check.timer; mdmonitor is started by the udev rule"
 
 [microcode_ctl]
 scripts = "3846063cb25e952ca3233fa0c4c399f3b7bdf3d9f5a25928a0ba11f519b60037"
@@ -132,7 +132,7 @@ not_needed = "newaliases is not installed, .rpmnew files never exist here, and s
 
 [smartmontools]
 scripts = "dbfc0a7df9df568e352f774bc556a15f287f96575ff75b98ac8d382ef73f49a1"
-missing = "smartd.service is not enabled: a failing disk gives no warning in the journal. The distribution enables it; smartctl by hand works"
+done = "installed-system.rhai capability_services() enables smartd.service, which is skipped in a virtual machine"
 
 [systemd]
 scripts = "6921d90fcfc5952320e09d309b439107fb462dc53017b5a9a92ad1fe8dd9e59c"

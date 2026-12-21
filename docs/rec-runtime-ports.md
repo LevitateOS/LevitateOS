@@ -51,7 +51,7 @@ Status: **partial.** Inventories were derived from the package locks and built r
 
 ### Inventory summary
 
-Both installed systems run essentially the same upstream daemon set under different supervision: NetworkManager, chronyd, auditd, D-Bus, Avahi, BlueZ, CUPS, firewalld, polkit, SDDM, PipeWire/WirePlumber — systemd units on LevitateOS, OpenRC runlevels on AcornOS. The seat manager is systemd-logind vs elogind; the desktop is Plasma/KWin vs LXQt/Openbox+picom. Already ours at runtime: recab (plus recipe `--system` and the recab/recipe GUIs) and recab-trial. Corrections from the critic: `sshd` and `smartd` are installed but **not** enabled on either system; systemd-resolved/timesyncd/networkd/homed/userdbd are preset-listed but have no `wants` symlinks, so their first-boot state (and any conflict with chronyd/NetworkManager) is unproven.
+Both installed systems run essentially the same upstream daemon set under different supervision: NetworkManager, chronyd, auditd, D-Bus, Avahi, BlueZ, CUPS, firewalld, polkit, SDDM, PipeWire/WirePlumber — systemd units on LevitateOS, OpenRC runlevels on AcornOS. The seat manager is systemd-logind vs elogind; the desktop is Plasma/KWin vs LXQt/Openbox+picom. Already ours at runtime: recab (plus recipe `--system` and the recab/recipe GUIs) and recab-trial. Corrections from the critic: `sshd` is installed but **not** enabled on either system, and `smartd` is enabled on LevitateOS only; systemd-resolved/timesyncd/networkd/homed/userdbd are preset-listed but have no `wants` symlinks, so their first-boot state (and any conflict with chronyd/NetworkManager) is unproven.
 
 ### Worth porting (ranked)
 

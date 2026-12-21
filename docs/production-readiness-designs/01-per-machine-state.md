@@ -135,7 +135,7 @@ removed when found in upper (generated; can be made again):
 **The certificate store.** If a tool rewrites the generated CA bundle on the running system, the copy in the upper would hide the bundle of every later release, including removals of distrusted CAs. So the generated output is never kept: each boot starts from the bundle the root ships.
 
 - LevitateOS: the user's own CAs live in `/etc/pki/ca-trust/source/anchors` (a setting, kept). A boot unit shipped in the base runs `update-ca-trust` when that folder is not empty, so the user's CAs are in the store again after every boot, on top of the release's bundle.
-- AcornOS: local CAs live in `/usr/local/share/ca-certificates`, which is in the locked root. Adding a CA there is a system change (the other root, or a Recipe package), as before this design. No boot unit is needed.
+- AcornOS: the user's own CAs live in `/etc/ca-certificates/local` (a setting, kept), which an `update-ca-certificates` hook reads; Alpine's `/usr/local/share/ca-certificates` is in the locked root. The `ca-anchors` service shipped in the base runs `update-ca-certificates` at boot when that folder holds a `.crt`.
 
 **b. Reset requests.** `recab settings reset <path>…` writes lines to `requests`. At the next boot the named paths are set aside, and the root's version shows again. This is the way back for any setting that hides a shipped file. recab checks each path (relative, below `/etc`, no `..`) before it writes the line.
 

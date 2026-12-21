@@ -224,7 +224,7 @@ done = "root-effects.rhai icon_caches(), after every system change"
 
 [i2c-tools]
 scripts = "17dd0911b22a35ed684b1d06bae1c053d147091e04f5937ceefc66547ba644d6"
-missing = "i2c-dev is not loaded: our kernels do not build it (CONFIG_I2C_CHARDEV), so ddcutil and external monitor brightness cannot work"
+done = "modules-load.d loads i2c-dev at boot; levitate kconfig builds it (CONFIG_I2C_CHARDEV), from the next kernel build on"
 
 [iio-sensor-proxy]
 scripts = "0b9896e27fc6846371e18bac2ba2cb34ea998c95cca2d6d177e6fbb5cd42c7f6"
@@ -264,7 +264,7 @@ done = "manuals.rhai configure(): the man, apropos and whatis links, and a timer
 
 [mdadm]
 scripts = "aa5c83088384c29287478e2e8f696d20befdfad79db34e3c365008baaa3aaf35"
-missing = "raid-check.timer is not enabled: RAID arrays are never scrubbed for bad blocks. mdmonitor is started by the udev rule"
+done = "plasma.rhai configure() enables raid-check.timer; mdmonitor is started by the udev rule"
 
 [nftables-services]
 scripts = "89fb921c6e4bae41d7a524483562a2c5b3ed0728d9c57356dba08a66ecc423dc"
@@ -360,7 +360,7 @@ done = "root-effects.rhai mime_database(), after every system change"
 
 [smartmontools]
 scripts = "dbfc0a7df9df568e352f774bc556a15f287f96575ff75b98ac8d382ef73f49a1"
-missing = "smartd.service is not enabled: a failing disk gives no warning in the journal. The distribution enables it; smartctl by hand works"
+done = "installed-system.rhai capability_services() enables smartd.service, which is skipped in a virtual machine"
 
 [sound-theme-freedesktop]
 scripts = "6e2aabfd53fb6a0228ee335e6402de02f6ce8bf9993d3a4597400460529de02f"
