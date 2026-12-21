@@ -16,7 +16,11 @@ hardware/firmware, and red-team chains. Each was read-only. They produced 221
 raw findings (1 Critical, 27 High, 92 Medium, 91 Low, 10 Info), with overlap
 between areas. The lead re-checked the Critical/High evidence and several
 Medium claims against source and artifacts. No product code was changed by
-this audit.
+this audit. A follow-up adversarial review by 20 concurrent DeepSeek V4.1
+Flash 1214 reviewers is recorded in
+`docs/production-readiness-audit-emberos-2026-12-21-review.md`; factual
+corrections from that review are applied below, and the appendix preserves
+the raw agent findings with review corrections recorded there.
 
 ## Verdict
 
@@ -52,9 +56,9 @@ Highest-priority issues:
    The published “Landlock confines Recipe” claim is not true of the shipped
    code.
 4. **Agent/root helper (High).** `recmcp` grants are per-UID with a passwordless
-   sudo rule to the root helper; the human chat question and approval digests
-   are not enforceable against any process running as the agent user, and
-   grants can last years or until removed.
+   sudo rule to the root helper; the human chat question is not enforceable
+   against any process running as the agent user, and grants can last years or
+   until removed.
 5. **Mutable updates (High).** The new kernel becomes the permanent default
    without a trial boot or boot-success check. If the operator boots the
    previous entry, `check`/`apply` report up-to-date forever. Power loss during
@@ -143,7 +147,7 @@ noted.
   `initrd /<dir>/initramfs.img` (`tools/recab/src/entry.rs:189-228`), not UKIs;
   PE certificate tables are empty and Secure Boot signing is optional tooling
   that was not used. The ESP is FAT with `umask=0077` only. LUKS is
-  preselected (`tools/tui/apps/install/disk-plan/src/machine.ts:60`), and the
+  preselected (`tools/tui/apps/install/disk-plan/src/machine.ts:29,79`), and the
   passphrase is entered into the ESP-resident initramfs. A replaced initramfs
   can present an identical prompt and capture the passphrase/recovery key.
   (Lead verified entry generation, encryption default, optional recuki, and
@@ -152,11 +156,12 @@ noted.
   AcornOS; EmberOS 1.2 neither lists it nor says encryption is preselected.
   The LUKS slot-2 `disk.key` is stored in both roots and never rotated by a
   passphrase change.
-- Enforcement is fail-open: `CONFIG_MODULE_SIG_FORCE` is unset,
+- Enforcement is fail-open at boot: `CONFIG_MODULE_SIG_FORCE` is unset,
   `CONFIG_LOCK_DOWN_KERNEL_FORCE_NONE=y`, and init writes are warnings only.
-  A single `module.sig_enforce=0` token disables both signature enforcement
-  and kexec disabling and can persist across updates. (Lead verified kconfig
-  and init template.) The emergency shell on default-entry/LUKS failure is an
+  Once set, `sig_enforce` is one-way, but an operator-supplied
+  `module.sig_enforce=0` token disables both signature enforcement and kexec
+  disabling and can persist across updates. (Lead verified kconfig and init
+  template.) The emergency shell on default-entry/LUKS failure is an
   unauthenticated root shell, including on serial/BMC consoles.
 - `repair-modes` chroots the booted root’s own Recipe binary read-write before
   the A/B lock with existence checks only. Kernel signing uses a per-build
@@ -181,8 +186,10 @@ noted.
   `{name} ALL=(root) NOPASSWD: NOSETENV: recmcp root-helper`, default 8 hours
   but up to 10 years or `--until-removed`. The root helper explicitly ignores
   caller-supplied `by`/`confirmed_by`; any process as that account can call it
-  directly, and the helper runs with `approvals: Vec::new()`. (Lead verified
-  grant rule, helper comments and approval drop.)
+  directly. (Lead verified grant rule and helper comments.) The helper’s empty
+  approvals vector is intentional because Recipe rejects `--approve` with
+  `--system`; a narrower one-root system-recipe TOCTOU remains, not a general
+  digest drop.
 - The release limits’ “Landlock confines Recipe’s sandboxed programs” is not
   true of the shipped code (host worker uses openat2/seccomp; Ginux is
   ptrace-native). Prepare-level installs can write accounts into shared `/etc`
@@ -223,8 +230,9 @@ noted.
 - RPM/APK signatures are skipped at install; the SHA-256 pin inside the
   (unsigned) recipe is the only authenticity check. `--approve` is opt-in and
   refused for `--system`; no approval/digest gate or NEEDS-expansion gate runs
-  by default. The helper path drops approval digests, a question↔execution
-  TOCTOU.
+  by default. The helper path’s approvals are empty by design; the remaining
+  TOCTOU is narrower (a one-root system recipe can change between preparation
+  and execution).
 - Sysusers creation permits explicit `uid 0` for new names and duplicate IDs
   (latent; current artifact UIDs unique). The recmcp grant allows `recipes.put`,
   `recipe.install place=everyone`, `recab.boot-other` and restart without the
@@ -309,15 +317,18 @@ noted.
   revocation. `--allow-missing-hardware` waives VM-testable checklist items,
   not just hardware.
 - The “first production release” label is repeated without adjacent
-  qualification in release notes, `SECURITY.md`, `support-policy.md`, the
-  Ember home page and meta/H1 labels while hardware is unverified, no root
-  key/revocation, no MAC and Secure Boot is off. The plain-key custody fact is
-  not a public limit. The Updating page still says EmberOS updates/recmcp are
-  untested and never tells users to add `audit=1 lockdown=integrity` to
-  existing entries; the privacy page is wrong for EmberOS; channel help points
-  to the LevitateOS page; firewall trusted-zone instructions either do nothing
-  or open everything; `boot-files-unencrypted` and preselected encryption are
-  undisclosed. (Lead verified limits and key docs.)
+  qualification in release notes, `SECURITY.md`, `support-policy.md`, and
+  download-page/meta/H1 labels (e.g. `DownloadPage.astro:103`,
+  `variants.ts:73`) while hardware is unverified, no root key/revocation, no
+  MAC and Secure Boot is off. The plain-key custody fact is not a public
+  limit. The Updating page still says EmberOS updates are untested, and the
+  post-installation/agent page repeats the untested-recmcp text; neither tells
+  users to add `audit=1 lockdown=integrity` to existing entries. The privacy
+  page has a false revocation-fetch sentence for all 1.2 systems and other
+  inaccuracies; channel help points to the LevitateOS page; firewall
+  trusted-zone instructions either do nothing or open everything;
+  `boot-files-unencrypted` and preselected encryption are undisclosed. (Lead
+  verified limits and key docs.)
 
 ### 10. Network, recweb and auth
 
@@ -330,16 +341,20 @@ noted.
   nothing if the interface is not in it). 9090 closure is proven only on fresh
   installs; no 1.1→1.2 update cell asserts it. (Lead verified service/socket
   and docs.)
-- Effective sshd is weaker than marketed: inherited `GSSAPIAuthentication
-  yes`, forwarding defaults, password auth permanently on with no key-only
-  path; gate asserts only the nine drop-in values. Root passwords bypass
-  pwquality (`local_users_only`, no `enforce_for_root`, recsetup accepts any
-  non-empty password; gate proves a five-character root password). Faillock
-  thresholds disagree (`deny=5` auth lines vs default `deny=3/unlock=600`
-  from the bare account line/commented conf) and shared tally gives a
-  remote 5-try admin lockout via SSH/recweb/sudo; recweb README claims locking
-  never happens. Auth baseline is grep-tested only; no installed SSH login,
-  lockout or weak-password behavior test exists.
+- Effective sshd leaves `GSSAPIAuthentication yes` and forwarding defaults
+  inherited, and password auth permanently on with no key-only path; gate
+  asserts only the nine drop-in values. All installer-set passwords (root and
+  users) bypass pwquality because Rocky 10.3 `chpasswd` is non-PAM and the
+  TUI/recsetup accept any non-empty password; the gate proves a five-character
+  root password, and `login.defs` hashes those initial passwords with yescrypt,
+  not sha512crypt. Faillock auth lines consistently enforce `deny=5
+  unlock_time=900`; the bare account-phase line is reset/audit-only in
+  pam_faillock 1.6.1, so the documented threshold is effectively correct
+  (the raw finding claiming a 3-try/600-second mismatch was refuted). The
+  shared tally still gives a repeatable 15-minute lockout for password-auth
+  SSH/console/sudo/recweb (not pubkey SSH); recweb README claims locking never
+  happens. Auth baseline is grep-tested only; no installed SSH login, lockout
+  or weak-password behavior test exists.
 
 ### 11. Installer and A/B update details
 
@@ -353,12 +368,13 @@ noted.
   does not name the EROFS. ESP-check, prepopulated-entry, no-efivars and
   loader-refresh scenarios exist but are excluded from the release gate.
 - A/B has no power-loss test for copy/update/make-default; shared-ESP FAT
-  rename is non-atomic. A crash between make-default steps can leave the
-  default carrying `rd.emergency=reboot` (reboot loop instead of emergency
-  shell). Other-root health checks never validate ESP kernel/initrd contents
-  or entry options; plain updates never inspect the tailored initramfs for
-  the immutable protocol. Encrypted A/B updates are untested; corrupt
-  `.previous` makes `recboot refresh` fail every boot.
+  rename is non-atomic. A crash between make-default steps leaves stale trial
+  state that the next `started` reconciles; the raw claim that the default can
+  be left carrying `rd.emergency=reboot` was refuted by the DeepSeek review.
+  Other-root health checks never validate ESP kernel/initrd contents
+  or entry options; plain updates never inspect the fetched or tailored
+  initramfs for the immutable protocol. Encrypted A/B updates are untested;
+  corrupt `.previous` makes `recboot refresh` fail every boot.
 
 ### 12. Rootfs and OS contract
 
@@ -370,9 +386,10 @@ noted.
   `microcode_ctl`’s `Requires` despite the builder comment “there is no
   dracut”. `/.recipe-target-metadata.json` (3.3 MB) and
   `/.live-payload-role` land in installed roots. Presets silently drop
-  sysext/network-generator/userdbd/microcode/smartd; `/etc/system-release` is
-  never written; C-sudo sudoers ships under sudo-rs; Fedora/RPMFusion/Valve
-  keys and dnf configs ship with no dnf/rpm.
+  network-generator/userdbd/microcode/smartd; the sysext socket is enabled but
+  its service is not auto-started; `/etc/system-release` is never written;
+  C-sudo sudoers ships under sudo-rs; Fedora/RPMFusion/Valve keys and dnf
+  configs ship with no dnf/rpm.
 
 ### 13. Composed red-team chains
 
@@ -383,39 +400,38 @@ noted.
 - CHAIN-2: unsigned Recipe index + no approval gate + port-only Ginux
   exfiltration + RPM signatures skipped → payload in shared `/etc`/`/var`
   surviving A/B rollback.
-- CHAIN-3: per-UID recmcp grant + forgeable `confirmed_by` + dropped digests →
-  any process as the agent user gets persistent root.
+- CHAIN-3: per-UID recmcp grant + forgeable `confirmed_by` + narrower
+  system-recipe TOCTOU → any process as the agent user gets persistent root.
 - CHAIN-4: wildcard unsandboxed recweb behind a single firewall + trusted-zone
   docs + self-signed MITM + password sudo/faillock → root or remote admin
   lockout.
 - CHAIN-5: ESP write access → fake LUKS prompt + never-rotated slot-2
   `disk.key` → permanent decryption; `repair-modes` chroot-exec before lock.
-- CHAIN-6: A/B make-default crash loop / corrupt `.previous` / ESP orphans;
-  mutable no-trial boot, no space preflight, live base replacement, silent
-  audit/lockdown downgrade on update.
+- CHAIN-6: A/B make-default crash windows (stale trial state, corrupt
+  `.previous`, ESP orphans); mutable no-trial boot, no space preflight, live
+  base replacement, silent audit/lockdown downgrade on update.
 - CHAIN-7–10: local→root surface (userns/io_uring/no MAC/unsandboxed
   services); audit flood/disk fill/no watchdog/BMC; backup gaps; encrypted
   headless recovery deadlock.
 
 ## Medium findings — main themes
 
-The appendix lists all 94 Medium findings by area. The most consequential:
+The appendix lists all 92 Medium findings by area. The most consequential:
 
 - **Trust/update:** expired channel accepted indefinitely; test env overrides
   in root paths; resume serial invariant; fail-open completeness; `.done`
-  marker skips re-verification; `fetch-parts` cannot resume; dead base
-  segments; mutable no disk preflight; encrypted mutable untested; setuid
-  broken window omitted from limits.
-- **Kernel/boot:** module signing/lockdown fail-open and not compiled in;
-  per-build module key; no sysctl limits for io_uring/user namespaces/perf/
-  kptr; hardening inherited from defconfig not pinned; desktop kernel
-  inherited by server; broad debug surface; no embedded config; manual kernel
-  freshness; boot-menu editor only disabled on fresh loader.conf.
-- **Auth/network/audit:** root password quality; faillock threshold mismatch
-  and lockout DoS; latent duplicate UID in builder sysusers; auth baseline
-  grep-only; SSH password auth/forwarding/GSSAPI defaults; audit coverage
-  gaps and 40 MB rotating log/SUSPEND; trusted-zone docs; wildcard socket;
-  9090 update untested; effective sshd weaker than marketed.
+  marker skips cache re-verification (Recipe re-hashes before install);
+  `fetch-parts` cannot resume; dead base segments; mutable no disk preflight;
+  encrypted mutable untested; setuid broken window omitted from limits.
+- **Kernel/boot:** module signing/lockdown fail-open at boot; per-build module
+  key; no sysctl limits for io_uring/user namespaces/perf/kptr; hardening
+  inherited from defconfig not pinned; desktop kernel inherited by server;
+  broad debug surface; boot-menu editor only disabled on fresh loader.conf.
+- **Auth/network/audit:** installer password quality; repeatable 15-minute
+  password-auth lockout; latent duplicate UID in builder sysusers; auth
+  baseline grep-only; SSH password auth/forwarding/GSSAPI defaults; audit
+  coverage gaps and 40 MB rotating log/SUSPEND; trusted-zone docs; wildcard
+  socket; 9090 update untested; effective sshd defaults.
 - **Release/docs/backup:** gate→publish binds only ISO SHA-256; weekly
   `sources-check` never checks EmberOS; published tested runs labeled
   desktop; licence completeness asserted unconditionally; plain key absent
@@ -445,17 +461,20 @@ The appendix lists all 94 Medium findings by area. The most consequential:
   ab-lock and interrupted `jq` install passed. The gate report binds the exact
   cell set/ISO/commit; fingerprints are content-addressed; negative controls
   and forced cold-fetch rerun passed.
-- Rootfs: zero world-writable files in the base listing; standard setuid set;
-  sudoers/shadow/sshd permissions correct; locked root and empty machine-id;
-  CA trust, crypto-policies, journald/zram configs, `/var/run` links, hwdb;
-  microcode prefix in the initramfs; LUKS2 construction and SSH host-key
-  seeding sound; no SELinux policy (disclosed) and no C-sudo NOPASSWD wheel
-  rule.
+- Rootfs: only the standard sticky world-writable `/tmp` and `/var/tmp`;
+  standard setuid set; sudoers/shadow/sshd permissions correct; locked root
+  and empty machine-id; CA trust, crypto-policies, journald/zram configs,
+  `/var/run` links, hwdb; microcode prefix in the initramfs; LUKS2
+  construction and SSH host-key seeding sound; no SELinux policy (disclosed)
+  and no general NOPASSWD wheel rule (only the command-scoped
+  recipe-ginux-guard rule).
 - Audit/kernel: `CONFIG_AUDIT`/`AUDITSYSCALL` built-in; locked Rocky audit
   package; augenrules output matches artifact; PAM loginuid stamping for
   SSH/console; `/var/log/audit` 0700 and persistent on shared `/var`; kernel
   6.18.70 was current LTS at ship; shipped vmlinuz matches audited bundle;
-  stack protector/fortify/RWX/randomization/slab/CPU mitigations present.
+  stack protector/fortify/RWX/randomization/slab/CPU mitigations present; the
+  kernel pin freshness check exists in `xtask/src/tasks/latest.rs` (raw
+  EMBER-KERN-9 was refuted).
 
 ## Recommended fix order
 
@@ -472,8 +491,8 @@ The appendix lists all 94 Medium findings by area. The most consequential:
    shell; fix `module.sig_enforce=0` coupling and fail-open init writes.
 3. Sandbox network/root services (sshd, auditd, recweb, recboot, recupdate,
    recguest); split recweb’s password broker from the web front end; make the
-   recmcp grant and approval digests enforceable per agent/token and cap grant
-   duration; add `-e 2` and fix audit coverage/rotation.
+   recmcp grant enforceable per agent/token, cap grant duration, and close the
+   system-recipe TOCTOU; add `-e 2` and fix audit coverage/rotation.
 4. Fix mutable update resilience: trial boot/boot-success, previous-entry
    detection in `check`/`apply`, power-loss and disk-full gate cells, preflight
    and encrypted mutable tests.
@@ -508,6 +527,12 @@ The tables below reproduce every raw finding ID, severity and title from the
 20 agent reports. Evidence and recommended fixes for each are in the agent
 reports; the Critical/High and major Medium findings are detailed above.
 Severities and duplicate root causes across areas are preserved as reported.
+The DeepSeek adversarial review in
+`docs/production-readiness-audit-emberos-2026-12-21-review.md` refuted or
+materially corrected several raw findings (including `EMBER-AB-2`,
+`EMBER-AUTH-2`, `EMBER-AUTH-10`, `EMBER-KERN-9` and `EMBER-MCP-2` as stated)
+and flagged many cross-area duplicates; consult that review before acting on
+an individual raw row.
 
 ### 01 — Release artifacts, signatures, channel trust
 
@@ -642,7 +667,7 @@ Severities and duplicate root causes across areas are preserved as reported.
 | `EMBER-AUDIT-3` | Medium | Baseline coverage omits persistence, time, mount and tamper classes it claims to cover |
 | `EMBER-AUDIT-4` | Medium | Stock `auditd.conf` (builder never edits it): 40 MB of rotating local log, then SUSPEND — a trivial evidence-erasure / audit-DoS |
 | `EMBER-AUDIT-5` | Medium | Audit failure degrades silently: rules are a weak `Wants`, boot proceeds unaudited/rule-less |
-| `EMBER-AUDIT-6` | Medium | EMBER-AUDIT-6 — Medium — confirmed-by-code |
+| `EMBER-AUDIT-6` | Medium | Gate coverage proves audit *files exist*, not that anything is recorded |
 | `EMBER-AUDIT-7` | Low | Recipe changes never refresh audit rules until reboot; RO shipped-settings boots can freeze stale rules |
 | `EMBER-AUDIT-8` | Low | `audit=1` is guaranteed only on the recsetup fresh-install path; explicit `audit=0` is silently honoured |
 | `EMBER-AUDIT-9` | Low | Augenrules is reimplemented in Rhai with only substring drift-guards and silent-skip paths |
