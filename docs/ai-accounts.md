@@ -63,7 +63,7 @@ What follows: nothing may run as an AI account except the person's agents.
 
 ## 4. The account
 
-- **Name:** `<person>-ai`. The owner may choose another form (section 9).
+- **Name:** `<person>-ai`: `vince` has `vince-ai` (the owner, 2026-12-21).
 - **Made with the person:** `recsetup` makes it in the same step that makes the
   person's account (`tools/recstrap/src/bin/recsetup`, step `users`), and so does
   whatever makes accounts later on an installed system. Removing the person
@@ -81,9 +81,15 @@ What follows: nothing may run as an AI account except the person's agents.
   EmberOS, `doas` on AcornOS). Their AI account then gets a password-free rule:
   `<person>-ai ALL=(ALL) NOPASSWD: ALL` in `/etc/sudoers.d/`, or `permit nopass
   <person>-ai` in doas. polkit gets a rule of the same kind for the desktop.
-- **Following the person:** the AI's rule exists only while the person is an
-  administrator. When the person leaves the group, the AI loses root at once.
-  Something has to keep the two in step (section 9).
+- **Following the person, checked at each use** (the owner, 2026-12-21): the
+  AI is root only while its person is in the administrator group, and this is
+  checked every time the AI uses it, so it can never be out of step and nothing
+  has to be kept in sync. sudo and doas cannot name another account's group in a
+  rule, so the check sits in their PAM account step, which runs also when no
+  password is asked: it finds the person of `<person>-ai` and refuses unless that
+  person is in the group. To check: that sudo on LevitateOS and EmberOS, and
+  doas on AcornOS (`linux-pam` is installed there), run that step for a
+  password-free rule.
 - **Getting in, on the same computer:** this is the normal case (the owner,
   2026-12-21). From their own account, without a password, the person opens
   their AI account: a short command (say `ai`) gives a shell as `<person>-ai` in
@@ -194,14 +200,21 @@ What follows for what exists today (none of it done):
   refresh` by hand.
 - The log, the notifications and the kill switch are new.
 
-## 10. Open questions for the owner
+## 10. Also decided by the owner, 2026-12-21
 
-1. The name of the account: `<person>-ai`, or another form.
-2. How the AI's rule follows the person's group: a hook wherever accounts and
-   groups are changed, or a small service that checks.
-3. Desktop apps: which harnesses can run their tools elsewhere, and whether
-   LevitateOS builds a bridge.
-4. A person who is not an administrator: whether their AI may still do the
-   person-level system work recmcp offers at `look` (their own software).
-5. EmberOS, a server without a desktop: one AI account for the administrator,
-   reached over SSH.
+- **The name** is `<person>-ai` (section 4).
+- **The AI's rule follows the person's group, checked at each use** (section 5).
+- **A person who is not an administrator** gets an AI account too, without root.
+  Their AI works in their home and installs, updates and removes that person's
+  own software, as recmcp offers at the level `look`.
+- **EmberOS** is the same as the others: each administrator has `<person>-ai`,
+  entered with `ai` after signing in over SSH, or reached directly as
+  `<person>-ai@host`.
+
+## 11. Open question
+
+**Desktop apps.** A desktop app (such as Claude Code's desktop app, or
+Antigravity) runs in the person's own session, as the person (section 8). The
+owner's decision is to find out first which harnesses can already run their
+tools somewhere else (a remote or SSH environment), and then to decide whether
+LevitateOS needs a bridge that runs what an app executes as the AI account.
