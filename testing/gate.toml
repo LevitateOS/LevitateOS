@@ -86,7 +86,7 @@ cells = [
   { scenario = "interrupted-change",    mode = "mutable" },
   # ESP safety and loader refresh on EmberOS.
   { scenario = "esp-checks",            mode = "mutable", distro = ["ember"] },
-  { scenario = "loader-refresh",        mode = "ab",      distro = ["ember"] },
+  { scenario = "loader-refresh-same-version", mode = "ab", distro = ["ember"] },
   { scenario = "guest-session",         mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "suspend-lock",          mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "busybox-reproducible" },
