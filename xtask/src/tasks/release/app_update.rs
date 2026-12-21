@@ -23,6 +23,9 @@ use distro_contract::profile::PackageBackend;
 /// What an app update may change (the owner, 2026-12-21). recupdate and Recipe have the same list
 /// and ignore every other name.
 const NAMES: [&str; 1] = ["firefox"];
+/// The distribution packages that are Firefox: AcornOS pins Alpine's `firefox-esr` under the
+/// recipe name `firefox`; releases before that pin `firefox`.
+const PACKAGES: [&str; 2] = ["firefox-esr", "firefox"];
 /// recupdate reads no larger channel file, and no larger file in it.
 const CHANNEL_LIMIT: usize = 64 * 1024;
 const FILE_LIMIT: usize = 32 * 1024;
@@ -35,6 +38,8 @@ struct Tree {
 
 /// A downloaded, checked package.
 struct Build {
+    /// The distribution package it is a build of.
+    package: &'static str,
     /// `version-release`, as in its file name.
     evr: String,
     /// The program's own version.
@@ -127,7 +132,7 @@ pub fn run(args: &[String]) -> Result<()> {
             let channel: Value = serde_json::from_slice(&fs::read(&checked[0].file)?)?;
             let backend = distro_contract::load(&root, distro.id())?.contract.profile.packages;
             let pins = text_of(&channel, name, "pins").context("the channel file has no pins")?;
-            let line = groups::pin_line(pins, backend, name).context("the pins have no such package")?;
+            let line = groups::pin_line(pins, backend, package_of(pins, backend)?).context("the pins have no such package")?;
             let fields: Vec<&str> = line.split(' ').collect();
             ensure!(fields.len() >= 5, "not a pin line: {line}");
             mirror::hold(&root, fields[4], fields[1])
@@ -171,17 +176,32 @@ fn channel_with_update(
             Ok((recipe, read("pins")?))
         })(),
     );
-    let now = step("installed version", pinned_evr(&pins, backend, name).context("the pins name no build of it"));
+    let package_name = step("package name", package_of(&pins, backend));
+    if recipe_from_tree {
+        // A recipe installs the one package its own pins name.
+        step(
+            "tree recipe",
+            (|| {
+                let ours = package_of(&fs::read_to_string(root.join("recipes").join(format!("{name}.pins")))?, backend)?;
+                ensure!(
+                    ours == package_name,
+                    "this tree's {name}.rhai installs {ours}, and the published release has {package_name}; leave out --recipe-from-tree"
+                );
+                Ok(())
+            })(),
+        );
+    }
+    let now = step("installed version", pinned_evr(&pins, backend, package_name).context("the pins name no build of it"));
     let tools = tempfile::tempdir()?;
-    let build = step("package", find(root, &tree, name, &now, package, tools.path()));
-    eprintln!("[info] {name} {now} -> {} ({})", build.evr, build.url);
+    let build = step("package", find(root, &tree, package_name, &now, package, tools.path()));
+    eprintln!("[info] {package_name} {now} -> {} ({})", build.evr, build.url);
     step(
         "scripts",
         package_scripts::gate_one(
             root,
             distro,
             backend,
-            package_scripts::Package { name: name.to_owned(), layer: base::Layer::Desktop, file: build.file.clone() },
+            package_scripts::Package { name: package_name.to_owned(), layer: base::Layer::Desktop, file: build.file.clone() },
         ),
     );
     step("requirements", requirements(root, &tree, distro, name, &build, tools.path()));
@@ -270,8 +290,11 @@ pub fn publish_gate(root: &Path, distro: &str, current: &Value, release: &Path, 
     let backend = distro_contract::load(root, distro)?.contract.profile.packages;
     for app in updates_of(current) {
         let name = app["name"].as_str().context("the channel has an app update without a name")?;
-        let updated = text_of(current, name, "pins")
-            .and_then(|pins| pinned_evr(pins, backend, name))
+        let (package, updated) = text_of(current, name, "pins")
+            .and_then(|pins| {
+                let package = package_of(pins, backend).ok()?;
+                Some((package, pinned_evr(pins, backend, package)?))
+            })
             .with_context(|| format!("the channel's app update of {name} pins no build"))?;
         let archive = release.join("recipes.tar.zst");
         let out = Command::new("tar")
@@ -281,8 +304,17 @@ pub fn publish_gate(root: &Path, distro: &str, current: &Value, release: &Path, 
             .output()
             .context("running tar")?;
         ensure!(out.status.success(), "{} has no {name}.pins", archive.display());
-        let ours = pinned_evr(&String::from_utf8_lossy(&out.stdout), backend, name)
+        let pins = String::from_utf8_lossy(&out.stdout);
+        let ours_package = package_of(&pins, backend).with_context(|| format!("{name}.pins in {}", archive.display()))?;
+        let ours = pinned_evr(&pins, backend, ours_package)
             .with_context(|| format!("{name}.pins in {} pins no build", archive.display()))?;
+        if ours_package != package {
+            println!(
+                "[info] {name}: this release has {ours_package} {ours}, the signed update is {package} {updated}; \
+                 different packages, so their versions are not compared"
+            );
+            continue;
+        }
         if order(backend, &ours, &updated) != Ordering::Less {
             continue;
         }
@@ -342,6 +374,16 @@ fn release_tree(root: &Path, distro: &Distro, manifest: &Value) -> Result<Tree> 
     Ok(Tree { dir, bundle })
 }
 
+/// The package a pins file pins for this backend.
+fn package_of(pins: &str, backend: PackageBackend) -> Result<&'static str> {
+    let found: Vec<&str> = PACKAGES.into_iter().filter(|p| groups::pin_line(pins, backend, p).is_some()).collect();
+    match found[..] {
+        [package] => Ok(package),
+        [] => bail!("the pins have none of {}", PACKAGES.join(", ")),
+        _ => bail!("the pins have both {}", found.join(" and ")),
+    }
+}
+
 /// The build a pins file names, `version-release` from its file name.
 fn pinned_evr(pins: &str, backend: PackageBackend, name: &str) -> Option<String> {
     let line = groups::pin_line(pins, backend, name)?;
@@ -371,7 +413,7 @@ fn order(backend: PackageBackend, a: &str, b: &str) -> Ordering {
 
 /// Find, download and check the package: newer than `now`, from the release's own distribution
 /// and signed by its key. `tools` gets Alpine's static apk.
-fn find(root: &Path, tree: &Tree, name: &str, now: &str, given: Option<&str>, tools: &Path) -> Result<Build> {
+fn find(root: &Path, tree: &Tree, name: &'static str, now: &str, given: Option<&str>, tools: &Path) -> Result<Build> {
     let backend = tree.bundle.contract.profile.packages;
     let source = &tree.bundle.contract.sources.rootfs_source.base;
     let release = &source.release;
@@ -459,7 +501,7 @@ fn find(root: &Path, tree: &Tree, name: &str, now: &str, given: Option<&str>, to
         "{} holds {header:?}, not {name} {evr}",
         file.display()
     );
-    Ok(Build { version: fields[3].to_owned(), license: fields[4].to_owned(), evr, url, sha256, file })
+    Ok(Build { package: name, version: fields[3].to_owned(), license: fields[4].to_owned(), evr, url, sha256, file })
 }
 
 /// Every requirement of the build is met by packages each system of the release with `name` has
@@ -471,7 +513,7 @@ fn requirements(root: &Path, tree: &Tree, distro: &Distro, name: &str, build: &B
     let cache = base::cache_dir(root, source.upstream(backend), &source.release);
     let mut files = Vec::new();
     for row in groups::rows_with(tree.dir.path(), &tree.bundle, distro, name)? {
-        if row.name == name {
+        if row.name == build.package {
             continue;
         }
         let file = cache.join(row.url.rsplit('/').next().unwrap_or(&row.url));
@@ -539,11 +581,12 @@ fn requirements(root: &Path, tree: &Tree, distro: &Distro, name: &str, build: &B
 /// The pins with the new build in this distro's section and a version above the one before,
 /// which is how Recipe and recupdate see that there is an update.
 fn render(pins: &str, backend: PackageBackend, name: &str, build: &Build, today: &str) -> Result<String> {
-    let old = groups::pin_line(pins, backend, name).context("the pins have no such package")?;
+    let package = build.package;
+    let old = groups::pin_line(pins, backend, package).context("the pins have no such package")?;
     let var = old.split(' ').nth(3).unwrap_or("-");
     let license = build.license.split_whitespace().collect::<Vec<_>>().join(" ");
     let bytes = fs::metadata(&build.file)?.len();
-    let new = format!("{name} {} {bytes} {var} {} {license}", build.sha256, build.url);
+    let new = format!("{package} {} {bytes} {var} {} {license}", build.sha256, build.url);
     let numbers = |version: &str| version.split('.').map(|n| n.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
     let before = pins.lines().find_map(|l| l.strip_prefix("version ")).context("the pins have no version")?;
     let mut version = numbers(&today.replace('-', "."));
@@ -574,6 +617,6 @@ fn render(pins: &str, backend: PackageBackend, name: &str, build: &Build, today:
             }
         })
         .collect();
-    ensure!(replaced == 1, "the pins name {name}'s build {replaced} times");
+    ensure!(replaced == 1, "the pins name {package}'s build {replaced} times");
     Ok(lines.join("\n") + "\n")
 }

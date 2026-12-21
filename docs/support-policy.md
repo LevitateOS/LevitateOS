@@ -46,6 +46,8 @@ LevitateOS sits on one Fedora branch at a time. It is built from Fedora 45 today
 
 AcornOS follows one Alpine branch at a time. AcornOS 1.0 is on Alpine 3.24, whose community repository (the desktop, Qt, Firefox) already gets no upstream fixes; serial 2 moves it to Alpine 3.25. Each later move is prepared on the Alpine release candidates and released within 2 weeks of the new Alpine stable. In that window the desktop, which comes from Alpine community, has no upstream fixes.
 
+AcornOS ships Firefox ESR, Mozilla's long-term release (Alpine's `firefox-esr`; decided by the owner): Alpine 3.25's `firefox` stopped at 161.0.1 without security fixes, while its `firefox-esr` still gets them. LevitateOS ships Fedora's `firefox`.
+
 ## EmberOS: Rocky Linux 10
 
 EmberOS follows one Rocky Linux minor release at a time. It is built from Rocky Linux 10.3 today (BaseOS and AppStream, checked per RPM against repository checksums and the release key). The locks take 10.3 from Rocky's vault once the vault has it, and until then from Rocky's current path `pub/rocky/10.3`, which drops superseded builds over time; every pinned file is kept in our own mirror (`cargo xtask mirror`), so a lock on that path keeps working after the builds leave it.

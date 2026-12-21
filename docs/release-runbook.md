@@ -367,8 +367,11 @@ cargo xtask release app-update <distro> firefox --notes <advisory URL> --dry-run
 cargo xtask release app-update <distro> firefox --notes <advisory URL>
 ```
 
-LevitateOS takes the newest build of the Fedora updates repository, AcornOS of Alpine's community
-repository. `--package URL` names an exact one, for example a build that is signed at Koji and not in
+LevitateOS takes the newest build of the Fedora updates repository, AcornOS `firefox-esr` from Alpine's
+community repository (the app update and the recipe keep the name `firefox`). The package comes from the
+published release's pins: a release that pins Alpine's `firefox` stays on it, and only a new release
+moves to `firefox-esr` (do not use `--recipe-from-tree` on such a release: this tree's recipe expects
+`firefox-esr`). `--package URL` names an exact one, for example a build that is signed at Koji and not in
 updates yet (`https://kojipkgs.fedoraproject.org/packages/firefox/.../data/signed/<key>/x86_64/...`);
 an unsigned build is refused. The command checks the package's signature, that its install scripts are
 the ones we reviewed, and that everything it needs is in the published release (not in today's locks);
