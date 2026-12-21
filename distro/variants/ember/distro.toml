@@ -154,6 +154,7 @@ packages = [
   "kbd",
   "pam",
   "audit",
+  "audit-rules",
   "procps-ng",
   "tzdata",
   "ca-certificates",
