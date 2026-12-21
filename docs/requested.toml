@@ -246,3 +246,11 @@ date = "2026-12-22"
 systems = ["acorn"]
 state = "in"
 commit = "c436ad66"
+
+[[requests]]
+id = "agent-launcher"
+what = "The next LevitateOS and EmberOS releases give the person's AI root without a password through the launcher of docs/ai-accounts.md: the sudo check, the launcher, and the record with the kill switch, shipped together (section 12, steps 1 to 4). AcornOS comes later."
+date = "2026-12-22"
+systems = ["levitate", "ember"]
+state = "open"
+question = "do the root tests of section 11 show that the design holds?"
