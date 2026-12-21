@@ -331,3 +331,35 @@ recmcp runs; flooding the journal, sealing and `--verify`; what a program can
 do to a notice on Plasma and LXQt; launcher requests from a `no_new_privs`
 process, bubblewrap and a container; doas, cgroups and Yama on AcornOS; an event
 unit across a restart; each desktop app beside an unmarked and a marked copy.
+
+## 12. Order of work
+
+Each step names the fixes of section 11 it carries.
+
+1. **The root tests** of section 11, on a test machine. The first ones decide
+   whether the design holds: the check sees the caller's cgroup inside sudo's
+   authentication step; where a sudo from a mark lands; that the person cannot
+   join a mark.
+2. **The check and the PAM line:** a small compiled check program (hole 10), the
+   line in `/etc/pam.d/sudo` only, `Defaults noninteractive_auth` (hole 11), no
+   `pam_systemd` for a call from a mark (hole 4), `timestamp_timeout=0`
+   (hole 6). Tried first with a mark made by hand.
+3. **The launcher:** LevitateOS's own root service with a path socket in a
+   root-owned folder; checks the caller (hole 2) and `ptrace_scope` (hole 9);
+   writes the record before the start (hole 5); asks systemd for a transient
+   service unit per mark, named by uid, `Slice=agent.slice`, no `Delegate=`, no
+   `PAMName=`, ending with its main process (holes 1, 8, 10); its own session
+   and terminal for the agent (hole 6); compares the PAM file and sudoers with
+   the release (hole 14).
+4. **Seeing and stopping:** the launcher's own journal namespace, `agent list`,
+   the marks since the last login on the login screen (hole 5), and the kill
+   switch with the launcher's ledger (hole 7).
+5. **recmcp** takes a call from inside a mark as given, instead of a grant.
+6. **The agent programs** installed by Recipe start through the launcher: their
+   command and their desktop entry.
+7. **Later:** event agents, once hole 3 has a fix; desktop apps (hole 12);
+   AcornOS (doas and cgroups without systemd).
+
+Where the code lives is not decided. The other system tools each have a
+repository of their own under the LevitateOS organization, added here as a
+submodule under `tools/` (`.gitmodules`).
