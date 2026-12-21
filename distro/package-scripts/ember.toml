@@ -1,0 +1,151 @@
+# The install scripts and triggers of EmberOS's Rocky Linux 10.3 packages, and what we
+# do about each. Our build places a package's files and never runs its scripts.
+# `cargo xtask base lock` stops on a script that is not listed here or that
+# changed (`scripts` is its digest). Each package has exactly one answer:
+#   done       = where our build or Recipe does the same
+#   not_needed = why the script has nothing to do on our systems
+#   missing    = what is not done, and what a person would notice
+
+[NetworkManager]
+scripts = "765026096230f89f8cca81fd41ef947c7a9f0d422cf4ea5c13a9c5bea0b34613"
+done = "network.rhai configure() enables the service, the dispatcher alias and wait-online; udev and firewall reloads are for a running system"
+
+[audit]
+scripts = "cd3cd84744ab756d3b8555f406b12753e4e41fa1f1dd4d829a31107e6e7a5fdb"
+done = "installed-system.rhai capability_services() enables auditd.service"
+
+[audit-rules]
+scripts = "89ecee241452d1b4f9a730a95e98b8e6d81e54d6af8ad5c01650ce30cfecc8bf"
+done = "rpm-effects.rhai audit_rules() writes the rules; auditd.service itself Wants= audit-rules.service, which loads them"
+
+[authselect-libs]
+scripts = "b8d9ac0bffae168996a91c3ee2eb2568a480f130fad9e80f9cfc75ab5e87e40f"
+missing = "authselect itself is never set up, so `authselect enable-feature` refuses; the PAM and nsswitch files it would write are made (rpm-effects.rhai)"
+
+[bash]
+scripts = "f330af7ade149c6f21c3ccf042ec9507c84b095b8e6f8404ba289330a92d5c16"
+done = "installed-system.rhai bash_login() writes /etc/shells with sh and bash"
+
+[ca-certificates]
+scripts = "178f9ea6017088db9495421b92ca92c3aef5aa9c7b8872aff8bb019bde44a172"
+done = "rpm-effects.rhai ca_trust(); own CAs: ca-trust-anchors.service at boot. The ca-legacy link is not made, but its bundle is empty"
+
+[chrony]
+scripts = "9e16b9631d5fb7bdb56279491a33207c5d2fbc9d5430840389394996bb8200dc"
+done = "installed-system.rhai capability_services() enables chronyd; rpm-effects.rhai sysusers() makes the account; chrony-helper no longer exists"
+
+[crypto-policies]
+scripts = "5a5643bb0c3ca2a56b7a7b37898c2e7be2c7d6e0e7f42a27801c5fdb721ae827"
+done = "rpm-effects.rhai crypto_policies()"
+
+[dbus-broker]
+scripts = "9401b20040e4992c1b6f92bb4317909d66859ed13e54629e5a5fea3258da7747"
+done = "rpm-effects.rhai package_effects() (system bus) and presets() (user bus) make its dbus.service links"
+
+[dbus-common]
+scripts = "8b7dcdeaf59c81b30923c30c4bc6405a3498c31f464e9106e079be1ce1775480"
+done = "rpm-effects.rhai package_effects() (system) and presets() (user) enable dbus.socket"
+
+[dbus-daemon]
+scripts = "b77fdda64ffee68194a0f57f3d38ce6130c8ef9f47d0ce5af0f10f1dac8abd35"
+not_needed = "we run dbus-broker, and the distribution's presets leave dbus-daemon.service off; the dbus account comes from rpm-effects.rhai sysusers()"
+
+[device-mapper-event]
+scripts = "0fc61b98005fd8ae3cb1a4f12856c5e0e586b6517e71391e4105c491965eb436"
+missing = "dm-event.socket is not enabled: with lvm2-monitor off too, LVM mirrors, snapshots and thin pools may go unwatched"
+
+[filesystem]
+scripts = "22e44fbfb484867b02a5f74e11f9713672fdc870c65c34446bc74b878f1751f2"
+missing = "only the /usr/lib/debug links for debug symbols are not made; the other links and folders are (rpm-effects.rhai)"
+
+[firewalld]
+scripts = "f99dd0f0d17e89f3666d85e5c8a91eda091f94e0b4059adf9a89e26368f5b0b1"
+done = "firewall.rhai configure() enables firewalld.service; the other script replaces a link of older versions"
+
+[glib2]
+scripts = "69db9cccb2ec8ff8d254714eaf3638a32b1016a0a13d4ef9e933224da27ecc59"
+done = "root-effects.rhai gio_modules() and gsettings_schemas(), after every system change"
+
+[glibc]
+scripts = "f92f7ab8b911cbf379900422f5d80c294b4a01bb4148c4f04f2e5d0af72e7d1a"
+missing = "iconvconfig never runs, so gconv-modules.cache is empty: iconv reads its text lists instead, a little slower. Library cache: see glibc-common"
+
+[glibc-all-langpacks]
+scripts = "aea0a79782505a0be6f761daaee9195fb045f069af3111b77d19d38ebe4aaacb"
+done = "rpm-effects.rhai locale_archive()"
+
+[glibc-common]
+scripts = "8516f8f5a955f23ac55ae0e22322eed95c0d13d5561ccc1c5ea6c7cd7e617d7d"
+done = "Recipe rebuild_library_cache() after each system change, else ldconfig.service; without a cache the loader searches /usr/lib64 itself"
+
+[groff-base]
+scripts = "c75863fce7910b07a8a3a9276d6c90f13488eaf5a0cddfd24964c7215a206e40"
+done = "manuals.rhai configure() makes the soelim links"
+
+[iproute]
+scripts = "3ba673e50ddddd03ad286536014c36900a1fef41a3313f110817a4a647cf880f"
+not_needed = "only puts back .rpmsave files left by an upgrade"
+
+[libgcc]
+scripts = "f7289fb44eb60fdda2d3fc303d05a68a2efb352f3056ef31ef440f7dccb16090"
+done = "runs ldconfig: Recipe rebuild_library_cache() after each system change, else ldconfig.service"
+
+[libutempter]
+scripts = "00a48d09b96c2460cd75182424aa7187e86df1490b2eaa442d02584b5457a47d"
+done = "rocky-rpm-package-effects.rhai scriptlet_accounts() makes utempter; utmp comes with the setup package"
+
+[lvm2]
+scripts = "fb9b0ce9304e21f0c9c4530a322c78ff1515827a7d79475e589d43e5359b8a1a"
+missing = "lvm2-monitor.service and lvm2-lvmpolld.socket are not enabled: full snapshots or thin pools and failed mirrors may go unhandled"
+
+[man-db]
+scripts = "c5e5a2b6ca2cf463540b30ed9b4727055d259536eaf017f08e68c63ad59da1ec"
+done = "manuals.rhai configure(): the man, apropos and whatis links, and a timer that refreshes the search database after each boot"
+
+[mdadm]
+scripts = "8e37cf01e905b3964e328ddd177000ee81191798d537047c8eaf2ee788aeab0f"
+missing = "raid-check.timer is not enabled: RAID arrays are never scrubbed for bad blocks. mdmonitor is started by the udev rule"
+
+[microcode_ctl]
+scripts = "3846063cb25e952ca3233fa0c4c399f3b7bdf3d9f5a25928a0ba11f519b60037"
+done = "distro/builder/src/microcode.rs loads it before the kernel starts; loading it later is off in our kernel"
+
+[nftables]
+scripts = "d71904c76e064a332d2bb9717a6dbd804ffa0025071b9e02d2d800806c63a84f"
+not_needed = "Rocky's presets leave nftables.service off; firewalld manages the firewall"
+
+[openssh-clients]
+scripts = "115e1d09281426d3719c7822c1e34414cfc572c484e93f4528b0c8ce0a767c0a"
+not_needed = "the distribution's user presets leave ssh-agent.service and ssh-agent.socket off, as we do"
+
+[openssh-server]
+scripts = "798ae5f80a7da7d95686d834d791a590aea89f19c9d951c2c8df0d97e47786e8"
+not_needed = "sshd is off on purpose until the user enables it (installed-system.rhai, capability_services() comment); the rest is for upgrades"
+
+[p11-kit-trust]
+scripts = "c00085abea490cd2746fb8ecc66b5e3913fe75689bbbd0d895faae9c7835c7e9"
+done = "rpm-effects.rhai trust_module() makes the libnssckbi.so link"
+
+[setup]
+scripts = "d753a524311fdb2a09bf4b87503145214912378cf6f4c871260f99ea39d2cac3"
+not_needed = "newaliases is not installed, .rpmnew files never exist here, and systemd-tmpfiles-setup.service runs at every boot"
+
+[smartmontools]
+scripts = "dbfc0a7df9df568e352f774bc556a15f287f96575ff75b98ac8d382ef73f49a1"
+missing = "smartd.service is not enabled: a failing disk gives no warning in the journal. The distribution enables it; smartctl by hand works"
+
+[systemd]
+scripts = "6921d90fcfc5952320e09d309b439107fb462dc53017b5a9a92ad1fe8dd9e59c"
+missing = "preset-all: systemd-userdbd.socket, sysext and confext stay off, so extension images are ignored. Accounts, tmpfiles and catalog are done"
+
+[systemd-udev]
+scripts = "c97c468f5237a9629a6a01bcb79cf427d4f966fe2d88af91bfe37b8e07b28b6d"
+done = "rpm-effects.rhai and root-effects.rhai hardware_database(), presets(); Rocky leaves systemd-boot-update.service off as we do"
+
+[util-linux]
+scripts = "0b7dfb7865665b4ca1f1d8801246f137644cf3e50d7e9b7e9b1eb834dc27fe74"
+done = "installed-system.rhai trim_timer() enables fstrim.timer"
+
+[vim-common]
+scripts = "b27ffbb8b3595c0f123ee776ac59cf8566c54623645f8bcc56ab63dbb09500c3"
+not_needed = "indexes help files in /usr/share/vim/vimfiles/doc; no locked package puts a file there"

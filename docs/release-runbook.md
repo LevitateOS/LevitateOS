@@ -71,6 +71,15 @@ cargo xtask mirror check --upstream
 ```
 
 Every lock is rewritten in full; nothing is kept from the last release.
+The packages' install scripts never run, so `base lock` stops, writing no
+lock, when a base or desktop package has a script that is new or changed, or
+when an entry of `distro/package-scripts/<distro>.toml` has nothing to answer.
+It names each one and writes its text to
+`.artifacts/package-scripts/<distro>/`. Read it, do in the effect recipes what
+it needs, write `done`, `not_needed` or `missing` in the ledger with the
+printed `scripts = "…"` line, and run the command again. `cargo xtask base
+scripts <distro>` does the same check on the committed locks without moving
+them.
 `mirror check --upstream` asks the mirror for every pinned file and reports
 the pins upstream no longer serves: run `cargo xtask mirror sync` until the
 mirror has them all, or a user's reinstall of that group fails.

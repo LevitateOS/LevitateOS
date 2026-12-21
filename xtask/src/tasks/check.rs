@@ -88,6 +88,10 @@ pub fn run() -> Result<()> {
         }
         Err(e) => sweep.step("workflow actions pinned by commit", Err(e)),
     }
+    sweep.step(
+        "package script ledgers (distro/package-scripts) fit the locks",
+        crate::tasks::package_scripts::check_ledgers(&root),
+    );
     for &(name, recipe, family, assets) in PREBUILT_PINS {
         sweep.step(name, prebuilt_pins(&root, recipe, family, assets));
     }

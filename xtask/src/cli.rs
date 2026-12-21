@@ -366,6 +366,12 @@ pub enum BaseCmd {
         #[arg(long)]
         check: bool,
     },
+    /// Write out the install scripts of the locked base and desktop packages and check them
+    /// against distro/package-scripts/<distro>.toml (exit 1 on a script nobody answered).
+    Scripts {
+        #[arg(value_parser = DistroParser)]
+        distro: Distro,
+    },
     /// Share the base and desktop locks out among the group recipes in recipes/ and write their pins.
     Groups {
         #[arg(value_parser = DistroParser)]

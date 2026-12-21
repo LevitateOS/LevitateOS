@@ -10,6 +10,7 @@ pub mod kernels;
 pub mod latest;
 pub mod licence_check;
 pub mod mirror;
+pub mod package_scripts;
 pub mod pins;
 pub mod prebuilt;
 pub mod progress;

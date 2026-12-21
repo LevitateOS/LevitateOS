@@ -1,0 +1,471 @@
+# The install scripts and triggers of LevitateOS's Fedora 45 packages, and what we
+# do about each. Our build places a package's files and never runs its scripts.
+# `cargo xtask base lock` stops on a script that is not listed here or that
+# changed (`scripts` is its digest). Each package has exactly one answer:
+#   done       = where our build or Recipe does the same
+#   not_needed = why the script has nothing to do on our systems
+#   missing    = what is not done, and what a person would notice
+
+[NetworkManager]
+scripts = "765026096230f89f8cca81fd41ef947c7a9f0d422cf4ea5c13a9c5bea0b34613"
+done = "network.rhai configure() enables the service, the dispatcher alias and wait-online; udev and firewall reloads are for a running system"
+
+[accountsservice]
+scripts = "23b96546b2e342d8ec7db1752671b5c14a735b9d8e51dc019c1f8b8949dfe51c"
+not_needed = "not enabled at boot as Fedora does, but its D-Bus file starts accounts-daemon on first use"
+
+[adwaita-icon-theme]
+scripts = "228ad6d8c12e88a47a4d1dcc677e1c6b3012927451ea68778bda0d0cf63e299a"
+done = "root-effects.rhai icon_caches(), after every system change"
+
+[adwaita-icon-theme-legacy]
+scripts = "ea599b84c415dde9ed9a5c678ab90cff60197ac26e77570fc0e3e61689d524c3"
+done = "root-effects.rhai icon_caches(), after every system change"
+
+[alsa-sof-firmware]
+scripts = "e0323dcfb69a52b5f455fb3928381c61b39c8b2aaeef3e283c5e98d0105980d2"
+not_needed = "only replaces a link and renames a folder left by older versions"
+
+[appstream]
+scripts = "9f8437ef3c5a0880f0c01f9b648a67bbb0a5dc0125b615721f951daf2126fcd1"
+not_needed = "caches software catalogues in /usr/share/swcatalog/xml; no locked package has one, and libappstream makes a cache per user"
+
+[audit]
+scripts = "cd3cd84744ab756d3b8555f406b12753e4e41fa1f1dd4d829a31107e6e7a5fdb"
+done = "installed-system.rhai capability_services() enables auditd.service"
+
+[audit-rules]
+scripts = "153874b2441b879e8971e83214bbf63a38e8a3e29f6b7fd0a40c6d6892c61fa5"
+done = "rpm-effects.rhai audit_rules() writes the rules; auditd.service itself Wants= audit-rules.service, which loads them"
+
+[authselect-libs]
+scripts = "b8c12b046ea994103df7caa5abc529425253bceca49eaef08fd829e2120bdf9c"
+missing = "authselect itself is never set up, so `authselect enable-feature` refuses; the PAM and nsswitch files it would write are made (rpm-effects.rhai)"
+
+[avahi]
+scripts = "358657be806b754b24cb0c3ecbac5c8ef15a47cbff3f2779f84bdab277ca6bd8"
+missing = "/etc/localtime is not copied into /etc/avahi/etc: avahi's own time stamps would be UTC. Socket and D-Bus alias: printing.rhai configure()"
+
+[bash]
+scripts = "f330af7ade149c6f21c3ccf042ec9507c84b095b8e6f8404ba289330a92d5c16"
+done = "installed-system.rhai bash_login() writes /etc/shells with sh and bash"
+
+[bind-utils]
+scripts = "ca3c1607cfafaba430d5fe04ce4f3150126ee860a24659d21573a6c450f7790f"
+not_needed = "only cleans up alternatives links left by bind-utils builds older than 32:9.18.40; we make none"
+
+[binutils]
+scripts = "733f1d36a4c104a6dc551f7298c25bdf2139a21f4110ba733dac7fbb81e0b1ae"
+done = "dev-c.rhai configure() links ld to ld.bfd"
+
+[bluez]
+scripts = "25e1a342f8e686d4e038888c0e0ff0f662f66b5fb8340a5151ff68296e0aa867"
+done = "bluetooth.rhai configure(): D-Bus alias and bluetooth.target link"
+
+[bluez-obexd]
+scripts = "822ee93ca4e4d2657a562d7d78d73f66dfe204dd7a08fdd2ad3cb0d475592ed7"
+not_needed = "the package itself carries the D-Bus alias link, so obexd starts on first use without being enabled"
+
+[bolt]
+scripts = "93e76ffe98a2fc0b0e6f6cdd4f3b9374a380fe1b36c3e39a6fb3604e03325982"
+not_needed = "the unit has no [Install] section, so there is nothing to enable; D-Bus starts it"
+
+[breeze-icon-theme]
+scripts = "12dab643b08dc3d05e78a70be2d7ee5c2dc8299973e87e98e1a9541e34fe7a0b"
+done = "root-effects.rhai icon_caches(), after every system change"
+
+[brlapi]
+scripts = "9fce20676adf11a934077c5eaed2e3c68120ed74fb6ca92167d3422fb5891d37"
+missing = "/etc/brlapi.key is not made: Orca could not log in to a braille display service. brltty itself is not packaged, so nothing breaks today"
+
+[ca-certificates]
+scripts = "f1baefb0fac61a82375d11335dd283458a2b213ccb3f30ae6bb73121cbe4ae17"
+done = "rpm-effects.rhai ca_trust(); own CAs: ca-trust-anchors.service at boot. The ca-legacy link is not made, but its bundle is empty"
+
+[chromium]
+scripts = "bfc6c9870fef9516f590cbf7150b2b33cc131d24632efd7abb01f0fc51db52ab"
+not_needed = "only sets SELinux labels, and we have no SELinux"
+
+[chrony]
+scripts = "a3e5335c87c4a3bbed680e582e0dac1e1cf7e4fc8cfd1502c5f0804ee436c0b3"
+done = "installed-system.rhai capability_services() enables chronyd; rpm-effects.rhai sysusers() makes the account; chrony-helper no longer exists"
+
+[colord]
+scripts = "675a26d173fe011730eef25e0c88c0ca1317286396dff36b796bb0d7296912c2"
+not_needed = "the unit has no [Install] section, so there is nothing to enable; D-Bus starts it"
+
+[crypto-policies]
+scripts = "743bf7176304b0f04f160fc04fea28138a353b88c81dbf0fa7dee8d549df79ca"
+done = "rpm-effects.rhai crypto_policies()"
+
+[cups]
+scripts = "a0791a51f968e7a32253e4f4d4073051979fde2a95045d78ecddc4d36c968234"
+done = "printing.rhai configure() enables cups.socket and cups.path; samba-client, for the smb trigger, is in no lock"
+
+[cups-client]
+scripts = "07d54fdf64b7c0da6f5edf300513c41800dd681e6800ab516948fa7bd711d741"
+done = "printing.rhai configure() makes the lpr, lp, lpq, lprm, lpstat, cancel and lpc links and their manual pages"
+
+[cups-filters]
+scripts = "114ded0e37d1fe437f57c0407bc1525f63a3f5eac4a04d2ab67fc8e0da5fde4d"
+not_needed = "Fedora's presets leave foomaticrip-upgrade.service off; the rest cleans up after upgrades"
+
+[dbus-broker]
+scripts = "9401b20040e4992c1b6f92bb4317909d66859ed13e54629e5a5fea3258da7747"
+done = "rpm-effects.rhai package_effects() (system bus) and presets() (user bus) make its dbus.service links"
+
+[dbus-common]
+scripts = "8b7dcdeaf59c81b30923c30c4bc6405a3498c31f464e9106e079be1ce1775480"
+done = "rpm-effects.rhai package_effects() (system) and presets() (user) enable dbus.socket"
+
+[dbus-daemon]
+scripts = "c75c463b5c71b853548801eacf60a8fb22cb6a9738f457ceed1006aa77dd8273"
+not_needed = "we run dbus-broker, and the distribution's presets leave dbus-daemon.service off; the dbus account comes from rpm-effects.rhai sysusers()"
+
+[dconf]
+scripts = "90dc276ea8cbbacfd4aa55a2c4bba8689ef904ad4be79b452aa7a29fdd2208ee"
+missing = "`dconf update` never runs, so /etc/dconf/db/{local,site,distro} are absent: GTK programs may log a warning. No settings are lost"
+
+[desktop-file-utils]
+scripts = "ec9dcf797df42f8da663a4163a26617bd4869a7a7f0bb80f61dddaaac85bc0b4"
+done = "root-effects.rhai desktop_database(), after every system change"
+
+[docbook-dtds]
+scripts = "1e5247b1da68b602eec0cf755370bdb79a5838e5045093e35d70354a9d2c3831"
+missing = "the DocBook DTDs are not in the XML catalogue: building DocBook documents offline fails to find them"
+
+[docbook-style-xsl]
+scripts = "2c7469b353947f079b4cbddb10a204e1983b06064878ce65bba88eb4ee21a15e"
+missing = "the DocBook stylesheets are not in /etc/xml/catalog: xsltproc fetches them from the network, or fails offline"
+
+[filesystem]
+scripts = "97e23cadcb813be6efa4607cfc5cc5350d49a13782e5a499c811d087244ee641"
+missing = "/usr/local/sbin (link to bin) and the /usr/lib/debug links are not made; the other links and folders are (rpm-effects.rhai)"
+
+[firefox]
+scripts = "6edb31981faeabd84aa0e1b40ed7e460a80fb0b9e9758eca414e1c5f56559c22"
+not_needed = "only converts a folder layout of older versions"
+
+[firewalld]
+scripts = "82e19992926e74570885b2a95d863cc93a346af375c78078090cd432e281b0c4"
+done = "firewall.rhai configure() enables it and makes the firewalld.conf and polkit policy links (the standard choice)"
+
+[fontconfig]
+scripts = "f5b977d67c2716d8d69547b0767df02ff4c22f0f5dd29c936001015164d276c0"
+missing = "fonts.dtd is not added to /etc/xml/catalog (only XML checkers care). Font caches are done: root-effects.rhai fonts()"
+
+[freetype]
+scripts = "da076cb20fd2a5de211a452a1bc34743f8fee8c17a66fcfe11223dc88248a233"
+not_needed = "only runs on an upgrade from freetype before 2.0.5 (2001)"
+
+[fwupd]
+scripts = "a30b6bef023d408427b580d8c0efe5512f47583dc5c37e8621a02fc1357783db"
+not_needed = "Fedora 45's presets do not enable fwupd-refresh.timer; fwupd.service has no [Install] and D-Bus starts it"
+
+[gdb]
+scripts = "54614adbabb8285ae10107741cf4f511792f3a2751abdcc27f9820438f411957"
+not_needed = "only moves auto-load folders of older versions"
+
+[gdk-pixbuf2]
+scripts = "e821111f26f4eeb018e651a5a7c131deffe6c1c160538a0a2724aadfd8a33d2c"
+done = "root-effects.rhai module_cache(), after every system change"
+
+[geoclue2]
+scripts = "c9332e523d587333b70b5f6771f915a764d33294afb1c13b6357b4f096bb48bc"
+not_needed = "the unit has no [Install] section, so there is nothing to enable; D-Bus starts it"
+
+[glib2]
+scripts = "69db9cccb2ec8ff8d254714eaf3638a32b1016a0a13d4ef9e933224da27ecc59"
+done = "root-effects.rhai gio_modules() and gsettings_schemas(), after every system change"
+
+[glibc]
+scripts = "4fabf560f4999f04cbb4147b6662eef2e07f1be4696e60bbbb00c74cf0d50e1f"
+missing = "iconvconfig never runs, so gconv-modules.cache is empty: iconv reads its text lists instead, a little slower. Library cache: see glibc-common"
+
+[glibc-all-langpacks]
+scripts = "aea0a79782505a0be6f761daaee9195fb045f069af3111b77d19d38ebe4aaacb"
+done = "rpm-effects.rhai locale_archive()"
+
+[glibc-common]
+scripts = "5ccab6db83e0299b9034e1d65b65eb9b883fe2b8bf0387597123215a499fe4a7"
+done = "Recipe rebuild_library_cache() after each system change, else ldconfig.service; without a cache the loader searches /usr/lib64 itself"
+
+[glibc-gconv-extra]
+scripts = "5e1addc1f9f35e2d812cb91e1ec6c5e4095bdfeb56be04e99f6c165ced8ee5f0"
+missing = "iconvconfig never runs, so its converters are not in gconv-modules.cache: iconv reads the text lists instead, a little slower"
+
+[gnupg2-dirmngr]
+scripts = "46cd8ef6266bc6a662042f0ec1761b503addcd3a9023c88f9706f948c71964bf"
+not_needed = "Fedora's presets leave dirmngr.service off; the programs start it when needed"
+
+[gnupg2-gpg-agent]
+scripts = "f9c589876fa7d5af068c5c2ea9e5865fb520e6bc5ef42030a73e82e3dc6dea6e"
+not_needed = "Fedora's presets leave gpg-agent.service off; the programs start it when needed"
+
+[gnupg2-keyboxd]
+scripts = "19eb3e41855a45195db8ddf397b87928f820233daaf465d32bda360db74d6ae9"
+not_needed = "Fedora's presets leave keyboxd.service off; the programs start it when needed"
+
+[groff-base]
+scripts = "c75863fce7910b07a8a3a9276d6c90f13488eaf5a0cddfd24964c7215a206e40"
+done = "manuals.rhai configure() makes the soelim links"
+
+[gtk2]
+scripts = "c8f2a1e91e1a39d0cee5e7ab0595287dea1ffcea5d2114c4a6ce4174ce7ff1b2"
+not_needed = "caches GTK 2 input method modules, and no locked package has one"
+
+[gtk3]
+scripts = "a27764bf27c3a0f811f1ecab577ee94bfc6ebaeaa7dd04319c0a588c77a18851"
+done = "root-effects.rhai module_cache(), after every system change"
+
+[hicolor-icon-theme]
+scripts = "f619d9860f6bf3331d706bb51e5eea10ac9934a17fd889189c9b654f7840c3ef"
+done = "root-effects.rhai icon_caches(), after every system change"
+
+[i2c-tools]
+scripts = "17dd0911b22a35ed684b1d06bae1c053d147091e04f5937ceefc66547ba644d6"
+missing = "i2c-dev is not loaded: our kernels do not build it (CONFIG_I2C_CHARDEV), so ddcutil and external monitor brightness cannot work"
+
+[iio-sensor-proxy]
+scripts = "0b9896e27fc6846371e18bac2ba2cb34ea998c95cca2d6d177e6fbb5cd42c7f6"
+not_needed = "no [Install] section, so there is nothing to enable; its udev rule starts it when a sensor appears"
+
+[ipp-usb]
+scripts = "df0a2ff350bc5e490d85b693b19e7d7f5fdfce6d183079c552c35b8b251f38e1"
+not_needed = "nothing to enable: its udev rule starts it when a USB printer is plugged in"
+
+[kf6-kded]
+scripts = "ae86a599562de20fc2dd1ec78710a87b45b3e64561cc77591de059989d3cd5b8"
+not_needed = "Fedora's presets do not enable plasma-kded.service; Plasma and D-Bus start it"
+
+[knighttime]
+scripts = "387684d32bb9d2efc1df479549e83c8646abd774ff60892bf3323a90b5a716a5"
+not_needed = "Fedora's presets do not enable plasma-knighttimed.service; it is started on demand"
+
+[libcanberra]
+scripts = "2cc5c3ad501d660e21e7d9129ce8f4f95f9a2f7126079f75abb61dd090d7a9a0"
+not_needed = "Fedora's presets leave the three canberra start and stop sounds off"
+
+[libinput]
+scripts = "7b3cffaa4d0c9bc45e8e4c30b30ceb28602d681c8703d56ee8e2309f94ffac37"
+not_needed = "the script is /bin/sh with no commands"
+
+[liblastlog2]
+scripts = "753aada9b9e4270d28a29aaa6dbb4f6021a252d1382e6e40e4235741880330e3"
+not_needed = "Fedora's presets leave lastlog2-import.service off; it only imports an old lastlog file, which we never have"
+
+[libwbclient]
+scripts = "059b82084c4be92964060dda42e5d8352c83d76deab85188133f7c44b0094be5"
+not_needed = "only removes files of older versions"
+
+[man-db]
+scripts = "710972ccabf5718bcc966dbd5f5ee050286f2507eda3031f62da41f5175e6bde"
+done = "manuals.rhai configure(): the man, apropos and whatis links, and a timer that refreshes the search database after each boot"
+
+[mdadm]
+scripts = "aa5c83088384c29287478e2e8f696d20befdfad79db34e3c365008baaa3aaf35"
+missing = "raid-check.timer is not enabled: RAID arrays are never scrubbed for bad blocks. mdmonitor is started by the udev rule"
+
+[nftables-services]
+scripts = "89fb921c6e4bae41d7a524483562a2c5b3ed0728d9c57356dba08a66ecc423dc"
+not_needed = "Fedora's presets leave nftables.service off; firewalld manages the firewall"
+
+[nmap-ncat]
+scripts = "0525fc03215e741195b5ec87025b61f1c0754579a69f7c99f4112a4b04c894cc"
+done = "dev-tools.rhai configure() links nc and its manual page to ncat"
+
+[nodejs26]
+scripts = "962cfa53fe6305eba43ca2681e9f9d7f124855dea8dc65a5bf604691788b1797"
+not_needed = "only removes a link of older versions"
+
+[nss]
+scripts = "d614d448db9c3a6b2355bf7c95470fed4f9486a155232cea20d66c2861fa2e6d"
+not_needed = "only merges a database when an older version is upgraded"
+
+[nss-mdns]
+scripts = "21d9b83633145daad91a16f6f74fb09aa1b6ede66b4878ff04650c82f9e2c906"
+done = "rpm-effects.rhai name_services() has mdns4_minimal in nsswitch.conf"
+
+[nss-sysinit]
+scripts = "dd325fc6d00e5f9d89d4cba7cad52a62e75bb68f4b197cc0006137ce761fd295"
+not_needed = "only repairs an upgrade from nss-sysinit before 3.12.8 (2010)"
+
+[nvidia-gpu-firmware]
+scripts = "45424a72bcb3d5e042fc13439c8245adc4baf6ac87fbe023f210a9cf1d68800b"
+not_needed = "only moves folders of older versions out of the way"
+
+[openssh-clients]
+scripts = "115e1d09281426d3719c7822c1e34414cfc572c484e93f4528b0c8ce0a767c0a"
+not_needed = "the distribution's user presets leave ssh-agent.service and ssh-agent.socket off, as we do"
+
+[openssh-server]
+scripts = "cec33a3abc690d905e6d7d19d5541850658141dd2dc542c3350811a23c35cee3"
+not_needed = "sshd is off on purpose until the user enables it (installed-system.rhai, capability_services() comment); the rest is for upgrades"
+
+[openvpn]
+scripts = "7b06b9efa3d23a782bf70aa933c8463350dc01d828e32e3226d1f423364d266f"
+not_needed = "loops over running VPN units; on a fresh system there are none"
+
+[p11-kit-trust]
+scripts = "c00085abea490cd2746fb8ecc66b5e3913fe75689bbbd0d895faae9c7835c7e9"
+done = "rpm-effects.rhai trust_module() makes the libnssckbi.so link"
+
+[pipewire]
+scripts = "740adb8181ad399c150c376271c6e8a211149e2a4797c22085d18d3e866b5bbf"
+done = "audio.rhai configure() enables pipewire.socket for every user"
+
+[pipewire-pulseaudio]
+scripts = "482184ee1bede8317b7f64151097fabdf91ba64eb32dfbc834df77abe1a91af5"
+done = "audio.rhai configure() enables pipewire-pulse.socket for every user"
+
+[plasma-drkonqi]
+scripts = "eb6d0a0ec8711425306d56870d0d7be4393f056f1eb22c3508ba96fb6b790254"
+not_needed = "Fedora's presets leave drkonqi-sentry-postman.service off (it sends crash reports to KDE)"
+
+[plasma-workspace]
+scripts = "752ab0589999419d92aef96be1a119cfcaf7b6620272426d2312ca96716b7579"
+not_needed = "only sets an SELinux switch, and we have no SELinux"
+
+[polkit]
+scripts = "359ed0089f9767ddbf46e35be8a175c3e7202c1770e3105c8eb91db7ac218739"
+not_needed = "the unit has no [Install] section, so there is nothing to enable; D-Bus starts it"
+
+[power-profiles-daemon]
+scripts = "30fae9e3f16385edc21cd0e10ebd92a56d3f6d45d95c37a0d7a619a880ee3e8e"
+done = "plasma.rhai configure() enables power-profiles-daemon.service"
+
+[rpm]
+scripts = "bba85c6ee32db85bcca595961f8f58abc12bfcab8811339fc046f503be4d9dae"
+not_needed = "there is no RPM database on our systems to move or rebuild"
+
+[rtkit]
+scripts = "3876cbcf1259e74905ed4aad47f73ead118a58a2b824b34feeaee5303191eb3a"
+not_needed = "not enabled at boot as Fedora does, but its D-Bus file starts rtkit-daemon when PipeWire asks for it"
+
+[samba-common]
+scripts = "6e0ddff3c62165314babcb75d8e31c11ab15c9e8bf9664d4e8e0445186ae458e"
+not_needed = "systemd-tmpfiles-setup.service makes its folders at every boot; the rest moves files of older versions"
+
+[sane-backends]
+scripts = "d221d053fe57895ec4a3d8b5a89f726bfd5daa3126fc41ba31b308463313906e"
+done = "root-effects.rhai hardware_database(), and skanlite.rhai configure() turns epsonds autodiscovery off"
+
+[setup]
+scripts = "8500f8f7acba7f8fed34de5e59f7e04899e15cc417e8a3e3eeb2710bd17db254"
+not_needed = "newaliases is not installed, .rpmnew files never exist here, and systemd-tmpfiles-setup.service runs at every boot"
+
+[shared-mime-info]
+scripts = "65bee002e97330324198c322bbd8bf36b1887742aaa4319f650ff0fa666605a4"
+done = "root-effects.rhai mime_database(), after every system change"
+
+[smartmontools]
+scripts = "dbfc0a7df9df568e352f774bc556a15f287f96575ff75b98ac8d382ef73f49a1"
+missing = "smartd.service is not enabled: a failing disk gives no warning in the journal. The distribution enables it; smartctl by hand works"
+
+[sound-theme-freedesktop]
+scripts = "6e2aabfd53fb6a0228ee335e6402de02f6ce8bf9993d3a4597400460529de02f"
+not_needed = "only touches folder times for an icon-style cache that sounds do not have"
+
+[speech-dispatcher]
+scripts = "3f9505f7bec140b5225b4d018e8f7868e16050b45232e027bf183ff761df66f1"
+not_needed = "Fedora's presets leave speech-dispatcherd.service off; programs start their own copy for the user"
+
+[spice-vdagent]
+scripts = "f374805acd8b00dfb9d34e94b4a2d9a9b3a4aa0be6ef6d2a78446dea09907a00"
+not_needed = "nothing to enable: its udev rule starts the socket when the VM has a SPICE channel"
+
+[systemd]
+scripts = "e08652e41d04144f33906a148e9e1e7c0b8f17b9d764e75bc873131e62cb6d08"
+missing = "preset-all: systemd-userdbd.socket, sysext and confext stay off, so extension images are ignored. Accounts, tmpfiles, catalog and journal are done"
+
+[systemd-udev]
+scripts = "dfd40c9dc8a1cf5747ff039ad41ee55c16e65b5642ce9f21f450f2423fb38369"
+missing = "systemd-oomd and systemd-homed stay off: full memory can freeze the desktop, homectl fails. hwdb, pstore, remote-cryptsetup and getty are done"
+
+[udisks2]
+scripts = "50017fc90ab065d5d7b2ec585a3ba4d0ae6f7f3d93a0d6149708af27e61f92d0"
+not_needed = "not enabled at boot as Fedora does, but its D-Bus file starts udisks2 on first use"
+
+[upower]
+scripts = "0eb61471f4502ac8116aec6325625d9e64d7d52f24b0989ecf1b11e706a01eec"
+not_needed = "not enabled at boot as Fedora does, but its D-Bus file starts upower on first use"
+
+[urw-base35-bookman-fonts]
+scripts = "7f145069a98a9782e78c47510156e8f2fb1ae0274d3a2e3100df3014550222bf"
+not_needed = "only removes a state folder when an older version is upgraded"
+
+[urw-base35-c059-fonts]
+scripts = "7f145069a98a9782e78c47510156e8f2fb1ae0274d3a2e3100df3014550222bf"
+not_needed = "only removes a state folder when an older version is upgraded"
+
+[urw-base35-d050000l-fonts]
+scripts = "7f145069a98a9782e78c47510156e8f2fb1ae0274d3a2e3100df3014550222bf"
+not_needed = "only removes a state folder when an older version is upgraded"
+
+[urw-base35-gothic-fonts]
+scripts = "7f145069a98a9782e78c47510156e8f2fb1ae0274d3a2e3100df3014550222bf"
+not_needed = "only removes a state folder when an older version is upgraded"
+
+[urw-base35-nimbus-mono-ps-fonts]
+scripts = "7f145069a98a9782e78c47510156e8f2fb1ae0274d3a2e3100df3014550222bf"
+not_needed = "only removes a state folder when an older version is upgraded"
+
+[urw-base35-nimbus-roman-fonts]
+scripts = "7f145069a98a9782e78c47510156e8f2fb1ae0274d3a2e3100df3014550222bf"
+not_needed = "only removes a state folder when an older version is upgraded"
+
+[urw-base35-nimbus-sans-fonts]
+scripts = "7f145069a98a9782e78c47510156e8f2fb1ae0274d3a2e3100df3014550222bf"
+not_needed = "only removes a state folder when an older version is upgraded"
+
+[urw-base35-p052-fonts]
+scripts = "7f145069a98a9782e78c47510156e8f2fb1ae0274d3a2e3100df3014550222bf"
+not_needed = "only removes a state folder when an older version is upgraded"
+
+[urw-base35-standard-symbols-ps-fonts]
+scripts = "7f145069a98a9782e78c47510156e8f2fb1ae0274d3a2e3100df3014550222bf"
+not_needed = "only removes a state folder when an older version is upgraded"
+
+[urw-base35-z003-fonts]
+scripts = "7f145069a98a9782e78c47510156e8f2fb1ae0274d3a2e3100df3014550222bf"
+not_needed = "only removes a state folder when an older version is upgraded"
+
+[util-linux]
+scripts = "0b7dfb7865665b4ca1f1d8801246f137644cf3e50d7e9b7e9b1eb834dc27fe74"
+done = "installed-system.rhai trim_timer() enables fstrim.timer"
+
+[vim-common]
+scripts = "b27ffbb8b3595c0f123ee776ac59cf8566c54623645f8bcc56ab63dbb09500c3"
+not_needed = "indexes help files in /usr/share/vim/vimfiles/doc; no locked package puts a file there"
+
+[wireplumber]
+scripts = "636889aadc4bae7c0fcd30cc5f4474415e9d066b691bb923b4af82147d23d447"
+done = "audio.rhai configure() enables wireplumber.service with its alias for every user"
+
+[wpa_supplicant]
+scripts = "90cf16a0d222f2b82692bc6d8bd0523e1615f3f6538f161711af2a324af48f9c"
+not_needed = "Fedora's presets leave wpa_supplicant.service off; NetworkManager starts it over D-Bus"
+
+[xdg-desktop-portal]
+scripts = "019034e19614059e476b26ca3d6a666025124bfc0caaa30663f390207ca3da18"
+not_needed = "Fedora's presets do not enable the three portal units; D-Bus starts them"
+
+[xdg-desktop-portal-gtk]
+scripts = "16e61394cb6b382d368bde965bf8698cd0321101b541c3e0e515c6eac23031f5"
+not_needed = "Fedora's presets do not enable the unit; D-Bus starts it"
+
+[xdg-user-dirs]
+scripts = "2eb4d2f496c7131bb2846b226af515e568e8f3a7661dfa04a1e95ec3e96e4780"
+done = "plasma.rhai configure() enables xdg-user-dirs.service for every user"
+
+[xkeyboard-config]
+scripts = "a146c56c6926b30f182305e65e3385e87099b63c2c3427be6e97187d8aee6d33"
+not_needed = "only moves a folder of older versions out of the way"
+
+[xml-common]
+scripts = "1e6abbab0d0aa1b89eb0b0cd3c7935e48525d3edf8df2dc103a388672c642c2c"
+not_needed = "only adds entries to a catalogue of older versions; the packaged /etc/xml/catalog has them"
+
+[zvbi]
+scripts = "f300ece21e6692416741a9f30655b5eae634a502bad12f4bfc9a9bb648e0d47c"
+not_needed = "Fedora's presets leave zvbid.service off (TV teletext)"

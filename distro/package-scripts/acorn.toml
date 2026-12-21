@@ -1,0 +1,139 @@
+# The install scripts and triggers of AcornOS's Alpine 3.25 packages, and what we
+# do about each. Our build places a package's files and never runs its scripts.
+# `cargo xtask base lock` stops on a script that is not listed here or that
+# changed (`scripts` is its digest). Each package has exactly one answer:
+#   done       = where our build or Recipe does the same
+#   not_needed = why the script has nothing to do on our systems
+#   missing    = what is not done, and what a person would notice
+
+[alpine-baselayout]
+scripts = "04163c4882d038e646adb62b0c7b856490b38ab8a349192deaf23bd02b0b735e"
+missing = "/etc/shadow is group shadow but mode 0600, Alpine has 0640: unix_chkpwd cannot read it, so screen lockers without root refuse the password"
+
+[audit]
+scripts = "f1cb7b1aa33f4a545aa4551d2dbfc360a242b7f7032d37a6e1490bb186df7de8"
+done = "package-effects.rhai makes /var/log/audit, and the recipe-system-setup service makes it again at boot"
+
+[avahi]
+scripts = "2f12274ccd6c954ff88c6d50a55cdf23008704ac6179283c85ddb1967c8c0d19"
+done = "printing.rhai ACCOUNTS makes the avahi user and group"
+
+[bash]
+scripts = "f493de1faf7ec1afd9e22dda0eba8bb38e723f1445360a02871d9541cdfb3b3e"
+done = "installed-system.rhai bash_login() writes /etc/shells with /bin/bash"
+
+[busybox]
+scripts = "1cec2ccf7b414fe82bf3fc3e2ab5279d2f79fccf4e40e751a8450f8dce21bcba"
+done = "alpine-apk-package-effects.rhai busybox_applets() and script_accounts() (klogd)"
+
+[ca-certificates]
+scripts = "72a0842f4a73d06ac944424e1c11c5535031a4cb10f7bb535bd4712032f0cc68"
+missing = "update-ca-certificates never runs: a CA put in /usr/local/share/ca-certificates is not trusted. The standard CAs work"
+
+[chrony-common]
+scripts = "296e7240069e5dfa7e32e4ee249d5679d63c036dae62471409900a82bb14d47c"
+done = "alpine-apk-package-effects.rhai script_accounts() makes chrony"
+
+[cups]
+scripts = "eac178e18e254c93544c1aa747d2eaa849b3b7c7f33c9627db1a542543dd1d4c"
+done = "printing.rhai ACCOUNTS makes lp and lpadmin"
+
+[dbus]
+scripts = "633486abe48c7edbc3141f3e53c5d39eadc91fc25ebde3b07573e26c80bdb8d4"
+done = "alpine-apk-package-effects.rhai script_accounts(); recipe-system-setup makes the machine-id; the reload is for a running bus"
+
+[desktop-file-utils]
+scripts = "654b4c61294b8319362d5f214e201cdcebcd19407df053dba2767e4c17c7d615"
+done = "root-effects.rhai desktop_database(), after every system change"
+
+[device-mapper-udev]
+scripts = "de922d0e6d6ae4c07e2e3408c617b6f65b45155da93dd92209e54edf7fa6f5a0"
+not_needed = "only tells a running udev to reload; the udev services read the rules at every boot"
+
+[eudev]
+scripts = "6dd32b1699816190b4c217496c4bfec3a8c1bb1d71c39c8dbf572165ef02ed6e"
+not_needed = "only tells a running udev to reload; the udev services read the rules at every boot"
+
+[fontconfig]
+scripts = "665d6929cf4d7b03fed6e47fcdb246b33dd0d8ef7213796e66727b0242a617e4"
+done = "root-effects.rhai fonts(), after every system change"
+
+[gdk-pixbuf]
+scripts = "83e06b3a43733da538b799e1a6826962387a14462692a5acffa2b281daefc29a"
+done = "root-effects.rhai module_cache(), after every system change"
+
+[glib]
+scripts = "6b3cf311a839e63c3a483609b215607a4bf95167ea70987e0ef61c8d9604e265"
+done = "root-effects.rhai gsettings_schemas() and gio_modules(); no locked package has a /usr/lib/gtk-4.0 folder"
+
+["gtk+3.0"]
+scripts = "f82d966a7e389b7999e1608395da764b6fd6c58db52d7868b9a63abcbcd8799b"
+done = "root-effects.rhai module_cache(), after every system change"
+
+[gtk-update-icon-cache]
+scripts = "05443fbf8beef7ffd1f1b63339b40f2ca0056ab02fe7946c9b04a747a10e6a70"
+done = "root-effects.rhai icon_caches(), after every system change"
+
+[gvfs]
+scripts = "3243911c5ade56e0b1980678128772bcce9a504fbecf47b447bb7bb43202deac"
+not_needed = "only tells a running gvfsd to reload its list"
+
+[iproute2]
+scripts = "7f830d9b346b03659c120bffacff2ec9e855b24d1789e9f33444820bbe54d4d2"
+not_needed = "only removes a busybox /bin/ip link, which our image does not have; /sbin/ip is the real program"
+
+[libglycin]
+scripts = "365b891de7490ad39b4cd64d3d208cf401ac823d01826cc0eeed8d39ae1b1e05"
+not_needed = "only prints a message about optional packages"
+
+[libgphoto2]
+scripts = "916891a6e6007f69f03f16a49aa4a56d20a0c5f5e0b60477cdfd2ff0bfdf6646"
+done = "desktop-libs.rhai ACCOUNTS makes the camera group"
+
+[libheif]
+scripts = "3c1e889e17f64d76461dd3767ea657935caa4a109f29c711db873c0769f95def"
+not_needed = "only prints a message about optional packages"
+
+[mkfontscale]
+scripts = "b45c67ae51eed7000d4a688735e539bf07b99a51171d6560a8041e4a8e20584c"
+missing = "folders with only TrueType or Type 1 fonts get no fonts.dir: very old X programs do not list them. Bitmap fonts: root-effects.rhai fonts()"
+
+[networkmanager]
+scripts = "ff34cba79dd7dd02c34c7c56e976b8af627660e523743e2fd0708fbc4360ef3d"
+done = "network.rhai ACCOUNTS makes the plugdev group; the other script only prints a message"
+
+[networkmanager-wifi]
+scripts = "bc55c50826efb1bfccc92ecc9582b4e483eaf2efa544451b880ccbd34695a9e7"
+not_needed = "only prints a message about wpa_supplicant and iwd"
+
+[openrc]
+scripts = "53b2d2c8da18d18c8810467a1a6709899c994be7d38a76ed7a110a70f39b9594"
+not_needed = "only converts /etc/rcS.d and /etc/rcL.d of very old Alpine versions"
+
+[pinentry]
+scripts = "cebf66d4bb3b78df614398e1cbec140e353a93a083a245b8bcd153591c843bd3"
+done = "libreoffice.rhai configure() links pinentry to pinentry-curses"
+
+[pipewire]
+scripts = "185a53f421d2a705cccc917d1049eb17d17366f5e5e477b573101e4d83db8015"
+done = "audio.rhai ACCOUNTS makes the pipewire group"
+
+[polkit-common]
+scripts = "aae78c04f3d1ce7c8d68c756f5071f72171748d04cd516e4ec2aacf91ef038b7"
+done = "alpine-apk-package-effects.rhai script_accounts() makes polkitd"
+
+[sane]
+scripts = "939183d023b0b8f8b0ad6f14a45db02458c4afb063de2dfda804cc981faa9eea"
+done = "simple-scan.rhai ACCOUNTS makes the scanner group"
+
+[sane-saned]
+scripts = "2febf03854c5c232e6acaedc8bb0478b1d979d84362ca9ded3483b031beb75eb"
+done = "simple-scan.rhai ACCOUNTS makes the saned user in the scanner group"
+
+[shared-mime-info]
+scripts = "2d341798a8cb00d0d678eb06ffcd3278069c8076302940092ce984917086e543"
+done = "root-effects.rhai mime_database(), after every system change"
+
+[wpa_supplicant]
+scripts = "accde1948967846dd328273f4db7331d8f7c112a79a0f9d74272cd039b59056c"
+missing = "the wpa_supplicant user and group are not made. Wi-Fi works, as D-Bus starts it as root; only a service set to that user fails"

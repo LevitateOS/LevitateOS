@@ -85,11 +85,11 @@ fn libc_of(backend: PackageBackend) -> &'static str {
 
 /// One row of a lock: name, name-version, URL, SHA-256.
 #[derive(Clone, Debug)]
-struct Row {
-    name: String,
+pub(super) struct Row {
+    pub(super) name: String,
     nv: String,
-    url: String,
-    sha256: String,
+    pub(super) url: String,
+    pub(super) sha256: String,
 }
 
 impl Row {
@@ -147,17 +147,7 @@ pub fn groups(distro: &Distro, check: bool) -> Result<()> {
         .unwrap_or_default();
     let upstream = base_contract.upstream(backend);
     let os_id = bundle.contract.identity.os_id.as_str();
-    let cache = match upstream {
-        distro_contract::PackageUpstream::Fedora => root
-            .join(".artifacts/rpm-cache")
-            .join(format!("fedora-{}", base_contract.release)),
-        distro_contract::PackageUpstream::Rocky => root
-            .join(".artifacts/rpm-cache")
-            .join(format!("rocky-{}", base_contract.release)),
-        distro_contract::PackageUpstream::Alpine => root
-            .join(".artifacts/apk-cache")
-            .join(&base_contract.release),
-    };
+    let cache = base::cache_dir(&root, upstream, &base_contract.release);
     eprintln!(
         "[step] Check {} locked packages against {}",
         rows.len(),
@@ -1443,7 +1433,7 @@ fn apk_universe(rows: &[Row], files: &[PathBuf]) -> Result<(Universe, Meta)> {
 }
 
 /// The `[name, name-version, URL, SHA256]` rows of a lock's `packages()`.
-fn read_rows(path: &Path) -> Result<Vec<Row>> {
+pub(super) fn read_rows(path: &Path) -> Result<Vec<Row>> {
     let text = fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
     let rows: Vec<Row> = text
         .lines()

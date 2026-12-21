@@ -16,6 +16,7 @@ pub fn run(cli: crate::cli::Cli) -> Result<()> {
         Cmd::Base { what: BaseCmd::Lock { distro, check } } => {
             crate::tasks::base::lock(&distro, check).map(|()| after_relock(check))
         }
+        Cmd::Base { what: BaseCmd::Scripts { distro } } => crate::tasks::package_scripts::scripts(&distro),
         Cmd::Base { what: BaseCmd::Groups { distro, check } } => {
             crate::tasks::groups::groups(&distro, check).map(|()| after_relock(check))
         }

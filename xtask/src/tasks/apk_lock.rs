@@ -10,7 +10,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::base::{Layer, curl, read_locked, rel, sha256_file};
+use super::base::{Layer, cache_dir, curl, read_locked, rel, sha256_file};
+use super::package_scripts::{self, Package};
 use crate::cli::Distro;
 use distro_contract::profile::PackageBackend;
 
@@ -255,7 +256,11 @@ pub fn lock(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, che
         .with_context(|| format!("{release} has no apk-tools-static"))?;
     let (tools_nv, tools_url) = row(&index.pkgs[apk_tools], &mirror)?;
 
+    // Nothing is written until every layer is downloaded and checked and the
+    // packages' scripts are answered (package_scripts).
     let mut stale = 0;
+    let mut locks = Vec::new();
+    let mut shipped = Vec::new();
     for (layer, set) in
         [(Layer::Base, &base_set), (Layer::Desktop, &desktop_set), (Layer::AppsBuild, &apps_build_set)]
     {
@@ -286,7 +291,7 @@ pub fn lock(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, che
             continue;
         }
 
-        let cache = root.join(".artifacts/apk-cache").join(release);
+        let cache = cache_dir(root, distro_contract::PackageUpstream::Alpine, release);
         fs::create_dir_all(&cache)?;
         let mut downloads = Vec::new();
         for url in std::iter::once(&tools_url).chain(rows.iter().map(|r| &r.2)) {
@@ -302,6 +307,15 @@ pub fn lock(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, che
         let key = bundle.path(&base.signing_key);
         let keys_dir = key.parent().context("signing key has no directory")?.canonicalize()?;
         verify(&keys_dir, tmp.path(), &mirror, &downloads)?;
+        // The apps-build layer is compiled in and never shipped. The first
+        // download is apk itself, not a package of the lock.
+        if layer != Layer::AppsBuild {
+            shipped.extend(rows.iter().zip(&downloads[1..]).map(|(row, download)| Package {
+                name: row.0.to_string(),
+                layer,
+                file: download.2.clone(),
+            }));
+        }
 
         let pem = fs::read_to_string(&key).with_context(|| format!("reading {}", key.display()))?;
         let key_name = key.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -310,16 +324,20 @@ pub fn lock(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, che
             let digest = sha_of(&url);
             (name, version, url, digest)
         }).collect::<Vec<_>>();
-        fs::write(
-            &path,
-            render_lock(distro, layer, release, &mirror, (&key_name, &pem), (&tools_nv, &tools_url, &sha_of(&tools_url)), &rows)?
-                + render_commands(&commands).as_str(),
-        )
-        .with_context(|| format!("writing {}", path.display()))?;
-        println!("wrote {} ({} packages, {changes} changed)", rel(root, &path), rows.len());
+        let text = render_lock(distro, layer, release, &mirror, (&key_name, &pem), (&tools_nv, &tools_url, &sha_of(&tools_url)), &rows)?
+            + render_commands(&commands).as_str();
+        locks.push((path, text, rows.len(), changes));
     }
-    if stale > 0 {
-        bail!("{stale} package(s) differ from the locks; run cargo xtask base lock {}", distro.id());
+    if check {
+        if stale > 0 {
+            bail!("{stale} package(s) differ from the locks; run cargo xtask base lock {}", distro.id());
+        }
+        return Ok(());
+    }
+    package_scripts::gate(root, distro, PackageBackend::Apk, &shipped)?;
+    for (path, text, packages, changes) in locks {
+        fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
+        println!("wrote {} ({packages} packages, {changes} changed)", rel(root, &path));
     }
     Ok(())
 }

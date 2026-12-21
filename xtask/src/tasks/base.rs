@@ -26,6 +26,7 @@ use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use super::package_scripts::{self, Package};
 use crate::cli::Distro;
 use distro_contract::profile::PackageBackend;
 
@@ -57,10 +58,6 @@ pub(super) struct Rpm {
 impl Rpm {
     pub(super) fn nevra(&self) -> String {
         format!("{}-{}-{}.{}", self.name, self.version, self.release, self.arch)
-    }
-
-    fn file_name(&self) -> &str {
-        self.url.rsplit('/').next().unwrap_or(&self.url)
     }
 }
 
@@ -549,7 +546,8 @@ fn lock_rpm(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, che
     let upstream = base.upstream(PackageBackend::Rpm);
     let release = base.release.as_str();
 
-    let (repos, cache_dir, world_label) = match upstream {
+    let cache = cache_dir(root, upstream, release);
+    let (repos, world_label) = match upstream {
         PackageUpstream::Fedora => {
             let num: u32 = release
                 .parse()
@@ -559,7 +557,6 @@ fn lock_rpm(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, che
                     format!("{MIRROR}/releases/{num}/Everything/x86_64/os/"),
                     format!("{MIRROR}/updates/{num}/Everything/x86_64/"),
                 ],
-                root.join(".artifacts/rpm-cache").join(format!("fedora-{num}")),
                 format!("Fedora {num}"),
             )
         }
@@ -570,7 +567,6 @@ fn lock_rpm(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, che
                     format!("{base}/BaseOS/x86_64/os/"),
                     format!("{base}/AppStream/x86_64/os/"),
                 ],
-                root.join(".artifacts/rpm-cache").join(format!("rocky-{release}")),
                 format!("Rocky Linux {release}"),
             )
         }
@@ -610,7 +606,11 @@ fn lock_rpm(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, che
         layers.push((Layer::AppsBuild, apps_build_set));
     }
 
+    // Nothing is written until every layer is downloaded and checked and the
+    // packages' scripts are answered (package_scripts).
     let mut stale = 0;
+    let mut locks = Vec::new();
+    let mut shipped = Vec::new();
     for (layer, names) in &layers {
         let set: BTreeMap<String, Rpm> = names.iter().map(|n| (n.clone(), index.pkgs[n].clone())).collect();
         let path = lock_path(root, distro, PackageBackend::Rpm, *layer);
@@ -623,14 +623,24 @@ fn lock_rpm(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, che
             stale += changes;
             continue;
         }
-        let files = download_verified(&cache_dir, set.values())?;
+        let files = download_verified(&cache, set.values())?;
         check_signatures(&bundle.path(&base.signing_key), &files)?;
-        fs::write(&path, render_lock(distro, upstream, release, *layer, &set)?)
-            .with_context(|| format!("writing {}", path.display()))?;
-        println!("wrote {} ({} packages, {changes} changed)", rel(root, &path), set.len());
+        // The apps-build layer is compiled in and never shipped.
+        if *layer != Layer::AppsBuild {
+            shipped.extend(set.keys().zip(files).map(|(name, file)| Package { name: name.clone(), layer: *layer, file }));
+        }
+        locks.push((path, render_lock(distro, upstream, release, *layer, &set)?, set.len(), changes));
     }
-    if stale > 0 {
-        bail!("{stale} package(s) differ from the locks; run cargo xtask base lock {}", distro.id());
+    if check {
+        if stale > 0 {
+            bail!("{stale} package(s) differ from the locks; run cargo xtask base lock {}", distro.id());
+        }
+        return Ok(());
+    }
+    package_scripts::gate(root, distro, PackageBackend::Rpm, &shipped)?;
+    for (path, text, packages, changes) in locks {
+        fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
+        println!("wrote {} ({packages} packages, {changes} changed)", rel(root, &path));
     }
     Ok(())
 }
@@ -1137,19 +1147,36 @@ fn download_verified<'a>(cache: &Path, rpms: impl Iterator<Item = &'a Rpm>) -> R
     fs::create_dir_all(cache)?;
     let mut files = Vec::new();
     for rpm in rpms {
-        let file = cache.join(rpm.file_name());
-        if !(file.is_file() && sha256_file(&file)? == rpm.sha256) {
-            let partial = file.with_extension("part");
-            curl(&rpm.url, &partial)?;
-            if sha256_file(&partial)? != rpm.sha256 {
-                let _ = fs::remove_file(&partial);
-                bail!("{} does not match its repository checksum", rpm.url);
-            }
-            fs::rename(&partial, &file)?;
-        }
-        files.push(file);
+        files.push(fetch_verified(cache, &rpm.url, &rpm.sha256)?);
     }
     Ok(files)
+}
+
+/// The cached file of `url`, downloaded if it is not there with that checksum.
+pub(super) fn fetch_verified(cache: &Path, url: &str, sha256: &str) -> Result<PathBuf> {
+    fs::create_dir_all(cache)?;
+    let file = cache.join(url.rsplit('/').next().unwrap_or(url));
+    if !(file.is_file() && sha256_file(&file)? == sha256) {
+        let partial = file.with_extension("part");
+        curl(url, &partial)?;
+        if sha256_file(&partial)? != sha256 {
+            let _ = fs::remove_file(&partial);
+            bail!("{url} does not match its checksum");
+        }
+        fs::rename(&partial, &file)?;
+    }
+    Ok(file)
+}
+
+/// Where a release's downloaded packages are kept.
+pub(super) fn cache_dir(root: &Path, upstream: distro_contract::PackageUpstream, release: &str) -> PathBuf {
+    use distro_contract::PackageUpstream;
+    let artifacts = root.join(".artifacts");
+    match upstream {
+        PackageUpstream::Fedora => artifacts.join("rpm-cache").join(format!("fedora-{release}")),
+        PackageUpstream::Rocky => artifacts.join("rpm-cache").join(format!("rocky-{release}")),
+        PackageUpstream::Alpine => artifacts.join("apk-cache").join(release),
+    }
 }
 
 /// Every RPM must carry a valid signature from the release key.
