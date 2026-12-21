@@ -131,9 +131,13 @@ Everything not named here is frictionless.
 **Frictionless: the AI does it, with no grant and no question.**
 
 - Everyday system work that recab undoes by going back: software for everyone,
-  preparing and choosing roots, services, the firewall, restarting.
+  preparing and choosing roots. Restarting too.
 - Settings in `/etc` and the home folders, although both roots share them and
-  recab does not undo them there. Like a human administrator.
+  going back to the other root does not undo them. Services turned on or off and
+  permanent firewall rules are such settings. Like a human administrator. The
+  ways back for `/etc` are `recab settings` and the "shipped settings" boot entry
+  (`tools/recab/REQUIREMENTS.md`, REQ-8); recab saves a copy of the settings to
+  return to only at `recab update`.
 - Other people's accounts and homes: whatever the administrator may do, their AI
   may do, homes included.
 - Steps that can leave the computer unable to start, when they are the system's
