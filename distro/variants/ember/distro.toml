@@ -9,16 +9,20 @@ schema_version = 13
 [identity]
 os_name = "EmberOS"
 os_id = "emberos"
-os_version = "1.1"
+os_version = "1.2"
 # The release serial: raise it by one, by hand, for every release (installed
 # systems compare serials, never os_version), and point release_notes at that
 # release's notes. docs/release-engineering.md, section 2.
-release_serial = 2
-release_notes = "https://levitateos.org/releases/emberos/1.1"
+release_serial = 3
+release_notes = "https://levitateos.org/releases/emberos/1.2"
 home_url = "https://levitateos.org/ember/"
 bug_report_url = "https://github.com/LevitateOS/LevitateOS/issues"
 support_url = "https://levitateos.org/ember/docs/troubleshooting/"
-# No support_end yet; declare one from the Rocky Linux 10 line (docs/support-policy.md).
+# Support end (docs/support-policy.md): Rocky Linux 10.4 is expected in the
+# first half of 2027 and EmberOS moves to it when 10.3 stops receiving fixes,
+# well before Rocky Linux 10's 10-year lifecycle ends (about May 2032). Written
+# to /etc/os-release as SUPPORT_END; recupdate check reports ok/ending/ended.
+support_end = "2027-07-01"
 
 # The base facts this variant differs in (`distro_profile::Profile`). The
 # builder writes them into the image's /etc/os-release as REC_* fields, which
@@ -174,7 +178,7 @@ packages = [
 # replace any component. No desktop environment or Qt apps are shipped.
 [desktop]
 recipes = [
-  "network", "firewall", "manuals", "filesystems", "web-console",
+  "network", "firewall", "manuals", "filesystems", "web-console", "backup",
 ]
 exclude = [
   "rocky-logos",
@@ -183,4 +187,4 @@ preseed_recipe_script = "distro/builder/os-recipes/rocky-rpm-desktop-preseed.rha
 
 [[desktop.categories]]
 name = "server"
-recipes = ["network", "firewall", "manuals", "filesystems", "web-console"]
+recipes = ["network", "firewall", "manuals", "filesystems", "web-console", "backup"]

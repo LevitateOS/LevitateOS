@@ -6,7 +6,7 @@
 
 - **The latest release of each operating system.** There are no separate patch branches and no long-term releases: a fix ships as a new signed release, and an older release gets it only by updating to the latest one.
 - **Updating is the support path.** The system checks once a day and shows a notice when a newer release exists; nothing is downloaded or installed until you ask. On an A/B installation, `recab update` installs the release into the other root. On a mutable installation, `recupdate apply` or the Updater app installs it in place. Software installed through Recipe updates from the recipe catalog, as usual.
-- **Every release so far is a preview.** LevitateOS 1.2, AcornOS 1.2 and EmberOS 1.1 are previews; the 1.0 releases receive no fixes of their own. An installed system is supported by moving to the latest release, though updating from EmberOS 1.0 or 1.1 has not yet been tested and may require a reinstall.
+- **LevitateOS 1.2 and AcornOS 1.2 are previews; EmberOS 1.2 is the first production release.** The 1.0 releases and EmberOS 1.1 receive no fixes of their own. An installed system is supported by moving to the latest release. EmberOS 1.1 updates to 1.2 cleanly; the published EmberOS 1.0 installer could not finish the default server set, so a 1.0 system may need a reinstall from 1.2.
 
 ## Release cadence
 
@@ -51,9 +51,9 @@ EmberOS follows one Rocky Linux minor release at a time. It is built from Rocky 
 
 - **Rocky Linux 10 receives upstream fixes until about May 2032** (10-year RHEL 10 lifecycle; minor releases roughly every 6 months). EmberOS locks one minor release at a time and moves to the next minor when it must (see the next point); monthly releases relock the same minor, so they pick up whatever Rocky has fixed in it.
 - **EmberOS is on Rocky Linux 10.3 (decided 2026-12-14, replacing an earlier decision the same day to stay on 10.2).** 10.2 gets no further fixes from Rocky now that 10.3 is out. On 2026-12-14 the vault held 10.0, 10.1 and 10.2 only, so the 10.3 lock names `pub/rocky/10.3` URLs; `cargo xtask base lock` asks the vault first (`repodata/repomd.xml`) and uses it as soon as it answers, so the next relock after Rocky moves 10.3 into the vault names vault URLs. Source RPMs are looked up on both paths. When 10.4 comes, the move to it is the same kind of release.
-- **The move to the next minor is intended to be one ordinary signed release that reaches installed systems as an ordinary update:** `recab update` on an A/B installation, `recupdate apply` (or the recweb console, where installed) on a mutable one. It is not intended to be a reinstall, and `/home` and the machine's own files in `/etc` should stay in place; however, updating EmberOS has not yet been tested (including 1.0 to 1.1), so back up `/home` and be prepared to reinstall until it is.
+- **The move to the next minor is one ordinary signed release that reaches installed systems as an ordinary update:** `recab update` on an A/B installation, `recupdate apply` (or the recweb console, where installed) on a mutable one. It is not a reinstall, and `/home` and the machine's own files in `/etc` stay in place. Updating EmberOS 1.1 to 1.2 is tested in both install modes; EmberOS 1.0's published installer could not finish the default server set, so a 1.0 system may need a reinstall from 1.2.
 - **No desktop stack to go stale:** unlike the Alpine community window above, EmberOS carries no desktop/Qt/Firefox from a community repository; the server groups (network, firewall, manuals, filesystems) come from BaseOS/AppStream, and web-console (recweb) from the LevitateOS prebuilt `tools` release.
-- **Support end is declared release by release.** The EmberOS 1.0 and 1.1 previews declare none yet; later lines follow the same `SUPPORT_END` mechanism as LevitateOS above.
+- **Support end is declared release by release.** EmberOS 1.2 declares `SUPPORT_END=2027-07-01`, the date by which it moves to Rocky Linux 10.4 if 10.3 is no longer receiving fixes; the 1.0 and 1.1 previews declared none. Later lines follow the same mechanism as LevitateOS above.
 
 ## What this policy does not promise
 

@@ -10,9 +10,19 @@
 [[machine]]
 id = "intel-laptop"
 description = "a laptop with Intel CPU, Intel graphics and Intel Wi-Fi (e.g. a ThinkPad)"
-required_for = ["levitate", "acorn", "ember"]
+required_for = ["levitate", "acorn"]
 
 [[machine]]
 id = "amd-laptop"
 description = "a laptop with AMD CPU and AMD graphics"
-required_for = ["levitate", "acorn", "ember"]
+required_for = ["levitate", "acorn"]
+
+[[machine]]
+id = "intel-server"
+description = "a physical x86_64 server with Intel CPU, wired Ethernet and NVMe or SATA storage"
+required_for = ["ember"]
+
+[[machine]]
+id = "amd-server"
+description = "a physical x86_64 server with AMD CPU, wired Ethernet and NVMe or SATA storage"
+required_for = ["ember"]

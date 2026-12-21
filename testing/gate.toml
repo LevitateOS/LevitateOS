@@ -68,6 +68,9 @@ cells = [
   # and the LUKS2/recab/boot paths are the same on either flavour.
   { scenario = "encrypted",             mode = "ab" },
   { scenario = "encrypted",             mode = "mutable" },
+  # Published releases to this build, through a signed local channel: the
+  # 1.0 installer bug is worked around in the harness, 1.1 installs cleanly.
+  { scenario = "update",                mode = "ab",      distro = ["ember"] },
   { scenario = "machine-state",         mode = "ab" },
   { scenario = "settings-fallback",     mode = "ab" },
   { scenario = "other-root-guard",      mode = "ab" },
@@ -79,7 +82,11 @@ cells = [
   { scenario = "group-mirror-fallback", mode = "ab",      distro = ["levitate", "acorn"] },
   { scenario = "machine-state-mutable", mode = "mutable" },
   { scenario = "mutable-update",        mode = "mutable" },
+  { scenario = "update",                mode = "mutable", distro = ["ember"] },
   { scenario = "interrupted-change",    mode = "mutable" },
+  # ESP safety and loader refresh on EmberOS.
+  { scenario = "esp-checks",            mode = "mutable", distro = ["ember"] },
+  { scenario = "loader-refresh",        mode = "ab",      distro = ["ember"] },
   { scenario = "guest-session",         mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "suspend-lock",          mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   { scenario = "busybox-reproducible" },
@@ -94,7 +101,7 @@ cells = [
   # are third-party app/model integration checks, not LevitateOS release gates. Recipe's own
   # e2e covers its installs; run these two by name when validating agent integrations.
   # With one root `prepare` is refused and `change` goes into the running system. About 8 min.
-  { scenario = "recmcp-one-root",       mode = "mutable", distro = ["levitate"] },
+  { scenario = "recmcp-one-root",       mode = "mutable", distro = ["levitate", "ember"] },
   # What is refused, with the system unchanged each time. Needs the desktop's firewall, polkit and
   # login screen. About 25 min.
   { scenario = "recmcp-limits",         mode = "ab",      flavour = "desktop", distro = ["levitate"] },

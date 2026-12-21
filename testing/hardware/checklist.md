@@ -59,3 +59,21 @@ Give every line a result: `- [pass] …`, `- [fail] … (what happened)` or
 - [ ] XLibre on Intel graphics.
 - [ ] XLibre on AMD graphics.
 - [ ] NVIDIA (nouveau): n/a unless the machine has it.
+
+## EmberOS only (n/a on LevitateOS and AcornOS)
+
+- [ ] Boot the release ISO from USB in UEFI mode; the install screen shows at the native resolution.
+- [ ] Install with the install screen, A/B, with the default server software set.
+- [ ] The installed system boots to a text login; log in on the console and over SSH after enabling `sshd`.
+- [ ] `NetworkManager` brings up the wired Ethernet link and `nmcli` shows it.
+- [ ] `firewalld` is active; the public zone allows SSH and leaves TCP 9090 closed.
+- [ ] `recweb` starts on its socket when port 9090 is opened on a trusted zone; log in and run a command from the browser.
+- [ ] `recmcp` is present; an agent connects to the EmberOS MCP server and `sudo recmcp allow change` works for one change.
+- [ ] `restic` backs up a home folder to a separate disk, restores a file, and `restic check` passes.
+- [ ] `auditctl -s` reports auditing enabled; `grep audit=1 /proc/cmdline`; `/var/log/audit/audit.log` receives records.
+- [ ] PAM lockout (`pam_faillock`) locks an account after five failed logins and unlocks after the configured interval.
+- [ ] SSH root login with a password is refused; key-based root login works; `sshd -T` shows the hardening values.
+- [ ] `cat /sys/module/module/parameters/sig_enforce` is `Y`, `/proc/sys/kernel/kexec_load_disabled` is `1`, and `/sys/kernel/security/lockdown` shows `[integrity]`.
+- [ ] Update from the previous published EmberOS release through the signed channel, on both A/B and mutable installs; reboot and keep a file in `/home`.
+- [ ] `recab copy`, `recab boot-other`, and returning to the first root work; a failed start returns to the last working root.
+- [ ] A power loss during an update leaves a bootable system.
