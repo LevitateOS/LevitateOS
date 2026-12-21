@@ -1,0 +1,144 @@
+# AI accounts: each person's AI has its own account
+
+Status: design, 2026-12-21. Nothing built. Not yet accepted by the owner; the
+open questions are in section 9.
+
+## 1. What it is for
+
+These systems are built to be run, maintained and administered by the person's
+own AI (`AGENTS.md`, `docs/product-handoff.md` §1a). Today the AI runs as the
+person, and everything that needs root stops at a password: `sudo` asks it, or
+recmcp needs a grant that the person gives with `sudo recmcp allow …`.
+
+That password is the friction these systems exist to remove. The person should
+not have to approve what their AI does as root, one command at a time or one
+grant at a time. When the AI gets something wrong, recab brings the system back;
+a question in the chat was never the safety.
+
+Two things are wanted together (the owner, 2026-12-21):
+
+1. The AI can do everything that needs `sudo` today, and nobody is asked.
+2. One person's AI can never reach another person.
+
+They pull against each other: whoever has root can reach every person. This
+design settles it with one rule, in section 2.
+
+## 2. The rule
+
+**An AI account has exactly its person's power, without the password. Never
+more.**
+
+- Each person has an AI account beside their own: `vince` has `vince-ai`.
+- When the person is an administrator, their AI account is root without a
+  password and without a question. It can then reach the other people, but the
+  administrator already can: the AI does not go beyond its person.
+- When the person is not an administrator, their AI account has no root at all,
+  as the person has none. People stay out of each other's reach, as they are
+  today.
+
+## 3. Proving that it is the person's AI
+
+Passwordless root needs a test that only the person's AI passes. Malware, a
+script or a package build running as the person must fail it.
+
+A test "that only an AI can solve" (a reverse captcha) does not work: any
+program can pass the work on to a model through an API. "Is this an AI?" is the
+wrong question.
+
+The question that works is "is this **my** AI?", and the kernel already answers
+it: the account a process runs as. Whatever runs as `vince-ai` is vince's AI. A
+program running as `vince` is not, and cannot become it, because `vince` has no
+password-free way into `vince-ai` that a script could use unseen (section 5).
+So the account is the proof, and nothing in it can be faked or forwarded.
+
+What follows: nothing may run as an AI account except the person's agents.
+
+## 4. The account
+
+- **Name:** `<person>-ai`. The owner may choose another form (section 9).
+- **Made with the person:** `recsetup` makes it in the same step that makes the
+  person's account (`tools/recstrap/src/bin/recsetup`, step `users`), and so does
+  whatever makes accounts later on an installed system. Removing the person
+  removes it.
+- **No password, no login screen entry, no desktop session.** reclogin lists
+  uid 1000 to 60000 (`tools/reclogin/README.md`); AI accounts get uids outside
+  that range, or are left out of the list by name.
+- **Its own home:** `/home/<person>-ai`, where the agents keep their own state
+  and logins.
+
+## 5. How the AI account gets its power
+
+- **Administrator:** a person is an administrator when they are in the
+  administrator group the target names (`wheel`; `sudo` on LevitateOS and
+  EmberOS, `doas` on AcornOS). Their AI account then gets a password-free rule:
+  `<person>-ai ALL=(ALL) NOPASSWD: ALL` in `/etc/sudoers.d/`, or `permit nopass
+  <person>-ai` in doas. polkit gets a rule of the same kind for the desktop.
+- **Following the person:** the AI's rule exists only while the person is an
+  administrator. When the person leaves the group, the AI loses root at once.
+  Something has to keep the two in step (section 9).
+- **Getting in:** only the person enters their AI account. From their own
+  account, a short command (say `ai`) opens a shell as `<person>-ai` in the
+  current folder, with authentication that a background script cannot pass
+  unnoticed (the person's own login, or their key). Over SSH,
+  `<person>-ai@host` takes the person's keys.
+
+## 6. Files
+
+- **The AI reaches its person's files.** The person's home gets an ACL that lets
+  `<person>-ai` read and write, with a default ACL so new files are shared too.
+  The AI's home lets the person in the same way.
+- **The AI reaches no other person** when its person is no administrator: other
+  homes stay `0700`, and the AI account is in nobody else's group or ACL.
+- **An administrator's AI reaches everything**, as root does (section 7).
+
+## 7. What this does not protect
+
+- **An administrator's AI is root.** It can do anything, including reading every
+  home. It is exactly as powerful as its administrator, no more.
+- **Everything that runs as the AI account is trusted.** A person who runs a
+  harmful agent, or installs a harmful extension into it, gives it their full
+  power without a password.
+- **recab is the net under the AI's mistakes, with its edges.** It brings the
+  system back. Settings in `/etc` and the home folders are shared by both roots:
+  a bad setting is undone with the settings commands, and a deleted document
+  comes back only from a backup.
+
+## 8. The agent programs
+
+The person brings the agent and its harness (Claude Code, Codex, OpenCode,
+Antigravity, any other). For this design the harness has to run its commands as
+the AI account. Not checked yet for any harness:
+
+- **In a terminal** (Claude Code, Codex, OpenCode): the person opens their AI
+  shell (`ai`) and starts the agent there. Its login and settings live in the AI
+  account's home, once per person.
+- **Over SSH:** the same, through `ssh <person>-ai@host`.
+- **A desktop app** (such as Claude Code's desktop app, or Antigravity) runs in
+  the person's own graphical session, as the person. It needs either a way of
+  its own to run its tools somewhere else (a remote or SSH environment, where the
+  harness has one), or a bridge from LevitateOS that runs what the app executes
+  as the AI account. This is the hardest part of the design.
+
+recmcp stays as it is: the typed, recab-aware tools for Recipe, recab,
+recupdate and recboot. Run by an administrator's AI account, its grants change
+nothing any more: the account could use `sudo` itself (`docs/recmcp/` and
+recmcp's `docs/full-systems.md`, "What this does not protect", say the same of
+a grant today).
+
+The journal keeps what `sudo` and `doas` ran, with the account, so the person
+can see what their AI did as root, apart from what they did themselves.
+
+## 9. Open questions for the owner
+
+1. The name of the account: `<person>-ai`, or another form.
+2. How the AI's rule follows the person's group: a hook wherever accounts and
+   groups are changed, or a small service that checks.
+3. Entering the AI account: what proves it is the person (their login, their
+   key, a session of the login screen) without bringing back a password for each
+   use.
+4. Desktop apps: which harnesses can run their tools elsewhere, and whether
+   LevitateOS builds a bridge.
+5. A person who is not an administrator: whether their AI may still do the
+   person-level system work recmcp offers at `look` (their own software).
+6. EmberOS, a server without a desktop: one AI account for the administrator,
+   reached over SSH.
