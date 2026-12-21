@@ -47,9 +47,17 @@ wrong question.
 
 The question that works is "is this **my** AI?", and the kernel already answers
 it: the account a process runs as. Whatever runs as `vince-ai` is vince's AI. A
-program running as `vince` is not, and cannot become it, because `vince` has no
-password-free way into `vince-ai` that a script could use unseen (section 5).
-So the account is the proof, and nothing in it can be faked or forwarded.
+program running as `vince` is not: its other programs (a browser, a downloaded
+script, a package build) get no root by accident.
+
+On the same computer the person enters their AI account without a password
+(section 5), so a program that runs as the person could enter it too. That is
+no weaker than today: such a program can already take the person's sudo
+password, for example with a false `sudo` in the shell's start files that
+records it the next time it is typed. Against malware in the person's own
+account the AI account protects as much as the sudo password does now (the
+owner, 2026-12-21). What it adds is the separation of the AI's root from the
+person's other programs, its own log, and the kill switch.
 
 What follows: nothing may run as an AI account except the person's agents.
 
@@ -76,11 +84,22 @@ What follows: nothing may run as an AI account except the person's agents.
 - **Following the person:** the AI's rule exists only while the person is an
   administrator. When the person leaves the group, the AI loses root at once.
   Something has to keep the two in step (section 9).
-- **Getting in:** only the person enters their AI account. From their own
-  account, a short command (say `ai`) opens a shell as `<person>-ai` in the
-  current folder, with authentication that a background script cannot pass
-  unnoticed (the person's own login, or their key). Over SSH,
-  `<person>-ai@host` takes the person's keys.
+- **Getting in, on the same computer:** this is the normal case (the owner,
+  2026-12-21). From their own account, without a password, the person opens
+  their AI account: a short command (say `ai`) gives a shell as `<person>-ai` in
+  the current folder, and the agent runs there. Section 3 says what this
+  protects and what it does not.
+- **From another device:** `ssh <person>-ai@host` takes the person's keys. A
+  person who wants more than the protection of section 3 can allow only this,
+  with a key that never is on the computer itself: then nothing that runs on the
+  computer as the person can enter the AI account. Optional, never the default.
+- **The log of root actions is sealed:** journald's forward-secure sealing, so
+  that a root AI can delete the log but not change it unnoticed (the owner,
+  2026-12-21).
+- **The kill switch is open to the person's whole account,** without a password
+  (the owner, 2026-12-21): taking the AI's root away is always safe, and the
+  worst that malware can do with it is switch the AI off. It locks
+  `<person>-ai` and removes its rule.
 
 ## 6. Files
 
@@ -180,12 +199,9 @@ What follows for what exists today (none of it done):
 1. The name of the account: `<person>-ai`, or another form.
 2. How the AI's rule follows the person's group: a hook wherever accounts and
    groups are changed, or a small service that checks.
-3. Entering the AI account: what proves it is the person (their login, their
-   key, a session of the login screen) without bringing back a password for each
-   use.
-4. Desktop apps: which harnesses can run their tools elsewhere, and whether
+3. Desktop apps: which harnesses can run their tools elsewhere, and whether
    LevitateOS builds a bridge.
-5. A person who is not an administrator: whether their AI may still do the
+4. A person who is not an administrator: whether their AI may still do the
    person-level system work recmcp offers at `look` (their own software).
-6. EmberOS, a server without a desktop: one AI account for the administrator,
+5. EmberOS, a server without a desktop: one AI account for the administrator,
    reached over SSH.
