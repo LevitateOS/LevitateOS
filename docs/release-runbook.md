@@ -184,6 +184,10 @@ from-release.
 
 ## 8. Site data and publish
 
+**Held back by the owner, 2026-12-22:** the AcornOS 1.2 build of 2026-12-20 (release run
+`A2byugQdm9U27nvU`, source `bfbff66a`) has Firefox 161 without security fixes. Do not publish
+it. 1.2 goes out from a build with Firefox ESR (`c436ad66` or later); remove this note then.
+
 ```sh
 cargo xtask gate run --level release <distro>   # on a clean tree; see 21-testing-and-ci.md
 cargo xtask gate check <distro> --dir <release_dir from the gate report>  # refuses while hardware records are missing

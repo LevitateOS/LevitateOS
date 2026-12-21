@@ -238,3 +238,11 @@ what = "Build, test and publish AcornOCI 1.2 after AcornOS."
 date = "2026-12-17"
 systems = ["acornoci"]
 state = "open"
+
+[[requests]]
+id = "acorn-1.2-firefox-esr"
+what = "AcornOS 1.2 ships Firefox ESR. The finished 1.2 build of 2026-12-20 (release run A2byugQdm9U27nvU, source bfbff66a) still has Firefox 161 and is held back: do not publish it."
+date = "2026-12-22"
+systems = ["acorn"]
+state = "in"
+commit = "c436ad66"
