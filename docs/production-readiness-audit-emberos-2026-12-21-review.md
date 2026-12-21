@@ -29,7 +29,7 @@ identified new issues the first swarm missed.
 
 | Area | Confirmed | Overstated | Refuted | Duplicate (primary) | Notes |
 |---|---:|---:|---:|---:|---|
-| 01 Release trust | 8 | 2 | 0 | 4 | 4 exact cross-area duplicates |
+| 01 Release trust | 8 | 2 | 0 | 0 | 4 exact cross-area duplicates (secondary, already counted in Confirmed) |
 | 02 A/B updates | 9 | 0 | 1 | 2 | AB-2 refuted |
 | 03 Mutable updates | 8 | 2 | 0 | 1 | UPD-10 duplicate of AB-7 |
 | 04 Installer/recovery | 9 | 1 | 0 | 3 | INSTALL-1 mechanism wrong |
