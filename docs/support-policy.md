@@ -6,7 +6,7 @@
 
 - **The latest release of each operating system.** There are no separate patch branches and no long-term releases: a fix ships as a new signed release, and an older release gets it only by updating to the latest one.
 - **Updating is the support path.** The system checks once a day and shows a notice when a newer release exists; nothing is downloaded or installed until you ask. On an A/B installation, `recab update` installs the release into the other root. On a mutable installation, `recupdate apply` or the Updater app installs it in place. Software installed through Recipe updates from the recipe catalog, as usual.
-- **1.0 is a preview.** LevitateOS 1.0, AcornOS 1.0 and EmberOS 1.0 receive no fixes of their own: a 1.0 system is supported by updating to the latest release. EmberOS 1.1 is also a preview.
+- **Every release so far is a preview.** LevitateOS 1.2, AcornOS 1.2 and EmberOS 1.1 are previews; the 1.0 releases receive no fixes of their own. An installed system is supported by moving to the latest release, though updating from EmberOS 1.0 or 1.1 has not yet been tested and may require a reinstall.
 
 ## Release cadence
 
@@ -51,7 +51,7 @@ EmberOS follows one Rocky Linux minor release at a time. It is built from Rocky 
 
 - **Rocky Linux 10 receives upstream fixes until about May 2032** (10-year RHEL 10 lifecycle; minor releases roughly every 6 months). EmberOS locks one minor release at a time and moves to the next minor when it must (see the next point); monthly releases relock the same minor, so they pick up whatever Rocky has fixed in it.
 - **EmberOS is on Rocky Linux 10.3 (decided 2026-12-14, replacing an earlier decision the same day to stay on 10.2).** 10.2 gets no further fixes from Rocky now that 10.3 is out. On 2026-12-14 the vault held 10.0, 10.1 and 10.2 only, so the 10.3 lock names `pub/rocky/10.3` URLs; `cargo xtask base lock` asks the vault first (`repodata/repomd.xml`) and uses it as soon as it answers, so the next relock after Rocky moves 10.3 into the vault names vault URLs. Source RPMs are looked up on both paths. When 10.4 comes, the move to it is the same kind of release.
-- **The move to the next minor is one ordinary signed release, and it reaches installed systems as an ordinary update:** `recab update` on an A/B installation, `recupdate apply` (or the recweb console, where installed) on a mutable one. It is not a reinstall. `/home` and the machine's own files in `/etc` stay in place.
+- **The move to the next minor is intended to be one ordinary signed release that reaches installed systems as an ordinary update:** `recab update` on an A/B installation, `recupdate apply` (or the recweb console, where installed) on a mutable one. It is not intended to be a reinstall, and `/home` and the machine's own files in `/etc` should stay in place; however, updating EmberOS has not yet been tested (including 1.0 to 1.1), so back up `/home` and be prepared to reinstall until it is.
 - **No desktop stack to go stale:** unlike the Alpine community window above, EmberOS carries no desktop/Qt/Firefox from a community repository; the server groups (network, firewall, manuals, filesystems) come from BaseOS/AppStream, and web-console (recweb) from the LevitateOS prebuilt `tools` release.
 - **Support end is declared release by release.** The EmberOS 1.0 and 1.1 previews declare none yet; later lines follow the same `SUPPORT_END` mechanism as LevitateOS above.
 
