@@ -136,8 +136,10 @@ Everything not named here is frictionless.
   going back to the other root does not undo them. Services turned on or off and
   permanent firewall rules are such settings. Like a human administrator. The
   ways back for `/etc` are `recab settings` and the "shipped settings" boot entry
-  (`tools/recab/REQUIREMENTS.md`, REQ-8); recab saves a copy of the settings to
-  return to only at `recab update`.
+  (`tools/recab/REQUIREMENTS.md`, REQ-8). recab saves a copy of the settings to
+  return to at `recab update` and with `recab settings save`, which recmcp runs
+  before the first lasting service or firewall change. The launcher should run it
+  when a session starts (not built).
 - Other people's accounts and homes: whatever the administrator may do, their AI
   may do, homes included.
 - Steps that can leave the computer unable to start, when they are the system's
