@@ -554,3 +554,25 @@ Sections 1, 2, 4 and the home page parts of section 14 are replaced. The owner's
 The order on each page: what your AI does for you; things you could ask it; why not on the Linux you have (the second copy, compare, go back, Recipe); bring your own AI; you're still the owner.
 
 Still written from the old idea: the comparison, download and Recipe pages, the docs introductions, and the photographs, which show objects and no AI at work.
+
+---
+
+# 16. Two-pillar copy angle: Recipe + A/B roots (approved 21 December 2026)
+
+Replaces section 15 and updates all website marketing pages (`src/lib/variants.ts`, `src/lib/editions.ts`, `LevitateHomePage.astro`, `EmberHomePage.astro`, `AcornHomePage.astro`, `AcornociHomePage.astro`, `RecipePage.astro`, `SystemsPage.astro`, and `DownloadPage.astro`).
+
+**The two pillars:**
+1. **Recipe:** the package manager where your AI is the maintainer (no waiting on distro maintainers; your AI writes/updates the recipe, you read it, Recipe builds and installs it).
+2. **A/B roots (`recab`):** booted root is locked, other root is unlocked—so your AI can break things safely, and you boot back to the working root. On AcornOCI, disposability replaces A/B: throw the container away and start a fresh one.
+
+**Tone and terminology:**
+- Dry and understated: calm, matter-of-fact, minimal adjectives.
+- Name **Recipe** and **A/B** (`A/B roots`, `booted root is locked, other root is unlocked`) directly; introduce `recab` when naming the tool.
+- Drop the "Stop being your own system administrator" / chat-prompt list (`Asks`) sections. Open directly into Pillar 1 (Recipe) and Pillar 2 (A/B roots), followed by Bring your own agent (or do it yourself), the OS itself, A/B limits (`/etc` and home folders are shared), and Is it for you?
+
+**Tailored heroes:**
+- **LevitateOS:** "Your AI is the package maintainer. / A/B roots are the safety net."
+- **EmberOS:** "Let your AI maintain the server. / A/B roots keep it running."
+- **AcornOS:** "A minimal desktop for your AI. / A/B roots for when it breaks."
+- **AcornOCI:** "A disposable Linux container. / Recipe inside, nothing at risk."
+- **Recipe:** "The package manager where / your AI is the maintainer."
