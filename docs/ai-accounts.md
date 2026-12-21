@@ -340,6 +340,9 @@ Each step names the fixes of section 11 it carries.
    whether the design holds: the check sees the caller's cgroup inside sudo's
    authentication step; where a sudo from a mark lands; that the person cannot
    join a mark.
+   Written 2026-12-22, not run yet: the scenario `agent-mark`
+   (`cargo xtask test agent-mark ember --mode ab`, after an `install` in the
+   same mode). Its module comment says what it leaves out.
 2. **The check and the PAM line:** a small compiled check program (hole 10), the
    line in `/etc/pam.d/sudo` only, `Defaults noninteractive_auth` (hole 11), no
    `pam_systemd` for a call from a mark (hole 4), `timestamp_timeout=0`
