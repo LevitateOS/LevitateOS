@@ -66,7 +66,7 @@ Who may have the mark given, which is the real decision:
 
 - **An event:** the system starts the agent itself, from a root-owned unit the
   person set up once. Nobody needs to be there, and nothing can pass as it.
-- **Summoned by the person:** a command in their terminal (say `agent claude`),
+- **Summoned by the person:** a command in their terminal (`recagent run claude`),
   or a desktop launcher, asks the root launcher over its socket. The launcher is
   a small root service of LevitateOS's own, never a polkit rule on systemd
   (section 11, hole 1). It checks that the caller is the person and could have
@@ -123,7 +123,7 @@ Who may have the mark given, which is the real decision:
   launcher entry, so the app and everything it runs carry the mark. To check per
   app: an app that is already running unmarked takes over a new start (many
   allow one copy only), and then nothing is marked.
-- **Over SSH:** `agent …` after signing in, as in a terminal. EmberOS works the
+- **Over SSH:** `recagent run …` after signing in, as in a terminal. EmberOS works the
   same as the others.
 - **AI in a web browser** is not supported.
 
@@ -271,7 +271,7 @@ the fixes below. What was tested with root since is in section 13.
    fresh mark can rewrite its own record before the seal; the journal's limit
    and rate limits can be flooded. **Fix:** the launcher writes the record of a
    mark before starting it, durably, in its own journal namespace with its own
-   limit; the login screen shows the marks since the last login; `agent list`
+   limit; the login screen shows the marks since the last login; `recagent list`
    shows the running ones. "Loud" means recorded before the start and shown at
    the next login, not a notice that cannot be hidden.
 6. **sudo-rs's remembered authentication leaks out of the mark.** After a
@@ -493,7 +493,7 @@ AcornOS has not been run.
 
 ## 14. Events: an agent that starts by itself (the owner, 2026-12-22)
 
-**Not built.** "When this happens on the computer, start that agent program with
+**Written** (2026-12-22, `tools/recagent`), in no image yet. "When this happens on the computer, start that agent program with
 these instructions", with nobody there. Example: "if nginx fails, start Claude
 Code, let it fix it, and message me what it did".
 
@@ -519,7 +519,7 @@ record, message "ended".
 | agent | a program recagent knows how to start without a person (Claude Code, Codex, OpenCode and so on), or any command, as a list of arguments, that reads its instructions on standard input |
 | instructions | the task, in the words of the person or their AI |
 | may | `look` or `fix` |
-| limits | the longest run, the shortest time between two starts, the most starts a day |
+| limits | the longest run, the shortest time between two starts, the most starts in 24 hours |
 
 - The rules are root's files under `/var/lib/recagent`, one set per account. The
   account can read its own and cannot change them. A rule also ends when its
@@ -529,7 +529,7 @@ record, message "ended".
   a refusal that names the command. Removing one, and turning all off, needs no
   root: taking power away is always safe (section 5).
 - A `fix` rule works only while its account is in `wheel`, checked at each start.
-- The rule is written as it was asked for, and shown in full by `recagent rules`.
+- The rule is written as it was asked for, and shown in full by `recagent rules show NAME`.
   A new rule is recorded and messaged, like a new mark.
 
 ### The events
@@ -537,7 +537,8 @@ record, message "ended".
 First the four recmcp has: `service_failed`, `root_fell_back`,
 `release_available`, `disk_nearly_full`. The code that notices them is in recmcp
 (`src/events.rs`) and runs only for a connected program. It must exist once, for
-both. Where it goes is open: recmcp's container build locks its own dependencies.
+both. It stays in recmcp: `recmcp events` prints them, and recagent's watcher runs
+that as an account without rights and checks every field again.
 
 An event carries names, numbers and times from fixed fields, never text from a
 log. recagent gives the agent the instructions first, then the event, marked as
@@ -574,18 +575,22 @@ person can get out from under it:
   `PrivateDevices=` leaves shared.
 - It signs in to the computer itself with the person's SSH key.
 
-**The walls** are properties of the unit root starts. They are written out in
-`testing/install-tests/test-scripts/agent-look.sh` (`walled`), and the scenario
-`agent-look` tries each way out against them:
+**The walls** are properties of the unit root starts (`tools/recagent/src/look.rs`). The
+first program inside tries them before the agent starts, and starts nothing when
+one does not hold. The scenario `agent-mark` tries each way out against them;
+`agent-look` is the earlier test of the idea with a stand-in:
 
 - **Its own processes only:** `PrivatePIDs=` (systemd 257 or later). Without it the
   read-only home means nothing.
 - **An empty `/run`** but for what is named, so a socket nobody thought of is not
   there; no Unix sockets (`RestrictAddressFamilies=`), and no `io_uring`, which
   makes sockets past that filter.
-- **The home is a throwaway layer** (overlay) over the real one. Agent programs write
-  their sign-in, history and settings as always, and all of it is gone at the end.
-  So no program needs a rule of its own. `~/.ssh` is not there.
+- **The home is read-only,** and `~/.ssh` is not there. An agent program that recagent
+  knows gets a private copy of its settings and sign-in in memory (`src/agents.rs`),
+  gone at the end. Any other command has to work without writing in the home. The
+  test's throwaway layer over the home would spare that table, but it hands the
+  program the real sign-in to renew, and a renewal that is thrown away can sign
+  the person out. The copy has none to renew with.
 - **Private** `/tmp`, `/dev`, `/dev/shm` and IPC, no `/dev/pts`; the rest of the system
   is read-only, the folder of the homes too (`ProtectSystem=strict` leaves it
   writable); no connections to the computer's own addresses.
@@ -593,9 +598,15 @@ person can get out from under it:
 **What it costs:** no system bus, so `systemctl status` does not work. The journal
 does. recagent gives the agent the unit's state with the event.
 
-**Open:** a sign-in that is renewed during a run is thrown away with the layer. With
-a provider that makes the old one invalid, the person is signed out. To check per
-agent program before `look` is offered for it.
+**Which agent programs** (their real programs, with a stand-in for the model): Claude
+Code and Codex work in `look` and in `fix`. OpenCode needs a server of its own on
+this computer, which the walls close, so it gets `fix` only. A sign-in that has run
+out fails the run, until the person uses the program again.
+
+**Known ways past the walls:** a named pipe in the home folder can be written to,
+although the folder is read-only; and a container or virtual machine of this
+computer with an address of its own can be reached over the network. A model that
+runs on this computer cannot be used.
 
 **Tried on 2026-12-22 on EmberOS** (1.2, systemd 257, `agent-look` in a virtual
 machine): every way out it tried is stopped, the person's systemd included, and
@@ -622,10 +633,10 @@ Each start costs the person's own provider plan: the agent uses the sign-in of
 their account. A service that fails all the time, or an agent whose repair fails
 the service again, must not start agents without end.
 
-- Suggested: 20 minutes for a run, 10 minutes between two starts, 3 starts a day
+- Suggested: 20 minutes for a run, 10 minutes between two starts, 3 starts in 24 hours
   for a rule. One agent per account at a time; the others wait.
-- A rule that reaches its limit says so once, by message, and rests until the next
-  day.
+- A rule that reaches its limit says so once, by message, and rests until its
+  oldest start is 24 hours ago.
 - A run that takes too long is ended, with everything in its mark.
 - The kill switch ends these agents too, and no rule starts one until it is turned
   back.
@@ -635,8 +646,8 @@ the service again, must not start agents without end.
 recagent itself sends "started" and "ended", with the rule, the event and how it
 ended, through what `sudo recmcp messages ntfy` set up. So a misled agent cannot
 leave them out. The agent adds in its own words what it found, with `tell_person`.
-Without a channel the record and the login screen (section 5) have it, and the
-tool says so when a rule is made. recagent must send without recmcp running as a
+Without a channel the record and, for administrators, the login screen (section 5)
+have it, and the tool says so when a rule is made. recagent must send without recmcp running as a
 server; a command of recmcp that sends one message is enough.
 
 ### Starting an agent program with nobody there
