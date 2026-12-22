@@ -332,7 +332,7 @@ pub fn prepare(
             );
             eprintln!("[warn] {text}");
         }
-        let changed = changed_beside(root, tool, &manifest)?;
+        let changed = changed_beside(root, tool, manifest)?;
         ensure!(
             changed.is_empty(),
             "{} {version} needs a system release: more than its programs changed since {os}-{release}, and an update brings only those\n  {}",
