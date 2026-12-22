@@ -222,7 +222,8 @@ a root agent can reach what root reaches. How they hold is open (section 10).
    what a confirm does at 3 in the morning with nobody there.
 4. **Desktop apps:** whether starting through a launcher entry is enough per
    app (section 6).
-5. **Who pays for an agent woken by an event:** whose provider account it uses.
+5. **Who pays for an agent woken by an event:** the person's own provider sign-in,
+   within the limits of the rule (section 14).
 
 ## 11. Holes found in review, and their fixes (2026-12-21)
 
@@ -254,9 +255,10 @@ the fixes below. What was tested with root since is in section 13.
    another account included, can cause `service_failed` or `disk_nearly_full`,
    and the woken root agent then reads logs and file names others wrote. This is
    the one place where the design is worse than today for somebody other than
-   the person. **Open:** the review proposed giving an event mark only the
-   recmcp operations its unit names, which is a fixed list of operations, and
-   the owner rejected fixed lists. Another fix is needed (section 10).
+   the person. The review proposed giving an event mark only the recmcp
+   operations its unit names, which is a fixed list of operations, and the owner
+   rejected fixed lists. **Fix (the owner, 2026-12-22):** each rule says whether
+   its agent may only look, or fix with root (section 14).
 4. **sudo moves its root command out of the mark.** sudo's PAM session step runs
    `pam_systemd`, and logind registers each sudo from outside a login session as
    a new session of root, in its own scope. `cgroup.kill` on the mark then
@@ -375,7 +377,7 @@ Each step names the fixes of section 11 it carries.
 5. **recmcp** takes a call from inside a mark as given, instead of a grant.
 6. **The agent programs** installed by Recipe start through the launcher: their
    command and their desktop entry.
-7. **Later:** event agents, once hole 3 has a fix; desktop apps (hole 12);
+7. **Later:** event agents (section 14); desktop apps (hole 12);
    AcornOS (doas and cgroups without systemd).
 
 The check and the launcher live in LevitateOS/recagent, the submodule
@@ -469,3 +471,149 @@ but for three that EmberOS could not answer or failed.
 - A caller in bubblewrap is refused, for its `no_new_privs`.
 
 AcornOS has not been run.
+
+## 14. Events: an agent that starts by itself (the owner, 2026-12-22)
+
+**Not built.** "When this happens on the computer, start that agent program with
+these instructions", with nobody there. Example: "if nginx fails, start Claude
+Code, let it fix it, and message me what it did".
+
+**Who does what (decided):**
+
+- **recagent** keeps the rules, watches for the events and starts the agents. It
+  works with nobody signed in, no agent program connected and recmcp not running.
+- **recmcp** is where an AI sets rules up: a tool that adds, shows, tries and
+  removes them. It hands each to recagent and keeps nothing itself. The person
+  can do the same by hand with `recagent rules`.
+- **Each rule says how far its agent may go:** `look` or `fix`, below. `look` is
+  what a rule gets when it does not say.
+
+The way of one event: event, rule, limits, record, message "started", agent,
+record, message "ended".
+
+### A rule
+
+| Field | What |
+| --- | --- |
+| name | one per account, to show and remove it by |
+| event | what wakes it, and a filter: `service_failed` for `nginx.service` |
+| agent | a program recagent knows how to start without a person (Claude Code, Codex, OpenCode and so on), or any command, as a list of arguments, that reads its instructions on standard input |
+| instructions | the task, in the words of the person or their AI |
+| may | `look` or `fix` |
+| limits | the longest run, the shortest time between two starts, the most starts a day |
+
+- The rules are root's files under `/var/lib/recagent`, one set per account. The
+  account can read its own and cannot change them. A rule also ends when its
+  account is gone.
+- **Adding or changing a rule needs root,** because a rule is power for later. An
+  AI in a mark has it already, so nobody is asked. A program outside a mark gets
+  a refusal that names the command. Removing one, and turning all off, needs no
+  root: taking power away is always safe (section 5).
+- A `fix` rule works only while its account is in `wheel`, checked at each start.
+- The rule is written as it was asked for, and shown in full by `recagent rules`.
+  A new rule is recorded and messaged, like a new mark.
+
+### The events
+
+First the four recmcp has: `service_failed`, `root_fell_back`,
+`release_available`, `disk_nearly_full`. The code that notices them is in recmcp
+(`src/events.rs`) and runs only for a connected program. It must exist once, for
+both. Where it goes is open: recmcp's container build locks its own dependencies.
+
+An event carries names, numbers and times from fixed fields, never text from a
+log. recagent gives the agent the instructions first, then the event, marked as
+data.
+
+An event that comes while its rule's agent runs starts no second one. What held
+already when recagent started counts once per restart of the computer, so that a
+service that fails at each start is not missed.
+
+### `fix`
+
+The agent runs in a mark as if the person had started it: root through `sudo`,
+the same record, the same kill switch. The start does not come over the
+launcher's socket, so there is no caller to check. The rule, which only root can
+write, stands in its place. Everything else is the launcher's one way of starting
+a mark, not a second one.
+
+### `look`
+
+No root: no mark, not the group `agentmark`, `NoNewPrivileges=yes`. It reads what
+the person can read, finds the cause and says it.
+
+**That alone is not enough.** The agent runs as the person, and a program of the
+person can get out from under it:
+
+- It asks the person's own systemd (`systemd-run --user`) for a program without
+  these limits, and that one asks the launcher for a mark. Then it has root.
+- It writes a line into `~/.bashrc`, a git hook or an agent program's settings,
+  and waits for the person or a later `fix` agent to run it.
+
+So a `look` agent also gets: no way to the person's systemd and session buses, the
+launcher's socket or an SSH agent; the home read-only, but for what its agent
+program must write; no SSH to the computer itself. What the agent program must
+write (its sign-in, its history) sits in the same folder as its settings and hooks
+in some programs. **Open, and the first thing to test:** whether each agent
+program works with a private copy of that folder that is thrown away. A program
+that does not is refused for `look`. The rule never quietly becomes weaker.
+
+It still reaches the network, which it needs for its model. So a misled `look`
+agent can send away what the person can read. `look` protects the system, not the
+person's secrets.
+
+### Hole 3, answered
+
+Anybody who can make a service fail can wake the agent, and the text it then reads
+may be theirs. No list of allowed operations: the person chooses per rule.
+
+- `look`: a misled agent changes nothing on the system, once the walls above hold.
+- `fix`: a misled agent is root. The person took that risk for this rule. What
+  is left is the filter (one named service, not every one), the limits, the
+  record and the messages. The tool says this when it makes such a rule.
+
+### Limits
+
+Each start costs the person's own provider plan: the agent uses the sign-in of
+their account. A service that fails all the time, or an agent whose repair fails
+the service again, must not start agents without end.
+
+- Suggested: 20 minutes for a run, 10 minutes between two starts, 3 starts a day
+  for a rule. One agent per account at a time; the others wait.
+- A rule that reaches its limit says so once, by message, and rests until the next
+  day.
+- A run that takes too long is ended, with everything in its mark.
+- The kill switch ends these agents too, and no rule starts one until it is turned
+  back.
+
+### Telling the person
+
+recagent itself sends "started" and "ended", with the rule, the event and how it
+ended, through what `sudo recmcp messages ntfy` set up. So a misled agent cannot
+leave them out. The agent adds in its own words what it found, with `tell_person`.
+Without a channel the record and the login screen (section 5) have it, and the
+tool says so when a rule is made. recagent must send without recmcp running as a
+server; a command of recmcp that sends one message is enough.
+
+### Starting an agent program with nobody there
+
+- Each has its own way to run once without questions (such as `claude -p`), kept
+  in one table in recagent. To check per program: that it asks nothing, that it
+  ends, and that its sign-in works with nobody signed in (a sign-in kept in a
+  desktop keyring does not).
+- Its environment is made from the account, never from a session: home, name,
+  shell, `PATH`. It starts in the home folder.
+- An expired sign-in ends the run, and the "ended" message says it.
+
+### Order
+
+1. `look` walls: test on a machine what a program of the person can still reach,
+   and which agent programs work inside them.
+2. The rules, `recagent rules`, the watcher and the limits, with `service_failed`
+   and a stand-in for the agent.
+3. `fix` through the launcher's own start. Needs the kill switch and the record
+   (section 12, step 4) first.
+4. The messages, then recmcp's tool, then the other three events.
+
+**Open:** events by the clock ("every night at 4"); events that other programs
+bring; where the shared event code lives; AcornOS (no systemd: other walls, another
+source of failed services).
