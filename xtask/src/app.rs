@@ -1,8 +1,16 @@
 use anyhow::Result;
 
-use crate::cli::{BaseCmd, CheckCmd, Cmd, KernelCmd, MirrorCmd, TuiCmd};
+use crate::cli::{BaseCmd, CheckCmd, Cmd, KernelCmd, MirrorCmd, PrebuiltCmd, TuiCmd};
+use crate::util::turn;
 
 pub fn run(cli: crate::cli::Cli) -> Result<()> {
+    // Heavy commands wait here for their turn, before they start any work or time limit.
+    // `gate run` and `release recipe` parse their own arguments and take it themselves.
+    let _turn = if is_heavy(&cli.cmd) {
+        Some(turn::take(&turn::command_line())?)
+    } else {
+        None
+    };
     match cli.cmd {
         Cmd::Release { args } => crate::tasks::releases::run(args),
         Cmd::Gate { args } => crate::tasks::gate::run(&args),
@@ -63,6 +71,17 @@ pub fn run(cli: crate::cli::Cli) -> Result<()> {
             crate::tasks::tui::run(app, line)
         }
         Cmd::Inspect(args) => crate::tasks::tui::inspect::run(args),
+        Cmd::Queue { limit, command } => crate::tasks::queue::run(limit, &command),
+    }
+}
+
+/// Compiles a product or boots a VM without anybody at it. Not `run`: a VM somebody uses
+/// by hand may stay open for hours.
+fn is_heavy(cmd: &Cmd) -> bool {
+    match cmd {
+        Cmd::Build { .. } | Cmd::Kernel { what: KernelCmd::Publish(_) } | Cmd::Test(_) => true,
+        Cmd::Prebuilt { what } => !matches!(what, PrebuiltCmd::Key(_) | PrebuiltCmd::List),
+        _ => false,
     }
 }
 

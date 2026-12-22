@@ -4,6 +4,7 @@
 //! `release publish` publishes only a release folder a clean release-level report built and
 //! passed (`publish_check`). The gate never commits and never polls: it runs to the end.
 
+use crate::util::turn;
 use anyhow::{Context, Result, bail, ensure};
 use distro_contract::profile::Flavour;
 use distro_contract::runs::{self, InstallDriver, RunStatus};
@@ -1073,6 +1074,8 @@ fn gate_run(args: &[String]) -> Result<()> {
     };
     if options.contains_key("--scheduled") && !updated {
         let parent = held.as_ref().expect("the parent run holds the lock");
+        // The run it starts, which compiles the gate first, is part of this turn.
+        let _turn = turn::take(&turn::command_line())?;
         return scheduled_update(&root, &original, parent);
     }
     let all = distro_contract::distro_ids(&root);
@@ -1135,6 +1138,8 @@ fn gate_run(args: &[String]) -> Result<()> {
             "--force-kind needs a reason; the report records it"
         );
     }
+    // With the gate lock held, and before the tree is read or the time limit starts.
+    let _turn = turn::take(&turn::command_line())?;
     let matrix = load_matrix(&root)?;
     check_matrix(&root)?;
     let level = matrix.level(&run.level)?;

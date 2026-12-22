@@ -342,6 +342,37 @@ pub enum Cmd {
 
     /// Render a terminal app headlessly (optionally typing keys) and write its screen.
     Inspect(InspectArgs),
+
+    /// Run a command in a turn, one heavy job at a time on this computer; without a
+    /// command, say who has the turn.
+    ///
+    /// The SSD stalls when several heavy jobs run at once, so `build`, `kernel publish`,
+    /// `prebuilt build|get|publish|publish-runtime`, `test`, `gate run` and `release recipe`
+    /// wait for their turn by themselves. `queue` puts any other command in the same line.
+    /// The exit status is the command's. XTASK_NO_QUEUE=1 starts without waiting.
+    ///
+    /// Examples:
+    ///   cargo xtask queue
+    ///   cargo xtask queue -- cargo build --release
+    ///   cargo xtask queue --limit 30 -- ./long-check.sh
+    #[command(verbatim_doc_comment)]
+    Queue {
+        /// End the command (SIGTERM to its process group, SIGKILL 10 s later, exit 124)
+        /// this many minutes after its turn came.
+        #[arg(long, value_name = "MINUTES", value_parser = parse_minutes)]
+        limit: Option<std::time::Duration>,
+        /// The command and its arguments, after `--`.
+        #[arg(last = true, value_name = "COMMAND")]
+        command: Vec<String>,
+    },
+}
+
+fn parse_minutes(text: &str) -> Result<std::time::Duration, String> {
+    text.parse::<f64>()
+        .ok()
+        .filter(|minutes| *minutes > 0.0)
+        .and_then(|minutes| std::time::Duration::try_from_secs_f64(minutes * 60.0).ok())
+        .ok_or_else(|| format!("'{text}' is not a number of minutes above 0"))
 }
 
 #[derive(Subcommand)]

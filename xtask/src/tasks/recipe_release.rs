@@ -86,6 +86,7 @@ pub fn run(args: Vec<String>) -> Result<()> {
         return Ok(());
     }
     let args = parse(&args)?;
+    let _turn = crate::util::turn::take(&crate::util::turn::command_line())?;
     let root = crate::util::repo::repo_root()?;
     let recipe_dir = root.join("tools/recipe");
     let ginux_dir = root.join("tools/ginux");

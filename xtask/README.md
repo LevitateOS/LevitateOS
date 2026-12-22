@@ -45,6 +45,10 @@ Without `--upload` it stops after `boot` and prints what upload would do.
 
 Everything is under `.artifacts/kernel/<distro>/<release>/`. `state.json` records each step, so a rerun resumes after the last finished step and `--from <step>` redoes a step and the ones after it. A failure ends with `[fail] <step>: <reason> (log: <path>)` and a nonzero exit. After an upload, update the AcornOS digest hard-coded in `tools/recipe/tests/e2e/kernel_acquisition.rs` and commit the `linux-prebuilt.rhai` change.
 
+## One heavy job at a time
+
+The SSD stalls when several sessions build and test at once, so `build`, `kernel publish`, `prebuilt build`, `get`, `publish` and `publish-runtime`, `test`, `gate run` and `release recipe` take turns on the whole computer. A command that finds the turn taken says what has it, waits, and starts in order. `cargo xtask queue [--limit MINUTES] -- COMMAND ARG...` puts any other command in the same line, and `cargo xtask queue` says who has the turn. `XTASK_NO_QUEUE=1` starts without waiting. The turn is an flock on `/run/user/<uid>/heavy-job.lock` (`src/util/turn.rs`); it ends with the process, so nothing has to be cleaned up.
+
 ## Other commands
 
 `setup` and `doctor` prepare and check the environment; `run` boots a scenario for interactive use; `test` runs scenarios and caches results per input; `status` shows which pass, fail or are stale; `reset` removes a distro's scenario runs; `gen` regenerates derived files; `check` runs the quick checks (`check tui` the terminal apps); `tui` and `inspect` run and render the terminal apps; `prebuilt` prints keys and builds or publishes prebuilt programs; `base` lists the packages a variant takes from its distribution; `release recipe` builds the standalone Recipe release.
