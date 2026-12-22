@@ -568,7 +568,8 @@ person can get out from under it:
   their sign-in, history and settings as always, and all of it is gone at the end.
   So no program needs a rule of its own. `~/.ssh` is not there.
 - **Private** `/tmp`, `/dev`, `/dev/shm` and IPC, no `/dev/pts`; the rest of the system
-  is read-only; no connections to the computer's own addresses.
+  is read-only, the folder of the homes too (`ProtectSystem=strict` leaves it
+  writable); no connections to the computer's own addresses.
 
 **What it costs:** no system bus, so `systemctl status` does not work. The journal
 does. recagent gives the agent the unit's state with the event.
@@ -577,9 +578,10 @@ does. recagent gives the agent the unit's state with the event.
 a provider that makes the old one invalid, the person is signed out. To check per
 agent program before `look` is offered for it.
 
-**Tried on 2026-12-22 in a container only** (systemd of Fedora 45): every way out
-that works there for an ordinary program is stopped. The person's systemd and the
-launcher could not be tried there; that needs the scenario in a virtual machine.
+**Tried on 2026-12-22 on EmberOS** (1.2, systemd 257, `agent-look` in a virtual
+machine): every way out it tried is stopped, the person's systemd included, and
+each works with `no_new_privs` alone. Not tried: the launcher itself, which
+that image does not carry; LevitateOS (systemd 262); real agent programs.
 
 It still reaches the network, which it needs for its model. So a misled `look`
 agent can send away what the person can read. `look` protects the system, not the
