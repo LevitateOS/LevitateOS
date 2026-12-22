@@ -316,8 +316,7 @@ Recipe alone and Recipe replaces its own files.
 4. **Checking: on the button, and once a day with a notice and nothing more.**
 5. **The signing key is one Ed25519 key in a file on the owner's machine.**
 6. **App buttons show the system release** that carries the newer app. Apps
-   are not published or updated on their own (Firefox is the one exception, item 7;
-   item 8 opens this for our own rec* tools, not built yet).
+   are not published or updated on their own (the exceptions: Firefox, item 7, and our own rec* tools, item 8).
 7. **System groups change only with a release.** Each release carries its own
    copy of the recipes pinned to its package snapshot or making up the system
    (every package group for its OS, apps such as konsole included, every other
@@ -336,31 +335,35 @@ Recipe alone and Recipe replaces its own files.
    number never goes down. Everything it needs still comes from the installed release.
    The daily check downloads its recipe (a few KiB) and shows a notice. The browser
    itself is downloaded and installed only when the person, or their agent, asks.
-8. **Our own rec* tools must be able to update between releases** (the owner,
-   2026-12-22; **not built yet**). A fix to Recipe, recab, recupdate, recmcp or another
-   rec* tool should not have to wait for a full system release, and an installed
-   system must be able to say that a newer one exists. Today it cannot: a fix can be
-   pushed and its build published in `LevitateOS/prebuilt` while `recupdate check`
-   says "up to date", because only our builds read that repository. This amends items
-   6 and 7 once it is built; until then Firefox stays the only exception.
+8. **Each of our own rec* tools updates by itself between releases** (the owner,
+   2026-12-22). A person takes one tool's fix without waiting for a system release, except
+   when that version requires one. The tools: `recipe`, `recab`, `recupdate`, `recmcp`,
+   `recboot`, `recagent`, and the Recab and Updater apps (`recab-gui`, `updater-gui`). It is
+   the way of item 7, `cargo xtask release app-update DISTRO TOOL`, with these differences:
+   - **The files come from `LevitateOS/prebuilt`, the choice from the signed channel.** The
+     recipe in the channel names one archive with its SHA-256. An installed system never looks
+     in that repository for a newest build: it holds development builds, and their checksums
+     come from the same place as the files.
+   - **The tool stays a file of the base until its first update.** The update's package then
+     takes exactly the tool's programs over from the base (an app's polkit policy too), and the
+     base of the next release takes them back. It cannot be removed, which would leave the
+     system without the tool.
+   - **A version is needed.** The publisher refuses one that is not higher than what systems
+     have. The apps have no version of their own: theirs is the time of their last commit.
+   - **`min_serial`** says from which release on an update works, so a computer that has not
+     taken the newest release still gets it (`--from-serial N`). Without it, only the release
+     the channel names.
+   - **When it requires a system release, it is refused.** An update carries the programs
+     alone. When a file beside them changed since a release it is for (service files, settings,
+     a launcher, Recipe's runtime, the libraries an app is built for), the publisher stops.
+   - **A tool that needs a newer version of another** says so in the file `UPDATE-NEEDS` in its
+     folder (the app's folder for an app), a line `NAME VERSION` each. The other's update must
+     be published first and becomes a dependency of the signed recipe: Recipe installs both in
+     one change, or neither.
+   - A new release may not bring an older tool than an update did (`release publish`).
 
-   What the design has to meet:
-   - **The signed channel announces it**, as for Firefox. An installed system never
-     takes a newest version from `LevitateOS/prebuilt`: that holds development builds,
-     and their checksums come from the same place as the files. The channel may
-     point at an archive there, with its SHA-256 inside the signed file.
-   - **Every published tool build has its own higher version.** Without that there is
-     nothing to compare, and `--version` cannot say which fixes a system has.
-   - **On A/B it goes into the spare root.** A broken Recipe, recab or recupdate can
-     break the way to repair it, so the running root stays as it is.
-   - **Nothing installs by itself.** The daily check shows a notice; the person, or
-     their agent, asks for the update.
-   - **A newer system release replaces it** and never carries an older tool.
-
-   Still open: tools that are files of the base package, not programs with a receipt of
-   their own (the Firefox path replaces a Fedora or Alpine package); which tools must
-   move together; and mutable installs, which have no spare root. Systems get this path
-   only with a full release that carries it.
+   Systems have this only from the first release on that carries it. `rec-apps` (the Recipe and
+   Recdirstat apps) and `web-console` are group recipes and still change with a release.
 
 ## 9. Order of work
 

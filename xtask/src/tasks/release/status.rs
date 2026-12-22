@@ -35,7 +35,7 @@ pub(super) fn release_manifest(channel: &Value) -> Value {
 }
 
 /// The release asset `release.json` of the release the channel shows, as JSON.
-fn release_asset(os: &str, serial: u64) -> Result<Value> {
+pub(super) fn release_asset(os: &str, serial: u64) -> Result<Value> {
     let url = format!("https://github.com/{}/releases/download/{os}-{serial}/release.json", remote::REPO);
     let bytes = remote::fetch_url(&url)?.with_context(|| format!("{url} does not exist"))?;
     serde_json::from_slice(&bytes).with_context(|| format!("{url} is not JSON"))

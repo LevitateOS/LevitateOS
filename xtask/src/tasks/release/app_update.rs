@@ -1,4 +1,4 @@
-//! `release app-update`: a newer Firefox for the release that is published now, signed inside its
+//! `release app-update`: a newer Firefox, or one of the system's own tools (`tool_update`), for the release that is published now, signed inside its
 //! channel file (`app_updates` in `channels/<os>/stable.json`). Design:
 //! docs/release-engineering.md, sections 4 and 8 (item 7).
 //!
@@ -15,13 +15,13 @@ use std::process::Command;
 
 use super::signer::{self, Signing};
 use super::status::{self, Refresh};
-use super::{SIGNING_FLAGS, SIGNING_VALUED, flag, option, step, time};
+use super::{SIGNING_FLAGS, SIGNING_VALUED, flag, option, step, time, tool_update};
 use crate::cli::Distro;
 use crate::tasks::{apk_lock, base, groups, mirror, package_scripts};
 use distro_contract::profile::PackageBackend;
 
-/// What an app update may change (the owner, 2026-12-21). recupdate and Recipe have the same list
-/// and ignore every other name.
+/// What an app update may change besides the tools of `tool_update` (the owner, 2026-12-21).
+/// recupdate and Recipe have the same names and ignore every other one.
 const NAMES: [&str; 1] = ["firefox"];
 /// The distribution packages that are Firefox: AcornOS pins Alpine's `firefox-esr` under the
 /// recipe name `firefox`; releases before that pin `firefox`.
@@ -51,19 +51,25 @@ struct Build {
 }
 
 pub fn run(args: &[String]) -> Result<()> {
-    let mut valued = vec!["--package", "--notes", "--prepare", "--signatures"];
+    let mut valued = vec!["--package", "--notes", "--prepare", "--signatures", "--from-serial"];
     valued.extend(SIGNING_VALUED);
-    let mut flags = vec!["--dry-run", "--recipe-from-tree"];
+    let mut flags = vec!["--dry-run", "--recipe-from-tree", "--works-with-release-ginux"];
     flags.extend(SIGNING_FLAGS);
     let (positional, options) = super::parse(args, &valued, &flags)?;
     let [distro, name] = positional.as_slice() else {
-        bail!("app-update needs a distro and {}\n\n{}", NAMES.join(" or "), super::USAGE);
+        bail!("app-update needs a distro and firefox or a rec* tool\n\n{}", super::USAGE);
     };
+    let tool = tool_update::named(name);
     ensure!(
-        NAMES.contains(&name.as_str()),
+        tool.is_some() || NAMES.contains(&name.as_str()),
         "{name} changes only with a system release; app updates are for {}",
-        NAMES.join(", ")
+        NAMES.into_iter().chain(tool_update::TOOLS.iter().map(|t| t.name)).collect::<Vec<_>>().join(", ")
     );
+    let (firefox_only, tool_only) = (["--package", "--recipe-from-tree"], ["--from-serial", "--works-with-release-ginux"]);
+    for other in if tool.is_some() { firefox_only } else { tool_only } {
+        ensure!(!flag(&options, other), "{other} is not for {name}");
+    }
+    let from = option(&options, "--from-serial").map(str::parse::<u64>).transpose().context("--from-serial takes a serial")?;
     let root = crate::util::repo::repo_root()?;
     let distro = Distro::load(distro)?;
     let os = distro_contract::load(&root, distro.id())?.contract.identity.os_id;
@@ -97,7 +103,10 @@ pub fn run(args: &[String]) -> Result<()> {
         );
         None
     } else {
-        let bytes = channel_with_update(&root, &distro, name, &checked, notes, flag(&options, "--recipe-from-tree"), option(&options, "--package"))?;
+        let bytes = match tool {
+            Some(tool) => channel_with_tool(&root, &distro, tool, &checked, notes, from, flag(&options, "--works-with-release-ginux"))?,
+            None => channel_with_update(&root, &distro, name, &checked, notes, flag(&options, "--recipe-from-tree"), option(&options, "--package"))?,
+        };
         if flag(&options, "--dry-run") {
             let channel: Value = serde_json::from_slice(&bytes)?;
             println!("dry run: nothing was signed or published. The channel of {os} would carry\n  {}", summary(&channel));
@@ -130,6 +139,12 @@ pub fn run(args: &[String]) -> Result<()> {
         "mirror",
         (|| {
             let channel: Value = serde_json::from_slice(&fs::read(&checked[0].file)?)?;
+            if tool.is_some() {
+                let recipe = text_of(&channel, name, "rhai").context("the channel file has no recipe")?;
+                let quoted = |key: &str| recipe.split_once(&format!("{key}: \""))?.1.split('"').next();
+                let (url, sha256) = quoted("url").zip(quoted("sha256")).context("the recipe names no archive")?;
+                return mirror::hold(&root, url, sha256);
+            }
             let backend = distro_contract::load(&root, distro.id())?.contract.profile.packages;
             let pins = text_of(&channel, name, "pins").context("the channel file has no pins")?;
             let line = groups::pin_line(pins, backend, package_of(pins, backend)?).context("the pins have no such package")?;
@@ -142,7 +157,66 @@ pub fn run(args: &[String]) -> Result<()> {
     status::push(&root, &checked, &format!("{name} update for"))
 }
 
-/// Everything up to the bytes to sign.
+/// Everything up to the bytes to sign, for a tool.
+fn channel_with_tool(
+    root: &Path,
+    distro: &Distro,
+    tool: &tool_update::Tool,
+    checked: &Refresh,
+    notes: &str,
+    from: Option<u64>,
+    ginux_checked: bool,
+) -> Result<Vec<u8>> {
+    let current = &checked.current.manifest;
+    let now = updates_of(current).iter().find(|app| app["name"] == json!(tool.name)).and_then(|app| app["app_version"].as_str());
+    let from = from.unwrap_or(checked.current.serial());
+    let update = step("tool", tool_update::prepare(root, distro, tool, current, now, from, ginux_checked));
+    eprintln!("[info] {} {} from {} ({})", tool.name, update.version, update.url, update.sha256);
+    Ok(step(
+        "channel size",
+        with_app(current, tool.name, &update.version, notes, &update.recipe, None, Some(from)),
+    ))
+}
+
+/// The channel `current` with this app update in it, in place of an earlier one of `name`.
+fn with_app(
+    current: &Value,
+    name: &str,
+    version: &str,
+    notes: &str,
+    recipe: &str,
+    pins: Option<&str>,
+    min_serial: Option<u64>,
+) -> Result<Vec<u8>> {
+    let mut apps: Vec<Value> = updates_of(current).iter().filter(|app| app["name"] != json!(name)).cloned().collect();
+    let mut files = vec![json!({ "path": format!("{name}.rhai"), "text": recipe })];
+    if let Some(pins) = pins {
+        files.push(json!({ "path": format!("{name}.pins"), "text": pins }));
+    }
+    let mut app = json!({
+        "name": name,
+        "app_version": version,
+        "date": time::format(time::now())[..10],
+        "notes": notes,
+        "files": files,
+    });
+    if let Some(serial) = min_serial {
+        app["min_serial"] = json!(serial);
+    }
+    apps.push(app);
+    let mut channel = super::channel_copy(current, &super::new_channel_object())?;
+    channel["app_updates"] = json!({ "number": number(current) + 1, "apps": apps });
+    let bytes = super::manifest_bytes(&channel)?;
+    ensure!(
+        bytes.len() <= CHANNEL_LIMIT && recipe.len() <= FILE_LIMIT && pins.is_none_or(|pins| pins.len() <= FILE_LIMIT),
+        "the channel file would be {} bytes; installed systems read at most {CHANNEL_LIMIT}, and {FILE_LIMIT} for each file in it",
+        bytes.len()
+    );
+    eprintln!("[info] the channel file is {} of {CHANNEL_LIMIT} bytes", bytes.len());
+    Ok(bytes)
+}
+
+/// Everything up to the bytes to sign, for Firefox.
 fn channel_with_update(
     root: &Path,
     distro: &Distro,
@@ -225,32 +299,7 @@ fn channel_with_update(
             Ok(())
         })(),
     );
-    let bytes = step(
-        "channel size",
-        (|| {
-            let mut apps: Vec<Value> = updates_of(current).iter().filter(|app| app["name"] != json!(name)).cloned().collect();
-            apps.push(json!({
-                "name": name,
-                "app_version": build.version,
-                "date": today,
-                "notes": notes,
-                "files": [
-                    { "path": format!("{name}.rhai"), "text": recipe },
-                    { "path": format!("{name}.pins"), "text": pins },
-                ],
-            }));
-            let mut channel = super::channel_copy(current, &super::new_channel_object())?;
-            channel["app_updates"] = json!({ "number": number(current) + 1, "apps": apps });
-            let bytes = super::manifest_bytes(&channel)?;
-            ensure!(
-                bytes.len() <= CHANNEL_LIMIT && recipe.len() <= FILE_LIMIT && pins.len() <= FILE_LIMIT,
-                "the channel file would be {} bytes; installed systems read at most {CHANNEL_LIMIT}, and {FILE_LIMIT} for each file in it",
-                bytes.len()
-            );
-            eprintln!("[info] the channel file is {} of {CHANNEL_LIMIT} bytes", bytes.len());
-            Ok(bytes)
-        })(),
-    );
+    let bytes = step("channel size", with_app(current, name, &build.version, notes, &recipe, Some(&pins), None));
     Ok(bytes)
 }
 
@@ -290,6 +339,11 @@ pub fn publish_gate(root: &Path, distro: &str, current: &Value, release: &Path, 
     let backend = distro_contract::load(root, distro)?.contract.profile.packages;
     for app in updates_of(current) {
         let name = app["name"].as_str().context("the channel has an app update without a name")?;
+        if let Some(tool) = tool_update::named(name) {
+            let updated = app["app_version"].as_str().with_context(|| format!("the app update of {name} has no version"))?;
+            tool_update::publish_gate(root, tool, updated)?;
+            continue;
+        }
         let (package, updated) = text_of(current, name, "pins")
             .and_then(|pins| {
                 let package = package_of(pins, backend).ok()?;
