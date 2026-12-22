@@ -226,6 +226,9 @@ pub enum Cmd {
     /// submodule that is not the tip of its remote, or an open request in docs/requested.toml.
     /// The refusal lists every problem; a HEAD at a tag skips the "is the tip" comparisons.
     /// A newer third-party package, program or kernel stops nothing.
+    /// Whether a commit is the tip of its remotes is asked once and holds for 3 days, so a push
+    /// does not stop a build under way and goes into the next release; the tree, our prebuilt
+    /// pins and open requests are checked every time.
     Build {
         #[command(subcommand)]
         what: BuildCmd,

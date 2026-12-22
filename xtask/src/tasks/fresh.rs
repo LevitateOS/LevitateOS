@@ -3,19 +3,43 @@
 //! listing each with what to do about it. Only an open request can be waived (`--without`, on
 //! the owner's word). At a HEAD exactly at a tag the "is it the tip" comparisons are skipped,
 //! so a published release can be rebuilt.
+//!
+//! Whether a commit is the tip of its remotes is asked once per superproject commit, so that a
+//! push never stops a build or gate already under way: a pass that compared them is recorded in
+//! the git directory all worktrees share, and for [`PASS_MAX_AGE_SECS`] the same commit is not
+//! compared again. Everything else is checked every time.
 
 use anyhow::Result;
-use std::path::Path;
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Seconds a `git ls-remote` may take before the remote counts as unreadable.
 const REMOTE_TIMEOUT_SECS: &str = "20";
 
+/// A recorded pass stands in for the comparisons with the remotes this long.
+const PASS_MAX_AGE_SECS: u64 = 3 * 24 * 60 * 60;
+
+/// One pass of [`require_current`] that compared the remotes.
+#[derive(Serialize, Deserialize)]
+struct Pass {
+    commit: String,
+    checked_at: u64,
+}
+
 /// Refuse, listing every problem, unless the recipes pin the current prebuilts, the superproject
 /// and every submodule are committed, and each is at the tip of its remote's default branch,
-/// and docs/requested.toml has no open request for a distro to build.
+/// and docs/requested.toml has no open request for a distro to build. With a recorded pass of
+/// HEAD the remotes are not compared again.
 pub fn require_current(root: &Path, distros: &[String], without: &[(String, String)]) -> Result<()> {
     let tagged = git(root, &["describe", "--exact-match", "--tags", "HEAD"]).is_ok();
+    let head = git(root, &["rev-parse", "HEAD"])?.trim().to_string();
+    // A HEAD at a tag neither reads nor writes records: its remotes were never compared.
+    let records = if tagged { None } else { Some(pass_dir(root)?) };
+    let passed = records.as_deref().and_then(|dir| recorded(dir, &head));
+    let compare = !tagged && passed.is_none();
     let mut problems = Vec::new();
     for distro in distros {
         for p in crate::tasks::latest::build_blockers(root, distro, without) {
@@ -29,11 +53,11 @@ pub fn require_current(root: &Path, distros: &[String], without: &[(String, Stri
                 scope.spawn(move || crate::tasks::check::prebuilt_pins(root, recipe, family, assets))
             })
             .collect();
-        let mut repos = vec![scope.spawn(|| repo_problems(root, "the superproject", None, tagged))];
+        let mut repos = vec![scope.spawn(|| repo_problems(root, "the superproject", None, compare))];
         match submodules(root) {
             Ok(subs) => {
                 for (path, pin) in subs {
-                    repos.push(scope.spawn(move || repo_problems(&root.join(&path), &path, Some(&pin), tagged)));
+                    repos.push(scope.spawn(move || repo_problems(&root.join(&path), &path, Some(&pin), compare)));
                 }
             }
             Err(e) => problems.push(format!("cannot list the submodules: {e:#}")),
@@ -50,6 +74,18 @@ pub fn require_current(root: &Path, distros: &[String], without: &[(String, Stri
         }
     });
     if problems.is_empty() {
+        if let Some(pass) = passed {
+            eprintln!(
+                "[info] commit {} was the newest at {}; what was pushed since goes into the next release",
+                &head[..12],
+                crate::tasks::gate::utc(pass.checked_at)
+            );
+        } else if let Some(dir) = records
+            && git(root, &["rev-parse", "HEAD"])?.trim() == head
+            && let Err(e) = record(&dir, &head)
+        {
+            eprintln!("[warn] this pass is not recorded, so the next step compares the remotes again: {e:#}");
+        }
         return Ok(());
     }
     let list: Vec<String> = problems.iter().map(|p| format!("  - {p}")).collect();
@@ -57,6 +93,31 @@ pub fn require_current(root: &Path, distros: &[String], without: &[(String, Stri
         format!("no image build starts while something of ours is not current; {} problem(s):\n{}", problems.len(), list.join("\n")),
         "fix every item above (commit and push, update the submodules, move our prebuilt pins, finish the request), then run the build again",
     ))
+}
+
+/// The records' folder, in the git directory every worktree of this repository shares.
+fn pass_dir(root: &Path) -> Result<PathBuf> {
+    Ok(root.join(git(root, &["rev-parse", "--git-common-dir"])?.trim()).join("levitate-newest"))
+}
+
+fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// The record of a pass of `head` that still holds.
+fn recorded(dir: &Path, head: &str) -> Option<Pass> {
+    let pass: Pass = serde_json::from_slice(&fs::read(dir.join(format!("{head}.json"))).ok()?).ok()?;
+    (pass.commit == head && now().saturating_sub(pass.checked_at) <= PASS_MAX_AGE_SECS).then_some(pass)
+}
+
+fn record(dir: &Path, head: &str) -> Result<()> {
+    let pass = Pass { commit: head.to_string(), checked_at: now() };
+    fs::create_dir_all(dir)?;
+    // Written beside and renamed, so another worktree never reads half a record.
+    let partial = dir.join(format!(".{head}.{}", std::process::id()));
+    fs::write(&partial, serde_json::to_vec_pretty(&pass)?)?;
+    fs::rename(&partial, dir.join(format!("{head}.json")))?;
+    Ok(())
 }
 
 /// Every submodule path of HEAD with the commit HEAD pins.
@@ -74,7 +135,7 @@ fn submodules(root: &Path) -> Result<Vec<(String, String)>> {
 
 /// What is out of date in one repository: `pin` is the commit the superproject pins for a
 /// submodule (`None` for the superproject itself).
-fn repo_problems(dir: &Path, name: &str, pin: Option<&str>, tagged: bool) -> Vec<String> {
+fn repo_problems(dir: &Path, name: &str, pin: Option<&str>, compare: bool) -> Vec<String> {
     let mut found = Vec::new();
     if !dir.join(".git").exists() {
         return vec![format!("{name} is not checked out; run `git submodule update --init {name}`")];
@@ -100,7 +161,7 @@ fn repo_problems(dir: &Path, name: &str, pin: Option<&str>, tagged: bool) -> Vec
             &pin[..12]
         ));
     }
-    if tagged {
+    if !compare {
         return found;
     }
     // The tip of the remote's default branch (the superproject's is master).

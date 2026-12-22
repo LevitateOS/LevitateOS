@@ -434,7 +434,34 @@ pub fn run(args: &[String]) -> Result<()> {
         manifest["version"].as_str().unwrap_or(""),
         remote::REPO
     );
+    not_in_release(&root, commit);
     Ok(())
+}
+
+/// What the superproject's default branch on the remote holds beyond the released commit, so
+/// the owner sees what is not in this release.
+fn not_in_release(root: &Path, commit: &str) {
+    let ask = || -> Result<(String, String)> {
+        let slug = github_slug(&git_url(root, None)?)?;
+        let branch = remote::default_branch(&slug)?;
+        let endpoint = format!("repos/{slug}/compare/{commit}...{branch}");
+        let jq = r#".ahead_by, (.commits[:20][] | "  " + .sha[:12] + " " + (.commit.message | split("\n")[0]))"#;
+        let answer = remote::exec("gh", &["api", &endpoint, "--jq", jq], None, 60)?;
+        Ok((branch, answer))
+    };
+    match ask() {
+        Ok((branch, answer)) => {
+            let mut lines = answer.trim_end().lines();
+            let ahead: u64 = lines.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+            if ahead == 0 {
+                return;
+            }
+            let shown = if ahead > 20 { ", the first 20" } else { "" };
+            println!("not in this release: {ahead} commit(s) on {branch} after {commit}{shown}:");
+            lines.for_each(|line| println!("{line}"));
+        }
+        Err(e) => eprintln!("[warn] cannot tell what is not in this release: {}", first_line(&e)),
+    }
 }
 
 /// `--signatures DIR`: the bytes in DIR are unchanged since `--prepare`, a fresh run gives

@@ -29,8 +29,10 @@ pub const USAGE: &str = "usage:
   cargo xtask gate timer install|remove
 
 run does, in order: git facts (a dirty tree is refused unless --allow-dirty, which the report
-records), quick checks (cargo xtask check, cargo xtask check tui, cargo deny check licenses
-advisories, recmcp's MCP conformance tests), Recipe e2e
+records), for the distros that get products what `cargo xtask build` refuses (so that it stops
+the run now, and a later push does not stop it), quick checks (cargo xtask
+check, cargo xtask check tui, cargo deny check licenses advisories, recmcp's MCP conformance
+tests), Recipe e2e
 (tools/recipe with --features test-hooks; needs RECIPE_GINUX,
 RECIPE_IMAGE and RECIPE_IMAGE_LAYOUT from `recipe runtime stage`; the timers read them from
 ~/.config/levitate-gate/env), then for each distro
@@ -42,7 +44,7 @@ A product is not built again when its newest successful run was built by a gate 
 checkout, in a clean tree, from HEAD or from an ancestor that differs from HEAD only in test
 code (testing/install-tests, testing/gate.toml, xtask/src/tasks/gate.rs, xtask/src/tasks/tui/),
 and its files are still the ones that run recorded; the report names the commit it was built
-from. The rule that every repository is at its remote's tip holds for it as for a build. A cell
+from. What `cargo xtask build` refuses is refused for it too. A cell
 whose newest finished run with the same mode, flavour and driver passed for the same inputs is
 `cached`; cargo xtask reset DISTRO forgets those results.
 --max-hours N starts no new product or cell after N hours; what is left is not-run and the
@@ -910,10 +912,14 @@ fn inherited_lock() -> Result<()> {
 }
 
 fn utc_now() -> String {
-    let secs = SystemTime::now()
+    utc(SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .map(|d| d.as_secs())
-        .unwrap_or(0);
+        .unwrap_or(0))
+}
+
+/// `YYYY-MM-DDTHH:MM:SSZ` of seconds since 1970.
+pub(crate) fn utc(secs: u64) -> String {
     let days = (secs / 86_400) as i64;
     let rem = secs % 86_400;
     // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
@@ -1078,6 +1084,13 @@ fn gate_run(args: &[String]) -> Result<()> {
         let _turn = turn::take(&turn::command_line())?;
         return scheduled_update(&root, &original, parent);
     }
+    let gate_tree = std::env::var_os("HOME").map(|home| PathBuf::from(home).join(GATE_WORKTREE));
+    if gate_tree.and_then(|tree| fs::canonicalize(tree).ok()) != fs::canonicalize(&root).ok() {
+        eprintln!(
+            "[warn] not the gate worktree: this run fails if HEAD moves here; where others commit, run it in \
+             ~/{GATE_WORKTREE} (`cargo xtask gate timer install` creates it, with the timers)"
+        );
+    }
     let all = distro_contract::distro_ids(&root);
     for d in &positional {
         ensure!(
@@ -1237,6 +1250,21 @@ fn gate_run(args: &[String]) -> Result<()> {
     }
     report.push("steps", json!({ "name": "git facts", "status": "pass", "detail": format!("{commit}, dirty: {dirty}") }))?;
 
+    // Whether this commit is the newest is asked once, for every distro that gets products,
+    // before the long steps; the builds take the answer. A tree --allow-dirty let through is
+    // refused at each product instead.
+    let building: Vec<String> = distros.iter().filter(|d| !level.products_for(d).is_empty()).cloned().collect();
+    if !building.is_empty() && !dirty {
+        let result = crate::tasks::fresh::require_current(&root, &building, &run.without);
+        let failed = result.as_ref().err().map(|e| format!("{e:#}"));
+        step_entry(&mut report, "nothing of our own out of date", result, None)?;
+        if let Some(message) = failed {
+            finish(&mut report, None)?;
+            notify(&format!("The {} gate did not start: a build is refused at {}", run.level, &commit[..12]), &dir);
+            bail!("{message}");
+        }
+    }
+
     // The kind, from facts.
     decide_kind(&root, &run, &distros, &mut report)?;
 
@@ -1330,8 +1358,8 @@ fn gate_run(args: &[String]) -> Result<()> {
             }
             let log = report.logs().join(format!("build-{distro}-{name}.log"));
             let entry = match reusable_product(&root, distro, product, &commit) {
-                // `cargo xtask build` refuses while a repository is not at its remote's tip;
-                // taking an earlier build is refused for the same reasons.
+                // Taking an earlier build is refused for the same reasons as
+                // `cargo xtask build`.
                 Ok(entry) => {
                     let current = distro_current.get_or_insert_with(|| {
                         crate::tasks::fresh::require_current(
