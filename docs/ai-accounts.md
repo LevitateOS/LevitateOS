@@ -1,8 +1,8 @@
 # The person's AI and root
 
-Status: design, 2026-12-21. The check of step 2 (section 12) is written, in no
-image yet; there is no launcher. The root tests ran on EmberOS on 2026-12-22, also
-with the real check, and the design holds there with its fixes (section 13). The owner chose this design over an
+Status: design, 2026-12-21. The check and the launcher (section 12, steps 2 and
+3) are written, in no image yet. The root tests ran on EmberOS on 2026-12-22, also
+with both, and the design holds there with its fixes (section 13). The owner chose this design over an
 account of its own for each AI (section 9); the friction split is in section 7;
 what is still open is in section 10; the holes a review found, and their fixes,
 are in section 11.
@@ -354,15 +354,20 @@ Each step names the fixes of section 11 it carries.
    (hole 4). `/etc/sudoers.d/agent-mark` holds the settings of holes 6 and 11,
    for the group `agentmark` alone. No account is in that group; the check says
    no to a mark without it, so nothing gets root without those settings.
-3. **The launcher:** LevitateOS's own root service with a path socket in a
+3. **The launcher: written 2026-12-22,** `recagent run PROGRAM`
+   (`tools/recagent`, its README has the refusals, files and exit statuses).
+   LevitateOS's own root service with a path socket in a
    root-owned folder; checks the caller (hole 2) and `ptrace_scope` (hole 9);
    writes the record before the start (hole 5); asks systemd for a transient
    service unit per mark, named by uid, `Slice=agent.slice`, no `Delegate=`, no
    `PAMName=`, ending with its main process (holes 1, 8, 10); its own session
    and terminal for the agent (hole 6: without that, an unmarked program with
    the same parent and session still gets root from the agent's sudo); the
-   supplementary group `agentmark`, without which the check says no; compares the PAM file and sudoers with
-   the release (hole 14).
+   supplementary group `agentmark`, without which the check says no; compares
+   `/etc/pam.d/sudo`, `sudo-session` and `/etc/sudoers.d/agent-mark` with the
+   release and names what differs (hole 14; a rule in another sudoers file is
+   not noticed). The primary group stays the person's, so their other programs
+   can read the agent's environment (hole 9).
 4. **Seeing and stopping:** the launcher's own journal namespace, `agent list`,
    the marks since the last login on the login screen (hole 5), and the kill
    switch with the launcher's ledger (hole 7).
@@ -435,6 +440,22 @@ the test installs the program, the PAM lines and the sudoers file):
   another uid's mark, in a user namespace and outside a mark.
 - **Left for the launcher:** without a terminal, an unmarked program with the same
   parent and session as the agent still gets root from its record (hole 6).
+
+**With the launcher** (third run, the same day, copied into the same image):
+
+- `recagent run` gives a program root through `sudo -n`, with and without a
+  terminal; the same `sudo -n` beside it is refused. Hole 6 is closed: right after
+  a launched sudo, an unmarked sudo of the same parent is refused in both cases.
+- The program is in a mark, with a session and terminal of its own and the
+  person's groups. Arguments, environment, folder, umask, streams and exit status
+  pass unchanged, and none of them shows in systemd, on the disk or in the journal
+  beyond the program's name.
+- The record is written before the program runs, and its end after. A daemon that
+  ignores SIGTERM ends with the mark, and the mark ends when the client is killed.
+- Refused, each with its reason: root, an account outside `wheel`, `no_new_privs`,
+  a user namespace, a smaller bounding set, `ptrace_scope` 0, and a caller in a
+  mark. Forty silent connections and garbage kept nobody waiting.
+- Not tried: a caller in bubblewrap, which EmberOS does not ship, and a container.
 
 **Not answered:** polkit (EmberOS has none), and everything on LevitateOS, whose
 systemd is newer: joining a mark and where a sudo lands have to be run there as
