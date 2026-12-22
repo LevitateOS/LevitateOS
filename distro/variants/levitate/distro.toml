@@ -134,6 +134,8 @@ packages = [
   "pciutils",
   "usbutils",
   "less",
+  # clear, reset and tput.
+  "ncurses",
   # vi (vim-minimal) and vim.
   "vim-minimal",
   "vim-enhanced",

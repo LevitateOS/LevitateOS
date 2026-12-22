@@ -130,6 +130,8 @@ packages = [
   "iw",
   "hdparm",
   "less",
+  # clear, reset and tput.
+  "ncurses",
   "vim-minimal",
   "vim-enhanced",
   "which",
