@@ -1,6 +1,7 @@
 # The person's AI and root
 
-Status: design, 2026-12-21. Nothing built. The owner chose this design over an
+Status: design, 2026-12-21. Nothing built. The root tests ran on EmberOS on
+2026-12-22 and the design holds there with its fixes (section 13). The owner chose this design over an
 account of its own for each AI (section 9); the friction split is in section 7;
 what is still open is in section 10; the holes a review found, and their fixes,
 are in section 11.
@@ -229,7 +230,7 @@ this machine without root and the upstream source of systemd 262, sudo-rs
 0.2.16, Linux-PAM 1.7.1 `pam_exec` and polkit 127) found the core sound for the
 level the owner accepted: a place the system puts the agent, a cgroup the
 kernel reports, and a check in sudo's authentication step. It holds only with
-the fixes below. Nothing here is tested with root yet.
+the fixes below. What was tested with root since is in section 13.
 
 1. **The systemd variant is rejected.** Letting the person start an
    `agent-*.scope` through systemd with a polkit rule cannot be confined:
@@ -340,9 +341,9 @@ Each step names the fixes of section 11 it carries.
    whether the design holds: the check sees the caller's cgroup inside sudo's
    authentication step; where a sudo from a mark lands; that the person cannot
    join a mark.
-   Written 2026-12-22, not run yet: the scenario `agent-mark`
-   (`cargo xtask test agent-mark ember --mode ab`, after an `install` in the
-   same mode). Its module comment says what it leaves out.
+   The scenario `agent-mark` (`cargo xtask test agent-mark ember --mode ab`,
+   after an `install` in the same mode). Run on EmberOS on 2026-12-22:
+   section 13. Not run on LevitateOS or AcornOS.
 2. **The check and the PAM line:** a small compiled check program (hole 10), the
    line in `/etc/pam.d/sudo` only, `Defaults noninteractive_auth` (hole 11), no
    `pam_systemd` for a call from a mark (hole 4), `timestamp_timeout=0`
@@ -366,3 +367,55 @@ Each step names the fixes of section 11 it carries.
 Where the code lives is not decided. The other system tools each have a
 repository of their own under the LevitateOS organization, added here as a
 submodule under `tools/` (`.gitmodules`).
+
+## 13. What the root tests showed (EmberOS, 2026-12-22)
+
+One run of `agent-mark` in a virtual machine: EmberOS 1.2, systemd 257,
+sudo-rs 0.2.16, `ptrace_scope` 1. A test stand-in took the place of the check;
+no launcher exists. 49 probes: every one the design stands on holds.
+
+**It works.**
+
+- The check in sudo's authentication step sees the caller's cgroup and, as the
+  real uid, the person. Sudo in a mark needs no password, also with `-i`, `-s`,
+  `-u`, `sudoedit` and without a terminal. The person's own sudo still asks.
+- The person cannot get in: writing `cgroup.procs` and `AttachProcessesToUnit`
+  are refused, a user unit named like a mark does not pass the anchored check,
+  and another uid's mark does not count.
+- The four fixes of section 12 step 2 work together: `sudo -n` works, the root
+  child stays in the mark and dies with `cgroup.kill`, an unmarked sudo on the
+  same terminal is refused, leaving `wheel` counts at once, and the person's own
+  sudo keeps its normal session step.
+
+**Holes that are real,** each without its fix:
+
+- 4: `pam_systemd` moves the root process to a session of root. Without a
+  terminal it survives the kill switch, and the journal does not name the mark.
+- 6: a marked sudo leaves a record that gives an unmarked program on the same
+  terminal, or with the same parent, root. It also outlives leaving `wheel`, so
+  `timestamp_timeout=0` is required, not a second lock.
+- 7: units and timers that the agent hands to systemd run on after the kill
+  switch. The launcher's ledger has to stop them.
+- 8: a daemon ends with the mark in a service with the default `KillMode`. In a
+  scope, or with `KillMode=process`, it keeps the mark.
+- 9: every program of the person can read the environment of a marked process,
+  so a mark must never put a secret there. A primary group of its own stops
+  that, and sudo still works with it. It does not help for a marked process in a
+  user namespace of its own: its memory can be opened too.
+- 10: with `Delegate=yes` a program of the person joined the mark and got root.
+- 11: `sudo -n` is refused without `Defaults noninteractive_auth`.
+
+**The sealed log does not exist yet** (hole 5, section 5).
+
+- Nothing makes a sealing key, on EmberOS or on LevitateOS, so
+  `journalctl --verify` passes whatever root removed. In the test, root in a
+  mark deleted the record of its own sudo and `--verify` still passed.
+- EmberOS cannot seal: its systemd 257 is built without gcrypt, and
+  `journalctl --setup-keys` fails. The systemd 262 of LevitateOS has the code
+  (read on an installed 1.2, not tried).
+- **Open:** what records a mark on EmberOS so that a root agent cannot remove it
+  unnoticed.
+
+**Not answered:** polkit (EmberOS has none), and everything on LevitateOS, whose
+systemd is newer: joining a mark and where a sudo lands have to be run there as
+well. AcornOS has not been run.
