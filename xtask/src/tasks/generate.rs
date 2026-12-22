@@ -106,9 +106,9 @@ fn write_distros(out: &mut Out, root: &Path) -> Result<()> {
             "isoLabel": c.identity.iso_label,
             "defaultHostname": c.identity.default_hostname,
             "loginPrompt": c.identity.login_prompt,
-            "isoFile": c.artifacts.release_iso,
+            "isoFile": super::release::published_iso_name(&c.identity.os_id, &c.identity.os_version),
             "desktop": {
-                "isoFile": c.artifacts.iso(distro_contract::ProductId::Release),
+                "isoFile": super::release::published_iso_name(&c.identity.os_id, &c.identity.os_version),
                 "recipes": c.desktop.recipes,
                 "installScreen": format!("/{}", distro_contract::install_ux::LAUNCHER),
             },

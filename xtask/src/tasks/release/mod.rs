@@ -100,7 +100,9 @@ writes use the publish token --token FILE (else LEVITATE_RELEASE_TOKEN, else
 
 publish reads the unsigned release.json and base.tar.zst, boot.tar.zst, recipes.tar.zst, every
 parts-<category>.tar.zst the manifest's `parts` names, SOURCES.txt and the .iso next to it (--dir,
-default: the release folder of the newest clean release-level gate report that passed it). Steps,
+default: the release folder of the newest clean release-level gate report that passed it). The ISO
+is uploaded as <os>-<version>-x86_64.iso (levitateos-1.2-x86_64.iso), through a hard link in the
+folder's published/ subfolder; the signed manifest's iso.url names that asset. Steps,
 each printed [ok] or [fail]: gate (cargo xtask gate check: a release-level report of `cargo xtask
 gate run` built this ISO, or reused it because only test code changed since (same sha256), from a
 clean tree, with every cell of the distro passed, and the hardware records its kind needs are in
@@ -441,7 +443,7 @@ fn site(args: &[String]) -> Result<()> {
     };
     let version = field("version")?;
     let iso = release_iso(&dir)?;
-    let iso_name = iso.file_name().unwrap().to_string_lossy().into_owned();
+    let iso_name = published_iso_name(os, &version);
     let iso_url = match option(&options, "--iso-url") {
         Some(url) => url.to_owned(),
         None => format!("https://github.com/{REPO}/releases/download/{os}-{serial}/{iso_name}"),
@@ -914,6 +916,32 @@ fn notes_value_at_object_level<T: Serialize + ?Sized>(value: &T) -> Result<Strin
         .join("\n"))
 }
 
+/// The file name a release's ISO is published and downloaded under: `<os_id>-<version>-x86_64.iso`
+/// (`levitateos-1.2-x86_64.iso`). The builder's own name, `<os_id>-x86_64.iso`, stays what the
+/// build and the test runs use. Publishing, the signed manifest, `release site` and the docs'
+/// generated data all take the name from here.
+pub fn published_iso_name(os_id: &str, version: &str) -> String {
+    format!("{os_id}-{version}-x86_64.iso")
+}
+
+/// Subfolder of a release folder that holds the hard link of the ISO under its published name.
+const PUBLISHED_DIR: &str = "published";
+
+/// Hard-link the release folder's ISO as `published/<os>-<version>-x86_64.iso` (no copy of the 2 GB
+/// file) and return that path; its file name is the asset name. `release_iso` scans only the top
+/// level of the folder, so the link is never taken for a second ISO.
+fn stage_published_iso(dir: &Path, iso: &Path, os: &str, version: &str) -> Result<PathBuf> {
+    let folder = dir.join(PUBLISHED_DIR);
+    fs::create_dir_all(&folder).with_context(|| format!("creating {}", folder.display()))?;
+    let staged = folder.join(published_iso_name(os, version));
+    if staged.exists() {
+        fs::remove_file(&staged).with_context(|| format!("removing {}", staged.display()))?;
+    }
+    fs::hard_link(iso, &staged)
+        .with_context(|| format!("linking {} as {}", iso.display(), staged.display()))?;
+    Ok(staged)
+}
+
 /// The single `.iso` in a release folder.
 fn release_iso(dir: &Path) -> Result<PathBuf> {
     let mut iso = None;
@@ -1054,7 +1082,8 @@ fn fill_manifest(dir: &Path) -> Result<(Ctx, Value, Vec<PathBuf>)> {
         .iter()
         .map(|(field, name)| (field.to_string(), None, dir.join(name)))
         .collect();
-    members.push(("iso".into(), None, iso));
+    let version = manifest["version"].as_str().unwrap_or_default();
+    members.push(("iso".into(), None, stage_published_iso(dir, &iso, &os, version)?));
     // The source list (the written offer and every source package, written by the release build)
     // is an asset of the release when the build wrote it; a manifest of a build without one has no
     // `sources` entry.
