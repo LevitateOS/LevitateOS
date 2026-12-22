@@ -549,13 +549,37 @@ person can get out from under it:
 - It writes a line into `~/.bashrc`, a git hook or an agent program's settings,
   and waits for the person or a later `fix` agent to run it.
 
-So a `look` agent also gets: no way to the person's systemd and session buses, the
-launcher's socket or an SSH agent; the home read-only, but for what its agent
-program must write; no SSH to the computer itself. What the agent program must
-write (its sign-in, its history) sits in the same folder as its settings and hooks
-in some programs. **Open, and the first thing to test:** whether each agent
-program works with a private copy of that folder that is thrown away. A program
-that does not is refused for `look`. The rule never quietly becomes weaker.
+- It goes through another process of the person: `/proc/PID/root` leads to the
+  real files, whatever its own view of them is.
+- It writes into the person's open terminals (`/dev/pts`) or into `/dev/shm`, which
+  `PrivateDevices=` leaves shared.
+- It signs in to the computer itself with the person's SSH key.
+
+**The walls** are properties of the unit root starts. They are written out in
+`testing/install-tests/test-scripts/agent-look.sh` (`walled`), and the scenario
+`agent-look` tries each way out against them:
+
+- **Its own processes only:** `PrivatePIDs=` (systemd 257 or later). Without it the
+  read-only home means nothing.
+- **An empty `/run`** but for what is named, so a socket nobody thought of is not
+  there; no Unix sockets (`RestrictAddressFamilies=`), and no `io_uring`, which
+  makes sockets past that filter.
+- **The home is a throwaway layer** (overlay) over the real one. Agent programs write
+  their sign-in, history and settings as always, and all of it is gone at the end.
+  So no program needs a rule of its own. `~/.ssh` is not there.
+- **Private** `/tmp`, `/dev`, `/dev/shm` and IPC, no `/dev/pts`; the rest of the system
+  is read-only; no connections to the computer's own addresses.
+
+**What it costs:** no system bus, so `systemctl status` does not work. The journal
+does. recagent gives the agent the unit's state with the event.
+
+**Open:** a sign-in that is renewed during a run is thrown away with the layer. With
+a provider that makes the old one invalid, the person is signed out. To check per
+agent program before `look` is offered for it.
+
+**Tried on 2026-12-22 in a container only** (systemd of Fedora 45): every way out
+that works there for an ordinary program is stopped. The person's systemd and the
+launcher could not be tried there; that needs the scenario in a virtual machine.
 
 It still reaches the network, which it needs for its model. So a misled `look`
 agent can send away what the person can read. `look` protects the system, not the
