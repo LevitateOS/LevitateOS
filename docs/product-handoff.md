@@ -75,6 +75,7 @@ The contract:
 
 - **Recipe's system/root changes go into the unlocked root, never the booted one.** Recipe must understand the §2.2 contract: the booted/live root is locked, so anything Recipe needs to change at system/root level is written into the other, unlocked root. That unlocked root is the *only* writable system target. Recipe does not write into, unlock, or work around the booted root. (Today this is impossible; see §5.1.)
 - **Reset edge case: Recipe must retry only its root changes.** If Recipe has written root/system changes into the unlocked root and the user then runs recab's “Make the other root a copy of the booted root” (§2.2), that copy overwrites the unlocked root and Recipe's root changes in it are gone. Recipe must detect that its root changes are no longer in the unlocked root and **re-apply/retry specifically that root/system part** — not redo the whole install, and not redo the “for me”/user part that was never in the unlocked root. Until it has retried, Recipe must not report the system part as done.
+- **Changed 2026-12-22: a copy no longer loses changes unasked, and nothing is written again behind the person's back.** `recab copy` refuses while the other root has changes of its own, so the retry above no longer applies. `recab combine` keeps them; `recab copy --discard-changes` drops them, and Recipe then forgets them. The contract is `tools/recab/REQUIREMENTS.md`.
 
 ### 2.4 Shipped software is Recipe-installed, not burned in
 
