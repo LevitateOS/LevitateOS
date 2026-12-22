@@ -793,8 +793,9 @@ pub struct TestArgs {
     /// scenarios boot (other-root needs ab).
     #[arg(long, value_enum, default_value_t = recpart::InstallMode::Ab)]
     pub mode: recpart::InstallMode,
-    /// The published release `update` installs and updates from, as <os>-<serial> (the
-    /// GitHub release name, e.g. acornos-1); default: serial 1 and the channel's serial.
+    /// A published release, as <os>-<serial> (the GitHub release name, e.g. acornos-1).
+    /// `update` installs it and updates from it (default: serial 1 and the channel's serial).
+    /// `agent-mark` installs it A/B and probes it, instead of an install run.
     #[arg(long, value_name = "OS-SERIAL")]
     pub from_release: Option<String>,
     /// How `install` installs: `tools` runs the install tools over SSH; `ui` drives the

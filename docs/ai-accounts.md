@@ -1,8 +1,8 @@
 # The person's AI and root
 
 Status: design, 2026-12-21. The check and the launcher (section 12, steps 2 and
-3) are written, in no image yet. The root tests ran on EmberOS on 2026-12-22, also
-with both, and the design holds there with its fixes (section 13). The owner chose this design over an
+3) are written, in no image yet. The root tests ran on EmberOS and LevitateOS on
+2026-12-22, also with both, and the design holds there with its fixes (section 13). The owner chose this design over an
 account of its own for each AI (section 9); the friction split is in section 7;
 what is still open is in section 10; the holes a review found, and their fixes,
 are in section 11.
@@ -346,7 +346,8 @@ Each step names the fixes of section 11 it carries.
    join a mark.
    The scenario `agent-mark` (`cargo xtask test agent-mark ember --mode ab`,
    after an `install` in the same mode). Run on EmberOS on 2026-12-22:
-   section 13. Not run on LevitateOS or AcornOS.
+   section 13. On LevitateOS without a test ISO: `--from-release levitateos-4`.
+   Not run on AcornOS.
 2. **The check and the PAM line: written 2026-12-22,** tried with marks made by
    hand. `recagent-check` (`tools/recagent`) is a small compiled program
    (hole 10). `distro/builder/os-recipes/sudo.rhai` puts it into
@@ -455,8 +456,16 @@ the test installs the program, the PAM lines and the sudoers file):
 - Refused, each with its reason: root, an account outside `wheel`, `no_new_privs`,
   a user namespace, a smaller bounding set, `ptrace_scope` 0, and a caller in a
   mark. Forty silent connections and garbage kept nobody waiting.
-- Not tried: a caller in bubblewrap, which EmberOS does not ship, and a container.
+- Not tried: a caller in a container.
 
-**Not answered:** polkit (EmberOS has none), and everything on LevitateOS, whose
-systemd is newer: joining a mark and where a sudo lands have to be run there as
-well. AcornOS has not been run.
+**On LevitateOS** (the published 1.2, a desktop install, systemd 262, the same day,
+with the check and the launcher copied in): every probe answers as on EmberOS,
+but for three that EmberOS could not answer or failed.
+
+- polkit: a rule can let a marked caller through by its process, and a login
+  session is still asked.
+- journald can seal once a key is made. No key is made today, so there as well
+  root in a mark can delete a record unnoticed.
+- A caller in bubblewrap is refused, for its `no_new_privs`.
+
+AcornOS has not been run.
