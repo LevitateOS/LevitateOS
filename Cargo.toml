@@ -19,6 +19,7 @@ members = [
     "tools/recshuttle",
     "tools/recguest",
     "tools/recupdate",
+    "tools/recagent",
     "tools/recmcp",
     "tools/recweb",
     "tools/reclogin",

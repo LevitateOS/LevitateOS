@@ -3045,6 +3045,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "recagent"
+version = "0.2.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "recboot"
 version = "0.2.0"
 dependencies = [

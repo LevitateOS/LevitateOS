@@ -98,3 +98,7 @@
 	path = tools/recmcp
 	url = https://github.com/LevitateOS/recmcp.git
 	branch = main
+[submodule "tools/recagent"]
+	path = tools/recagent
+	url = https://github.com/LevitateOS/recagent.git
+	branch = main

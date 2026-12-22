@@ -1,7 +1,8 @@
 # The person's AI and root
 
-Status: design, 2026-12-21. Nothing built. The root tests ran on EmberOS on
-2026-12-22 and the design holds there with its fixes (section 13). The owner chose this design over an
+Status: design, 2026-12-21. The check of step 2 (section 12) is written, in no
+image yet; there is no launcher. The root tests ran on EmberOS on 2026-12-22, also
+with the real check, and the design holds there with its fixes (section 13). The owner chose this design over an
 account of its own for each AI (section 9); the friction split is in section 7;
 what is still open is in section 10; the holes a review found, and their fixes,
 are in section 11.
@@ -275,7 +276,9 @@ the fixes below. What was tested with root since is in section 13.
    session (or by parent without a terminal), and checks it before PAM. Programs
    sharing the agent's terminal session get sudo with no password and no mark.
    **Fix:** each agent gets its own session and pseudo-terminal, which the
-   client relays; `timestamp_timeout=0` as a second lock.
+   client relays; and for marked processes only, through a group they get,
+   `timestamp_timeout=0` and `timestamp_type=ppid`. The person's own terminals
+   keep sudo's memory (owner, 2026-12-22).
 7. **The kill switch has gaps.** It misses root work moved out of the mark
    (hole 4), units and timers the agent started, recmcp runs, and sudo records
    (hole 6); a program of the person could turn it back on. **Fix:** the check
@@ -344,16 +347,21 @@ Each step names the fixes of section 11 it carries.
    The scenario `agent-mark` (`cargo xtask test agent-mark ember --mode ab`,
    after an `install` in the same mode). Run on EmberOS on 2026-12-22:
    section 13. Not run on LevitateOS or AcornOS.
-2. **The check and the PAM line:** a small compiled check program (hole 10), the
-   line in `/etc/pam.d/sudo` only, `Defaults noninteractive_auth` (hole 11), no
-   `pam_systemd` for a call from a mark (hole 4), `timestamp_timeout=0`
-   (hole 6). Tried first with a mark made by hand.
+2. **The check and the PAM line: written 2026-12-22,** tried with marks made by
+   hand. `recagent-check` (`tools/recagent`) is a small compiled program
+   (hole 10). `distro/builder/os-recipes/sudo.rhai` puts it into
+   `/etc/pam.d/sudo` only and keeps `pam_systemd` away from a call from a mark
+   (hole 4). `/etc/sudoers.d/agent-mark` holds the settings of holes 6 and 11,
+   for the group `agentmark` alone. No account is in that group; the check says
+   no to a mark without it, so nothing gets root without those settings.
 3. **The launcher:** LevitateOS's own root service with a path socket in a
    root-owned folder; checks the caller (hole 2) and `ptrace_scope` (hole 9);
    writes the record before the start (hole 5); asks systemd for a transient
    service unit per mark, named by uid, `Slice=agent.slice`, no `Delegate=`, no
    `PAMName=`, ending with its main process (holes 1, 8, 10); its own session
-   and terminal for the agent (hole 6); compares the PAM file and sudoers with
+   and terminal for the agent (hole 6: without that, an unmarked program with
+   the same parent and session still gets root from the agent's sudo); the
+   supplementary group `agentmark`, without which the check says no; compares the PAM file and sudoers with
    the release (hole 14).
 4. **Seeing and stopping:** the launcher's own journal namespace, `agent list`,
    the marks since the last login on the login screen (hole 5), and the kill
@@ -364,9 +372,8 @@ Each step names the fixes of section 11 it carries.
 7. **Later:** event agents, once hole 3 has a fix; desktop apps (hole 12);
    AcornOS (doas and cgroups without systemd).
 
-Where the code lives is not decided. The other system tools each have a
-repository of their own under the LevitateOS organization, added here as a
-submodule under `tools/` (`.gitmodules`).
+The check and the launcher live in LevitateOS/recagent, the submodule
+`tools/recagent`.
 
 ## 13. What the root tests showed (EmberOS, 2026-12-22)
 
@@ -415,6 +422,19 @@ no launcher exists. 49 probes: every one the design stands on holds.
   (read on an installed 1.2, not tried).
 - **Open:** what records a mark on EmberOS so that a root agent cannot remove it
   unnoticed.
+
+**With the real check** (second run, the same day; the image does not carry it, so
+the test installs the program, the PAM lines and the sudoers file):
+
+- Everything above holds with `recagent-check` in the place of the stand-in.
+- The person's own terminal remembers their sudo as before. A sudo in a mark is
+  checked every time, also on a terminal that remembers the person's.
+- A sudo inside the sudo of a mark leaves the mark without the fix of hole 4. With
+  it, it stays and dies with `cgroup.kill`.
+- The check says no without the group, with `ptrace_scope` 0, for root, in
+  another uid's mark, in a user namespace and outside a mark.
+- **Left for the launcher:** without a terminal, an unmarked program with the same
+  parent and session as the agent still gets root from its record (hole 6).
 
 **Not answered:** polkit (EmberOS has none), and everything on LevitateOS, whose
 systemd is newer: joining a mark and where a sudo lands have to be run there as
