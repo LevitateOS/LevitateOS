@@ -184,11 +184,8 @@ pub fn assets(tag: &str) -> Result<Option<Vec<Asset>>> {
 
 /// The assets of release `tag` of `repo` (every page), or `None` when the release does not exist.
 pub fn assets_in(repo: &str, tag: &str) -> Result<Option<Vec<Asset>>> {
-    let endpoint = format!("repos/{repo}/releases/tags/{tag}");
-    let id = match exec("gh", &["api", &endpoint, "--jq", ".id"], None, 60) {
-        Ok(text) => text.trim().to_owned(),
-        Err(error) if is_404(&error) => return Ok(None),
-        Err(error) => return Err(error),
+    let Some((id, _)) = release_of(repo, tag)? else {
+        return Ok(None);
     };
     let listing = format!("repos/{repo}/releases/{id}/assets?per_page=100");
     let text = exec(
@@ -211,6 +208,33 @@ pub fn assets_in(repo: &str, tag: &str) -> Result<Option<Vec<Asset>>> {
         });
     }
     Ok(Some(assets))
+}
+
+/// The id of release `tag` of `repo` and whether it is a draft, or `None` when there is none.
+/// The listing is read: GitHub's by-tag endpoint does not show drafts.
+fn release_of(repo: &str, tag: &str) -> Result<Option<(String, bool)>> {
+    let endpoint = format!("repos/{repo}/releases?per_page=100");
+    let filter = format!(r#".[] | select(.tag_name == "{tag}") | "\(.id) \(.draft)""#);
+    let text = exec("gh", &["api", "--paginate", &endpoint, "--jq", &filter], None, 120)?;
+    let mut found = text.lines().filter(|line| !line.trim().is_empty());
+    let Some(line) = found.next() else {
+        return Ok(None);
+    };
+    ensure!(found.next().is_none(), "{repo} has more than one release {tag}; delete the extra draft on GitHub");
+    let (id, draft) = line.trim().split_once(' ').with_context(|| format!("gh api printed {line:?} for {tag}"))?;
+    Ok(Some((id.to_owned(), draft == "true")))
+}
+
+/// Whether release `tag` is a draft, or `None` when it does not exist.
+pub fn draft(tag: &str) -> Result<Option<bool>> {
+    Ok(release_of(REPO, tag)?.map(|(_, draft)| draft))
+}
+
+/// Make the draft release `tag` public.
+pub fn publish_release(tag: &str) -> Result<()> {
+    eprintln!("[info] publishing the release {tag} of {REPO}");
+    exec("gh", &["release", "edit", tag, "-R", REPO, "--draft=false"], None, 60)?;
+    Ok(())
 }
 
 /// Every release tag of the repository.
@@ -248,21 +272,24 @@ pub fn default_branch(repo: &str) -> Result<String> {
     }
 }
 
-pub fn create_release(tag: &str, body: &str) -> Result<()> {
-    create_release_in(REPO, tag, body)
+/// A new draft release of the releases repository: nobody sees it before [`publish_release`].
+pub fn create_draft(tag: &str, body: &str) -> Result<()> {
+    create(REPO, tag, body, &["--draft"])
 }
 
 pub fn create_release_in(repo: &str, tag: &str, notes: &str) -> Result<()> {
+    create(repo, tag, notes, &[])
+}
+
+fn create(repo: &str, tag: &str, notes: &str, extra: &[&str]) -> Result<()> {
     eprintln!("[info] creating release {tag} in {repo}");
     let scratch = tempfile::tempdir()?;
     let file = scratch.path().join("notes.md");
     fs::write(&file, notes)?;
-    exec(
-        "gh",
-        &["release", "create", tag, "-R", repo, "--title", tag, "--notes-file", &file.to_string_lossy()],
-        None,
-        60,
-    )?;
+    let file = file.to_string_lossy();
+    let mut args = vec!["release", "create", tag, "-R", repo, "--title", tag, "--notes-file", &file];
+    args.extend_from_slice(extra);
+    exec("gh", &args, None, 60)?;
     Ok(())
 }
 

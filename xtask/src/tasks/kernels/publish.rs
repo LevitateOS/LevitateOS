@@ -497,6 +497,15 @@ fn package(ctx: &Ctx) -> Result<()> {
     if release != ctx.pin.release {
         bail!("built kernel.release is '{release}', pinned '{}'", ctx.pin.release);
     }
+    // Without the key, modules_install would sign with a new one the built kernel does not trust.
+    if fs::read_to_string(build.join(".config"))?.lines().any(|line| line == "CONFIG_MODULE_SIG=y")
+        && !build.join(SIGNING_KEY).is_file()
+    {
+        bail!(
+            "the signing key of this build was deleted after upload; run `kernel publish {} --from config` to build again",
+            ctx.distro
+        );
+    }
     let _ = fs::remove_file(ctx.log("package"));
     let root = ctx.pkg();
     let _ = fs::remove_dir_all(&root);
@@ -518,6 +527,7 @@ fn package(ctx: &Ctx) -> Result<()> {
     }
     fs::copy(&release_file, root.join(kernel::KERNEL_RELEASE_PATH))?;
     fs::copy(build.join(".config"), root.join("kernel-build/.config"))?;
+    refuse_private_keys(&root)?;
 
     let dist = ctx.dist();
     let _ = fs::remove_dir_all(&dist);
@@ -807,8 +817,26 @@ fn print_upload_plan(ctx: &Ctx) -> Result<()> {
     Ok(())
 }
 
+/// The module signing key of a build, under its build folder.
+const SIGNING_KEY: &str = "certs/signing_key.pem";
+
+/// No private key is ever staged for publishing.
+fn refuse_private_keys(folder: &Path) -> Result<()> {
+    for entry in fs::read_dir(folder).with_context(|| format!("reading {}", folder.display()))? {
+        let entry = entry?;
+        let path = entry.path();
+        if entry.file_type()?.is_dir() {
+            refuse_private_keys(&path)?;
+        } else if path.file_name().is_some_and(|n| n == "signing_key.pem") || path.extension().is_some_and(|e| e == "priv") {
+            bail!("{} is a private key; it must not be published", path.display());
+        }
+    }
+    Ok(())
+}
+
 fn upload(ctx: &Ctx) -> Result<()> {
     let p = plan(ctx)?;
+    refuse_private_keys(&ctx.pkg())?;
     let old = ctx.dir.join("old-assets");
     fs::create_dir_all(&old)?;
     for asset in &p.assets {
@@ -828,6 +856,13 @@ fn upload(ctx: &Ctx) -> Result<()> {
     edited.replace_range(digest, &p.new_digest);
     fs::write(&p.recipe, edited)?;
     eprintln!("[info] {RECIPE}: {} sha256 {} -> {}", ctx.distro, p.old_digest, p.new_digest);
+    // Nobody can sign another module for a published kernel.
+    let key = ctx.build_dir().join(SIGNING_KEY);
+    match fs::remove_file(&key) {
+        Ok(()) => eprintln!("[info] deleted the module signing key {}", key.display()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error).with_context(|| format!("deleting {}", key.display())),
+    }
     eprintln!("\nNot done here (yours):");
     eprintln!("  - tools/recipe/tests/e2e/kernel_acquisition.rs hard-codes the AcornOS digest; update it.");
     eprintln!("Commit (no branches; submodule first):");

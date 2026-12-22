@@ -52,18 +52,23 @@ published preview).
 
 - [ ] Build the next LevitateOS release from a clean tree at the tip of origin
   and submodule tips.
-- [ ] Add `update` cells for LevitateOS to `testing/gate.toml` (currently
-  EmberOS only): both A/B and mutable, updating from serial 1 and from the
-  public channel's serial (currently serial 4).
-- [ ] Evaluate enabling `shared-esp-foreign-fallback` for LevitateOS; it is
-  currently EmberOS only even though the ESP handling is shared.
+- [x] Add `update` cells for LevitateOS to `testing/gate.toml`: both A/B and
+  mutable, updating from serial 1 and from the public channel's serial.
+  Evidence: `update` cells list `levitate` and `ember`; the scenario takes both
+  serials by default. Not run yet.
+- [x] Evaluate enabling `shared-esp-foreign-fallback` for LevitateOS. Evidence:
+  enabled in `testing/gate.toml`; it installs from the test-install-base ISO
+  and the code under test is shared. Not run yet.
+- [x] Add `agent-mark` (A/B) as a gate cell for LevitateOS and EmberOS.
+  Evidence: the cell is in `testing/gate.toml`. Not run yet.
 - [ ] Run the release-level gate, `release site`, publish, and the
   published-level gate (`cold-fetch` in both modes).
 
 ### Notes, limits and hardware
 
-- [ ] Add `no-revocation` and `no-mac` limits to LevitateOS notes and
-  `limits.json` (currently listed only for EmberOS).
+- [x] Add `no-revocation` and `no-mac` limits to LevitateOS notes and
+  `limits.json`. Evidence: both ids are in `levitateos-1.2.json`, added after
+  release on 2026-12-22; the next release's notes must list them too.
 - [ ] Include the hardware-unverified limit and, if hardware records are still
   missing, the explicit `--allow-missing-hardware` reason in the signed
   manifest and release notes.

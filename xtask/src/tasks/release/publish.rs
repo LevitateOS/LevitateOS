@@ -14,6 +14,8 @@ use super::{Ctx, SIGNING_FLAGS, SIGNING_VALUED, flag, option, options_all, step}
 
 /// `--notes-only`: replace the body of an existing release and nothing else.
 const NOTES_ONLY: &str = "--notes-only";
+/// Go on with a release that is already public on GitHub while the channel does not show it.
+const RESUME: &str = "--resume";
 /// The override that records why security reporting is not ready.
 const NO_SECURITY_CHECK: &str = "--no-security-contact-check";
 /// Publish a release whose app is older than the signed update of it that systems have now.
@@ -150,6 +152,7 @@ pub fn run(args: &[String]) -> Result<()> {
         "--skip-mirror-check",
         ALLOW_OLDER_APPS,
         NOTES_ONLY,
+        RESUME,
         distro_builder::release_media::ALLOW_FLAG,
     ];
     flags.extend(SIGNING_FLAGS);
@@ -175,7 +178,7 @@ pub fn run(args: &[String]) -> Result<()> {
 
     // The gate (docs/production-readiness-designs/21-testing-and-ci.md, part 4): only a folder a
     // clean release-level gate report built and passed, with its hardware records.
-    let (gate_dir, verification) = step(
+    let (gate_dir, verification, gated) = step(
         "gate",
         crate::tasks::gate::publish_check(
             &root,
@@ -192,6 +195,7 @@ pub fn run(args: &[String]) -> Result<()> {
                 None => super::newest_release_dir(&root, &distro)?,
             };
             let (ctx, mut manifest, files) = super::fill_manifest(&dir)?;
+            check_gated_files(&ctx.dir, &files, &gated)?;
             let base = ctx.dir.join("base.tar.zst");
             eprintln!("[info] reading the trusted keys from {}", base.display());
             let base_keys = keys::from_base(&base)?;
@@ -248,6 +252,14 @@ pub fn run(args: &[String]) -> Result<()> {
     step(
         "provenance",
         provenance(&root, &mut manifest, flag(&options, "--allow-dirty"), flag(&options, "--allow-unpushed")),
+    );
+    step(
+        "tag free",
+        check_tag(
+            &root,
+            &format!("{}-{}", ctx.os, manifest["serial"].as_u64().unwrap_or(0)),
+            manifest["source"]["commit"].as_str().unwrap_or_default(),
+        ),
     );
     step("mirror", crate::tasks::mirror::publish_gate(&root, flag(&options, "--skip-mirror-check")));
     let serial = manifest["serial"].as_u64().unwrap_or(0);
@@ -371,7 +383,7 @@ pub fn run(args: &[String]) -> Result<()> {
 
     if dry_run {
         println!("dry run: nothing left this machine. Steps 6 to 9 would:");
-        println!("  upload into the release {} of {}:", ctx.tag, remote::REPO);
+        println!("  upload into the draft release {} of {}:", ctx.tag, remote::REPO);
         for file in &files {
             println!("    {} ({} bytes)", file.display(), fs::metadata(file)?.len());
         }
@@ -383,6 +395,7 @@ pub fn run(args: &[String]) -> Result<()> {
             println!("  add to the notes of {}: {}", ctx.tag, sources::Gate::body_line(reason));
         }
         println!("  set the body of {} to:\n---\n{release_body}---", ctx.tag);
+        println!("  make the release {} public", ctx.tag);
         println!("  push {} and its .sig ({})", channel_path(&ctx.os), stable.display());
         println!("  read back {}", remote::raw_url(&channel_path(&ctx.os)));
         return Ok(());
@@ -390,7 +403,7 @@ pub fn run(args: &[String]) -> Result<()> {
 
     step("token", signer::use_publish_token(&options, signing.as_ref()));
     step("sources upload", source_gate.upload());
-    step("upload", upload(&ctx, &files, current.as_ref().map(Current::serial), &release_body));
+    step("upload", upload(&ctx, &files, current.as_ref().map(Current::serial), &release_body, flag(&options, RESUME)));
     step("check assets", check_assets(&ctx, &files));
     if let Some(reason) = &source_gap {
         step("release notes", (|| {
@@ -406,6 +419,7 @@ pub fn run(args: &[String]) -> Result<()> {
         step("container registry", push_container(&ctx, &manifest));
     }
     step("sources check", source_gate.recheck());
+    step("publish release", remote::publish_release(&ctx.tag));
     step("channel", push_channel(&ctx.os, &stable, &format!(
         "Channel stable: {} {} (serial {serial})",
         ctx.os,
@@ -554,9 +568,54 @@ fn github_slug(url: &str) -> Result<String> {
     Ok(rest.trim_end_matches('/').trim_end_matches(".git").to_owned())
 }
 
-/// Step 6: upload what GitHub does not hold byte for byte (by its SHA-256 digest). A release
-/// the channel already shows is frozen. The release's body is this release's notes.
-fn upload(ctx: &Ctx, files: &[PathBuf], channel_serial: Option<u64>, body: &str) -> Result<()> {
+/// Every file publish uploads is, byte for byte, one the gate report recorded for the release
+/// product (`recorded`: its `files`). The ISO's published name is a link to the build's own.
+fn check_gated_files(dir: &Path, files: &[PathBuf], recorded: &Value) -> Result<()> {
+    ensure!(
+        recorded.is_object(),
+        "the gate report records no files for the release product; run the release-level gate on a clean tree again"
+    );
+    let iso = super::release_iso(dir)?;
+    for file in files {
+        let built = if file.extension().is_some_and(|e| e == "iso") { &iso } else { file };
+        let name = built.file_name().unwrap().to_string_lossy();
+        let expected = recorded[name.as_ref()]
+            .as_str()
+            .with_context(|| format!("the gate report did not check {name}; run the release-level gate again"))?;
+        let found = super::sha256_file(file)?;
+        ensure!(
+            found == expected,
+            "{name} changed after the gate checked it (SHA-256 {found}, the report has {expected}); run the \
+             release-level gate again"
+        );
+    }
+    Ok(())
+}
+
+/// The release tag `tag`, here or on origin, is free or already names `commit`: found before
+/// anything is published, not when the tag is made after the channel.
+fn check_tag(root: &Path, tag: &str, commit: &str) -> Result<()> {
+    let git = |args: &[&str]| remote::exec("git", args, Some(root), 60);
+    let reference = format!("refs/tags/{tag}");
+    let peeled = format!("{reference}^{{}}");
+    let there = git(&["ls-remote", "origin", &reference, &peeled])?;
+    // The peeled line of an annotated tag names the commit; a lightweight tag has one line.
+    let there = there
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .max_by_key(|(_, name)| name.ends_with("^{}"))
+        .map(|(sha, _)| sha.to_owned());
+    let here = git(&["rev-parse", "-q", "--verify", &format!("{reference}^{{commit}}")]).ok().map(|s| s.trim().to_owned());
+    for at in [there, here].into_iter().flatten() {
+        ensure!(at == commit, "the tag {tag} already names {at}, not this release's commit {commit}");
+    }
+    Ok(())
+}
+
+/// Step 6: upload what GitHub does not hold byte for byte (by its SHA-256 digest) into a draft
+/// release. A release the channel already shows is frozen. The release's body is this release's
+/// notes.
+fn upload(ctx: &Ctx, files: &[PathBuf], channel_serial: Option<u64>, body: &str, resume: bool) -> Result<()> {
     let serial: u64 = ctx.tag.rsplit('-').next().and_then(|s| s.parse().ok()).unwrap_or(0);
     ensure!(
         channel_serial != Some(serial),
@@ -564,13 +623,20 @@ fn upload(ctx: &Ctx, files: &[PathBuf], channel_serial: Option<u64>, body: &str)
          release resign` adds a signature to it)",
         ctx.tag
     );
-    let assets = match remote::assets(&ctx.tag)? {
-        Some(assets) => {
+    let assets = match remote::draft(&ctx.tag)? {
+        Some(draft) => {
+            ensure!(
+                draft || resume,
+                "the release {} is already public in {} while the channel does not show it; look at it, then pass \
+                 {RESUME} to go on with it",
+                ctx.tag,
+                remote::REPO
+            );
             remote::set_release_body(remote::REPO, &ctx.tag, body)?;
-            assets
+            remote::assets(&ctx.tag)?.with_context(|| format!("the release {} is gone", ctx.tag))?
         }
         None => {
-            remote::create_release(&ctx.tag, body)?;
+            remote::create_draft(&ctx.tag, body)?;
             Vec::new()
         }
     };

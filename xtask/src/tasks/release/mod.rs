@@ -69,7 +69,7 @@ const OSES: [&str; 3] = ["levitateos", "acornos", "emberos"];
 
 pub const USAGE: &str = "usage:
   cargo xtask release publish DISTRO [--dir DIR] [--allow-missing-hardware REASON] [SIGNING] [--token FILE] [--dry-run]
-        [--allow-dirty] [--allow-unpushed] [--allow-serial-gap] [--skip-mirror-check] [--break-trust-of N]...
+        [--allow-dirty] [--allow-unpushed] [--allow-serial-gap] [--skip-mirror-check] [--break-trust-of N]... [--resume]
         [--allow-older-apps] [--allow-test-hooks] [--notes-file FILE] [--no-security-contact-check REASON]
         [--prepare DIR | --signatures DIR]
   cargo xtask release publish DISTRO --notes-only [--serial N] [--dir DIR] [--notes-file FILE] [--token FILE]
@@ -116,7 +116,7 @@ size, and `keys`: the public keys the base
 trusts), test hooks (the live initramfs, the live overlay and the ISO's live UKIs carry no test
 hook and no video=; --allow-test-hooks publishes anyway and records `test_hooks: true` in the
 signed manifest), provenance (`source` committed, pushed and clean; --allow-dirty, --allow-unpushed), mirror
-(every file the tree pins is in the LevitateOS mirror; --skip-mirror-check), serial
+(every file the tree pins is in the LevitateOS mirror; --skip-mirror-check), tag free, serial
 (exactly the channel's serial + 1; --allow-serial-gap allows more), app updates (the release's
 Firefox is not older than the signed update of it in the channel, which the new channel no longer
 carries; --allow-older-apps publishes anyway), sign (release.json and the
@@ -126,9 +126,10 @@ release trust, none withdrawn), trust path (both signatures verify with the keys
 serial 1 and of the current channel serial carry, one signature line for serial 1; --break-trust-of
 N, repeatable, accepts that serial N's systems lose the update path), token, sources upload (as
 `release sources`: upload what the buckets lack, push index.tsv, HEAD-check every mirror URL), upload
-(an asset is skipped only when GitHub's SHA-256 digest matches; a release the channel already shows
-is never changed), check assets, sources check (every mirror URL of SOURCES.txt answers 200 with its
-size, again), channel (commit and push channels/<os>/stable.json + .sig), read back (from the raw URL, as recupdate reads it), tag
+(into a draft release; an asset is skipped only when GitHub's SHA-256 digest matches; a release the
+channel already shows is never changed, and one already public needs --resume), check assets,
+sources check (every mirror URL of SOURCES.txt answers 200 with its size, again), publish release
+(the draft becomes public), channel (commit and push channels/<os>/stable.json + .sig), read back (from the raw URL, as recupdate reads it), tag
 (the superproject commit `source` names, as <os>-<serial>, pushed).
 --dry-run runs the steps up to trust path and sends nothing. --prepare DIR runs the steps up to serial
 and writes the bytes to sign into DIR (with SHA256SUMS) for an offline signer; --signatures DIR
@@ -143,7 +144,7 @@ REASON every refusal becomes a warning, and the reason goes into the signed mani
 The GitHub release body is rendered from the notes file docs/website/src/releases/<os>-<version>.json
 (--notes-file FILE names another, and its os and version must be this release's): `what`, `contents`
 and `install`, the text of every limit id from docs/website/src/releases/limits.json, the tested
-runs, the ISO's SHA-512 and the notes page. Uploading creates the release with that body and
+runs, the ISO's SHA-512 and the notes page. Uploading creates the draft release with that body and
 replaces the body of one that exists, so a rerun refreshes it. The security gate refuses while
 private vulnerability reporting is off on LevitateOS/LevitateOS (gh api -X PUT
 repos/LevitateOS/LevitateOS/private-vulnerability-reporting turns it on) or

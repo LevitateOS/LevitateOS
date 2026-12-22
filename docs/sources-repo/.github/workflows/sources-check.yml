@@ -39,7 +39,7 @@ jobs:
           set -u
           failed=0
           found=0
-          for os in levitateos acornos; do
+          for os in levitateos acornos emberos; do
             url="https://raw.githubusercontent.com/LevitateOS/releases/main/channels/$os/stable.json"
             if ! channel=$(curl -fsSL "$url"); then
               echo "$os: no channel ($url); nothing to check"
@@ -51,6 +51,15 @@ jobs:
               # A serial skipped on purpose (publish --allow-serial-gap) has no release.
               if ! curl -fsSIL -o /dev/null "https://github.com/LevitateOS/releases/releases/download/$os-$n/release.json"; then
                 echo "$os-$n: no such release; skipped"
+                continue
+              fi
+              # 1.0's source list has no mirror column (its source is offered on request);
+              # a release like that counts only once it was backfilled.
+              base="https://github.com/LevitateOS/releases/releases/download/$os-$n"
+              list=$(curl -fsSL "$base/SOURCES.txt" || true)
+              if [ -n "$list" ] && ! printf '%s\n' "$list" | awk -F'\t' 'NF == 7 { found = 1 } END { exit !found }' \
+                && ! curl -fsSIL -o /dev/null "$base/SOURCES-MIRROR.txt"; then
+                echo "::notice::$os-$n: its source list has no mirror column and was not backfilled; skipped"
                 continue
               fi
               found=1

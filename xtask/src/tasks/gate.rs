@@ -163,7 +163,7 @@ pub fn run(args: &[String]) -> Result<()> {
             ensure!(positional.len() == 1, "{USAGE}");
             let root = crate::util::repo::repo_root()?;
             let dir = options.get("--dir").map(PathBuf::from);
-            let (dir, verification) = publish_check(&root, &positional[0], dir.as_deref(), None)?;
+            let (dir, verification, _) = publish_check(&root, &positional[0], dir.as_deref(), None)?;
             println!(
                 "{} may be published: {} (report {})",
                 positional[0],
@@ -2703,7 +2703,7 @@ pub fn publish_check(
     distro: &str,
     dir: Option<&Path>,
     allow_missing_hardware: Option<&str>,
-) -> Result<(Option<PathBuf>, Value)> {
+) -> Result<(Option<PathBuf>, Value, Value)> {
     if let Some(reason) = allow_missing_hardware {
         ensure!(
             !reason.trim().is_empty(),
@@ -2903,7 +2903,8 @@ pub fn publish_check(
             "machines": machines,
         });
     }
-    Ok((Some(release_dir), verification))
+    let files = product["files"].clone();
+    Ok((Some(release_dir), verification, files))
 }
 
 /// Whether a report passed everything the release level asks of `distro`: why not, if not.

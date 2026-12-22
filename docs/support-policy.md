@@ -6,7 +6,7 @@
 
 - **The latest release of each operating system.** There are no separate patch branches and no long-term releases: a fix ships as a new signed release, and an older release gets it only by updating to the latest one.
 - **Updating is the support path.** The system checks once a day and shows a notice when a newer release exists; nothing is downloaded or installed until you ask. On an A/B installation, `recab update` installs the release into the other root. On a mutable installation, `recupdate apply` or the Updater app installs it in place. Software installed through Recipe updates from the recipe catalog, as usual.
-- **LevitateOS 1.2 and AcornOS 1.2 are previews; EmberOS 1.2 is the first production release.** The 1.0 releases and EmberOS 1.1 receive no fixes of their own. An installed system is supported by moving to the latest release. EmberOS 1.1 updates to 1.2 cleanly; the published EmberOS 1.0 installer could not finish the default server set, so a 1.0 system may need a reinstall from 1.2.
+- **LevitateOS 1.2 and AcornOS 1.2 are previews; EmberOS 1.2 is the first production release**, tested in virtual machines only, with no records from real servers and no root key. The 1.0 releases and EmberOS 1.1 receive no fixes of their own. An installed system is supported by moving to the latest release. EmberOS 1.1 updates to 1.2 cleanly; the published EmberOS 1.0 installer could not finish the default server set, so a 1.0 system may need a reinstall from 1.2.
 
 ## Release cadence
 

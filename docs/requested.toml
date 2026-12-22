@@ -254,3 +254,11 @@ date = "2026-12-22"
 systems = ["levitate", "ember"]
 state = "open"
 question = "do the root tests of section 11 show that the design holds?"
+
+[[requests]]
+id = "event-agents"
+what = "The next LevitateOS and EmberOS ISOs have agents that start by themselves on an event (docs/ai-accounts.md, section 14): the rules, the watcher, look and fix, the limits, the messages and recmcp's tool. No ISO is made without them."
+date = "2026-12-22"
+systems = ["levitate", "ember"]
+state = "open"
+question = "do look's walls hold, and which agent programs work inside them?"

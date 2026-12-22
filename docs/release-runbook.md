@@ -98,6 +98,11 @@ cargo xtask kernel publish <distro> --upload
 It compiles for a long time and resumes where it stopped (the `[fail]` line
 says which step, `--from STEP` starts there). Time: *not measured*.
 
+Publishing refuses a staged private key, and after a successful upload deletes
+the build's module signing key (`build/certs/signing_key.pem`), so nobody can
+sign another module for that kernel. Packaging the same build again then
+needs `--from config`, which builds it again.
+
 ## 5. Prebuilts linked against the base **(base move)**
 
 A base move changes the libraries the prebuilts link against. Rebuild and
@@ -256,8 +261,16 @@ writes `verification.hardware` {records: "missing", reason, machines}; the gate
 report must still pass, and failed or incomplete hardware records still refuse.
 With `--prepare` and `--signatures` give it, and the same `--dir`, to both runs.
 
+Every file it uploads must be, byte for byte, the one the gate report recorded
+for the release product, and the tag `<os>-<serial>` must be free or already
+name the release's commit; both are checked before anything is sent.
+
 It signs (the offline key, through the installed signer), checks, uploads and
-updates the channel; each step prints `[ok]` or `[fail]`. Its `trust path`
+updates the channel; each step prints `[ok]` or `[fail]`. Assets go into a draft
+release, which is made public only after they are checked, as the last step
+before the channel. A release that is already public while the channel does not
+show it (a publish stopped at the channel step) is refused until you pass
+`--resume`. Its `trust path`
 step runs after signing and before any upload: `release.json` and the channel
 file `stable.json` must verify against the keys the bases of serial 1 and of
 the current channel serial carry (serial 1's systems read only a one-line
@@ -296,7 +309,7 @@ With the offline machine, use `--prepare DIR` and `--signatures DIR` as
 
 It renders the GitHub release body from the notes file, the text of its limit
 ids, the runs `release site` recorded, the ISO's SHA-512 and the notes page, and
-creates the release with it or edits the body of one that exists, so a rerun
+creates the draft release with it or edits the body of one that exists, so a rerun
 refreshes it. `--notes-file FILE` names another notes file (its os and version
 must be this release's). It refuses while private vulnerability reporting is
 off on LevitateOS/LevitateOS (turn it on with `gh api -X PUT

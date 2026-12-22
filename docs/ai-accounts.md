@@ -1,8 +1,9 @@
 # The person's AI and root
 
-Status: design, 2026-12-21. The check and the launcher (section 12, steps 2 and
-3) are written, in no image yet. The root tests ran on EmberOS and LevitateOS on
-2026-12-22, also with both, and the design holds there with its fixes (section 13). The owner chose this design over an
+Status: design, 2026-12-21. The check, the launcher, the list, the
+stop switch and the login notice (section 12, steps 2 to 4) are written, in no
+image yet. The root tests ran on EmberOS and LevitateOS on 2026-12-22 with all
+of them, and the design holds there with its fixes (section 13). The owner chose this design over an
 account of its own for each AI (section 9); the friction split is in section 7;
 what is still open is in section 10; the holes a review found, and their fixes,
 are in section 11.
@@ -371,13 +372,21 @@ Each step names the fixes of section 11 it carries.
    release and names what differs (hole 14; a rule in another sudoers file is
    not noticed). The primary group stays the person's, so their other programs
    can read the agent's environment (hole 9).
-4. **Seeing and stopping:** the launcher's own journal namespace, `agent list`,
-   the marks since the last login on the login screen (hole 5), and the kill
-   switch with the launcher's ledger (hole 7).
+4. **Seeing and stopping: written** (2026-12-22): `recagent list`, `recagent
+   stop` without a password, `sudo recagent resume` with one, and a notice at
+   login of the AIs started since the last one. The stop has a socket of its
+   own, ends the marks with `cgroup.kill`, refuses new ones over a restart too,
+   and stops what the ledger lists. The ledger (hole 7) compares systemd's units
+   when a sudo in a mark opens and when it closes. It goes by time: a service
+   somebody else starts in between counts as the AI's, and it misses cron, `at`
+   and what the AI's units start later. Root in a mark can change it. There is
+   no journal namespace and no sealing (hole 5): the record is the launcher's
+   own file, and root can change that too.
 5. **recmcp** takes a call from inside a mark as given, instead of a grant.
 6. **The agent programs** installed by Recipe start through the launcher: their
    command and their desktop entry.
-7. **Later:** event agents (section 14); desktop apps (hole 12);
+7. **Event agents** (section 14): in the next images too (the owner,
+   2026-12-22). **Later:** desktop apps (hole 12);
    AcornOS (doas and cgroups without systemd).
 
 The check and the launcher live in LevitateOS/recagent, the submodule
@@ -469,6 +478,16 @@ but for three that EmberOS could not answer or failed.
 - journald can seal once a key is made. No key is made today, so there as well
   root in a mark can delete a record unnoticed.
 - A caller in bubblewrap is refused, for its `no_new_privs`.
+
+**With the list and the stop switch** (2026-12-22, both systems, all 28 probes of
+the launcher and of seeing and stopping hold): the stop ends every process of a
+mark, root children, programs deaf to SIGTERM and a root shell of `sudo su -`
+too; no mark gets by that starts at that moment; it works from a sandbox, a user
+namespace and a mark; another account can neither stop nor resume. The ledger
+makes a sudo in a mark about 22 ms slower. The first runs found that the stop
+could end its own service while a sudo of the AI was open; it now knows its own
+units. Not run: a real restart while off (only the file on the disk), the
+notice on a desktop.
 
 AcornOS has not been run.
 

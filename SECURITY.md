@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-The latest release of each operating system, LevitateOS, AcornOS and EmberOS, is supported. Releases are listed at https://github.com/LevitateOS/releases/releases and described at https://levitateos.org. LevitateOS 1.2 and AcornOS 1.2 are previews; EmberOS 1.2 is the first production release. Releases marked preview receive fixes only by moving to the latest release. EmberOS 1.2 declares a support end of 2027-07-01 and updating from 1.1 is tested; the published EmberOS 1.0 installer could not finish the default server set, so a 1.0 system may need a reinstall from 1.2. Older releases get a fix only by moving to the latest one. The support period of a release line, the release cadence and the target time to fix a problem are in [`docs/support-policy.md`](docs/support-policy.md).
+The latest release of each operating system, LevitateOS, AcornOS and EmberOS, is supported. Releases are listed at https://github.com/LevitateOS/releases/releases and described at https://levitateos.org. LevitateOS 1.2 and AcornOS 1.2 are previews; EmberOS 1.2 is the first production release, tested in virtual machines only, with no records from real servers and no root key. Releases marked preview receive fixes only by moving to the latest release. EmberOS 1.2 declares a support end of 2027-07-01 and updating from 1.1 is tested; the published EmberOS 1.0 installer could not finish the default server set, so a 1.0 system may need a reinstall from 1.2. Older releases get a fix only by moving to the latest one. The support period of a release line, the release cadence and the target time to fix a problem are in [`docs/support-policy.md`](docs/support-policy.md).
 
 ## Reporting a vulnerability
 
