@@ -9,12 +9,12 @@ schema_version = 13
 [identity]
 os_name = "LevitateOS"
 os_id = "levitateos"
-os_version = "1.2"
+os_version = "1.3"
 # The release serial: raise it by one, by hand, for every release (installed
 # systems compare serials, never os_version), and point release_notes at that
 # release's notes. docs/release-engineering.md, section 2.
-release_serial = 4
-release_notes = "https://levitateos.org/releases/levitateos/1.2"
+release_serial = 5
+release_notes = "https://levitateos.org/releases/levitateos/1.3"
 home_url = "https://levitateos.org"
 bug_report_url = "https://github.com/LevitateOS/LevitateOS/issues"
 support_url = "https://levitateos.org/docs/troubleshooting/"
@@ -169,6 +169,7 @@ packages = [
   # Common runtime libs used by copied binaries.
   "pam",
   "audit",
+  "audit-rules",
   "procps-ng",
   # Shared libraries the packages above load. The lock resolves them as
   # dependencies, so naming them is redundant.

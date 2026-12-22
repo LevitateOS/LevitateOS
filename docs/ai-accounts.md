@@ -679,7 +679,8 @@ source of failed services).
 `agent-mark` passes in a virtual machine on LevitateOS 1.2 (88 of 107 probes hold)
 and EmberOS 1.2 (85), with the launcher, the stop switch and the event part. The
 18 marked `hole` show that holes 4 to 11 of section 11 are real on both systems;
-what is done about each stands there. On EmberOS sealing the journal does not work, so the record does not rest on it; polkit and
-bubblewrap are not there to try. Not tested yet: a real failing service through
+what is done about each stands there. On EmberOS sealing the journal does not
+work, so the record does not rest on it; polkit and bubblewrap are not there to
+try. Not tested yet: a real failing service through
 `recmcp events` (the test imitates the events), and a real agent program that is
 signed in. Both are tried on the finished systems.
