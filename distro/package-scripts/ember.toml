@@ -135,7 +135,7 @@ scripts = "dbfc0a7df9df568e352f774bc556a15f287f96575ff75b98ac8d382ef73f49a1"
 done = "installed-system.rhai capability_services() enables smartd.service, which is skipped in a virtual machine"
 
 [systemd]
-scripts = "6921d90fcfc5952320e09d309b439107fb462dc53017b5a9a92ad1fe8dd9e59c"
+scripts = "b0980d6c9404d82cf39180da9c1fcb4f996e64949d9f699e413973267dd00ea2"
 missing = "preset-all: systemd-userdbd.socket, sysext and confext stay off, so extension images are ignored. Accounts, tmpfiles and catalog are done"
 
 [systemd-udev]
