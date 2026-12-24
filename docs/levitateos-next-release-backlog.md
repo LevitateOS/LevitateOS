@@ -101,3 +101,59 @@ published preview).
   deploys a Preview instead of Production.
 - Run `cargo xtask gate run --level published <distro>` after every publish,
   then verify assets, channel, sources, live site and the `ssh infra` copy.
+
+## Bugs found on an installed LevitateOS 1.2 (2026-12-24)
+
+Found while setting up a 1.2 desktop (two roots) for development. Installed
+there: Recipe 0.2.0, the release's recmcp in `/usr/bin`, and a newer recmcp
+build in `/var/opt/recmcp` that the agent program is connected to. B1 to B3
+were checked against today's source and are still there; B4 and B5 were only
+seen on that computer.
+
+- [ ] **B1. `dev-c` cannot be installed, so neither can `dev-rust`, which needs
+  it.** `install system:dev-c` for everyone ends with `finishing the system
+  tree: target type changed without metadata update: usr/bin/ld`. Nothing is
+  written to the root.
+  Cause: `configure` in `recipes/dev-c.rhai` calls `put_link(tree,
+  "usr/bin/ld", "ld.bfd")` where binutils ships a regular file. `put_link`
+  (`tools/recipe/src/helpers/tree.rs`) replaces the file and leaves the
+  package's entry in the target metadata as `file`; the check in
+  `tools/recipe/src/target.rs` then refuses the symlink.
+  Fix: `put_link` updates or drops the entry of the path it replaces, as `put`
+  does for the mode. Then try the other recipes that link over a packaged
+  file, and install `dev-c` and `dev-rust` for real: no gate cell did.
+- [ ] **B2. `put_recipe` fails when the connected recmcp is not the one in
+  `/usr/bin`.** `error: unrecognized subcommand 'put-recipe'`.
+  Cause: `recipes.put` in `tools/recmcp/src/ops/system.rs` starts
+  `tool("recmcp")`, which is `/usr/bin/recmcp`, here an older one without that
+  subcommand. Fix: start the running program, `crate::program()`, as `ask` in
+  `src/helper.rs` does.
+- [ ] **B3. The refusal of the root helper names a command that does not
+  help.** After `sudo recmcp allow change`, `system` says the level is `change`
+  and every read through the helper fails with `sudo: interactive
+  authentication is required. The person can write its rule anew: sudo recmcp
+  allow change`. Doing that again changes nothing.
+  Cause: the sudo rule names the program that wrote it (`src/grant.rs`), and
+  the connected recmcp has another path. Only `sudo
+  /var/opt/recmcp/recmcp allow change` works. Fix: this text in
+  `src/helper.rs`, and the other texts that name the command, give the full
+  path when `crate::program()` is not what `recmcp` finds on the PATH; and
+  `system` should not report a level whose rule names another program.
+- [ ] **B4. `installed` with `for` `everyone` fails without root.** `recipe
+  --system installed --json` ends with `recab status failed ...
+  '/boot/loader/loader.conf': Permission denied`, also with the level `change`.
+  Recipe needs recab's answer only to say which root is which; the list itself
+  should still come, or recmcp should read it through the helper.
+- [ ] **B5. `system` cannot read the boot loader and Secure Boot**, also with
+  the level `change`: `recboot` gets `Permission denied` under `/boot/EFI`. The
+  roots and the firewall are read through the helper; the boot part is not.
+
+Gaps, not bugs: no recipe carries the OpenSSL headers (`openssl-devel`) or the
+GTK and WebKitGTK 4.1 headers, which common Rust and Tauri projects need, and
+none carries rustup, which projects with a `rust-toolchain.toml` or a wasm
+target need.
+
+Workaround in use for B1: a recipe `dev-c-local` with the same pinned gcc
+packages and `openssl-devel`, placed with `FILES` instead of `PACKAGES`, so no
+metadata entry is in the way. It shares files with `dev-c`: it has to be removed
+before `dev-c` is installed there.
