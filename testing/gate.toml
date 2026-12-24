@@ -82,6 +82,10 @@ cells = [
   { scenario = "ab-held-back",          mode = "ab" },
   { scenario = "ab-unhealthy-other",    mode = "ab" },
   { scenario = "ab-lock",               mode = "ab" },
+  # recab 0.4.0: a root that is behind is not started or copied over unasked, and changes
+  # made in both roots are combined.
+  { scenario = "ab-older-root",         mode = "ab" },
+  { scenario = "ab-combine",            mode = "ab" },
   { scenario = "group-mirror-fallback", mode = "ab",      distro = ["levitate", "acorn"] },
   # A signed update to Firefox between releases. EmberOS has no Firefox.
   { scenario = "app-update",            mode = "ab",      distro = ["levitate", "acorn"] },
@@ -99,19 +103,20 @@ cells = [
   # Each needs the internet, for Recipe. EmberOS would differ in this: no desktop and no login
   # screen (the person logs in as text), the server set as its flavour, recweb as one more program
   # that changes the system. AcornOS: OpenRC for systemd (no user unit connects the programs, only
-  # /etc/profile.d; no service events), doas for sudo, musl programs; root's helper is not built there.
+  # /etc/profile.d), doas for sudo, musl programs, no journal. The three below know both; their times
+  # on AcornOS are estimates too.
   #
   # recmcp-morning (installs Claude Code, Codex and OpenCode through Recipe and tests their
   # connections, ~35 min) and recmcp-agent (asks the real OpenCode model 18 questions, ~30 min)
   # are third-party app/model integration checks, not LevitateOS release gates. Recipe's own
   # e2e covers its installs; run these two by name when validating agent integrations.
   # With one root `prepare` is refused and `change` goes into the running system. About 8 min.
-  { scenario = "recmcp-one-root",       mode = "mutable", distro = ["levitate", "ember"] },
+  { scenario = "recmcp-one-root",       mode = "mutable", distro = ["levitate", "ember", "acorn"] },
   # What is refused, with the system unchanged each time. Needs the desktop's firewall, polkit and
-  # login screen. About 25 min.
-  { scenario = "recmcp-limits",         mode = "ab",      flavour = "desktop", distro = ["levitate"] },
+  # login screen. About 25 min; on AcornOS about 30 min (estimate, never run).
+  { scenario = "recmcp-limits",         mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
   # `service_failed`, and `root_fell_back` after a start that went wrong. Three starts, about 12 min.
-  { scenario = "recmcp-events",         mode = "ab",      distro = ["levitate"] },
+  { scenario = "recmcp-events",         mode = "ab",      distro = ["levitate", "acorn"] },
   # Left out: loader-refresh* and the fresh-install ESP scenarios; add them when their
   # topics put them in the gate. late-update-from-1.0 and release-1.0-cache-workaround
   # cannot be cells: they need an install of the published 1.0 named with --install-run,

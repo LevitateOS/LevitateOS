@@ -2162,7 +2162,7 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
 name = "levitate-recipe"
-version = "0.3.2"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -3024,7 +3024,7 @@ dependencies = [
 
 [[package]]
 name = "recab"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -3123,7 +3123,7 @@ dependencies = [
 
 [[package]]
 name = "recmcp"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -3221,7 +3221,7 @@ dependencies = [
 
 [[package]]
 name = "recweb"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
