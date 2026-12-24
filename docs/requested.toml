@@ -13,8 +13,8 @@
 #
 # `cargo xtask check latest <distro>` lists every `open` entry for that system;
 # `cargo xtask build` and the gate refuse while one is listed. The only way past
-# one is `--without <id> "<reason>"` on the owner's own word, printed in the
-# release notes.
+# one is `--without request:<id> "<reason>"` on the owner's own word, printed in
+# the release notes.
 
 [[requests]]
 id = "levitate-1.2-serial-4"
@@ -34,7 +34,7 @@ commit = "d4d0f877"
 
 [[requests]]
 id = "latest-refusing-build"
-what = "Check latest (kernel.org, package locks, pinned programs, open requests and the MCP spec date) and make build and gate refuse while anything is older, unchecked for 24 hours, or open; check latest prints the same list under a minute."
+what = "Check latest (kernel.org, package locks, pinned programs, open requests and the MCP spec date) and make build and gate refuse while anything is older, unchecked for 24 hours, or open; check latest prints the same list under a minute. Narrowed by the owner on 2026-12-24: only what we make stops a build; third-party versions are listed for information."
 date = "2026-12-17"
 systems = ["levitate", "ember", "acorn", "acornoci"]
 state = "in"

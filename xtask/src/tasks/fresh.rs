@@ -1,7 +1,8 @@
-//! The gate of every image build: nothing starts while anything is out of date. It collects all
-//! the problems and refuses once, listing each with what to do about it. There is no override;
-//! the one exception is a HEAD exactly at a tag, where the "is it the tip" comparisons are
-//! skipped so a published release can be rebuilt.
+//! The gate of every image build: nothing starts while something of our own is not current.
+//! Third-party versions are no part of it. It collects all the problems and refuses once,
+//! listing each with what to do about it. Only an open request can be waived (`--without`, on
+//! the owner's word). At a HEAD exactly at a tag the "is it the tip" comparisons are skipped,
+//! so a published release can be rebuilt.
 
 use anyhow::Result;
 use std::path::Path;
@@ -12,12 +13,12 @@ const REMOTE_TIMEOUT_SECS: &str = "20";
 
 /// Refuse, listing every problem, unless the recipes pin the current prebuilts, the superproject
 /// and every submodule are committed, and each is at the tip of its remote's default branch,
-/// and every distro to build has a recent empty `cargo xtask check latest` list.
+/// and docs/requested.toml has no open request for a distro to build.
 pub fn require_current(root: &Path, distros: &[String], without: &[(String, String)]) -> Result<()> {
     let tagged = git(root, &["describe", "--exact-match", "--tags", "HEAD"]).is_ok();
     let mut problems = Vec::new();
     for distro in distros {
-        for p in crate::tasks::latest::fresh_problems(root, distro, without) {
+        for p in crate::tasks::latest::build_blockers(root, distro, without) {
             problems.push(format!("[{}] {}", p.id, p.text));
         }
     }
@@ -53,8 +54,8 @@ pub fn require_current(root: &Path, distros: &[String], without: &[(String, Stri
     }
     let list: Vec<String> = problems.iter().map(|p| format!("  - {p}")).collect();
     Err(crate::util::exit::missing(
-        format!("no image build starts while anything is out of date; {} problem(s):\n{}", problems.len(), list.join("\n")),
-        "fix every item above (commit and push, update the submodules, move the pins), then run the build again",
+        format!("no image build starts while something of ours is not current; {} problem(s):\n{}", problems.len(), list.join("\n")),
+        "fix every item above (commit and push, update the submodules, move our prebuilt pins, finish the request), then run the build again",
     ))
 }
 

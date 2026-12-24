@@ -1,71 +1,23 @@
-//! `check latest`: everything a release must hold, in one plain list, and the stamp the
-//! build gate reads so that no image starts while the list is non-empty or the last check
-//! is older than a day.
+//! `check latest`: our own open requests, which stop an image build, and then the newer
+//! third-party versions, for information only. A newer third-party package, program or
+//! kernel never stops a build and never makes anyone rebuild (the owner, 2026-12-24).
 
 use anyhow::{Context, Result, bail};
 use regex::Regex;
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
-use std::time::{SystemTime, UNIX_EPOCH};
 
-/// A latest check is good for this long (the brief: 24 hours).
-pub const MAX_AGE_SECS: u64 = 24 * 60 * 60;
-const STAMP_DIR: &str = ".artifacts/latest";
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct Problem {
     pub id: String,
     pub text: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct Stamp {
-    distro: String,
-    checked_at: u64,
-    lock_hashes: BTreeMap<String, String>,
-    problems: Vec<Problem>,
-}
-
 fn problem(id: impl Into<String>, text: impl Into<String>) -> Problem {
     Problem { id: id.into(), text: text.into() }
-}
-
-/// The lock files of a distro, hashed so a relock after `check latest` is noticed.
-fn lock_hashes(root: &Path, distro: &str) -> BTreeMap<String, String> {
-    let dir = root.join("distro/builder/os-recipes/sources");
-    let mut hashes = BTreeMap::new();
-    let Ok(entries) = fs::read_dir(&dir) else {
-        return hashes;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with(&format!("{distro}-")) && name.ends_with("-lock.rhai")
-            && let Ok(bytes) = fs::read(entry.path())
-        {
-            let mut hasher = Sha256::new();
-            hasher.update(&bytes);
-            hashes.insert(name, hex(&hasher.finalize()));
-        }
-    }
-    hashes
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
-
-fn now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
-}
-
-fn stamp_path(root: &Path, distro: &str) -> PathBuf {
-    root.join(STAMP_DIR).join(format!("{distro}.json"))
 }
 
 fn curl_get(url: &str) -> Result<String> {
@@ -579,116 +531,78 @@ fn is_newer_date(a: &str, b: &str) -> bool {
     a > b
 }
 
-fn collect(root: &Path, distro: &str) -> Result<(Vec<Problem>, BTreeMap<String, String>)> {
-    let variant = distro_contract::load(root, distro)?;
-    let os_id = variant.contract.identity.os_id.clone();
-    let mut problems: Vec<Problem> = Vec::new();
+/// The newer third-party versions, and the lookups that failed. For information only.
+fn third_party(root: &Path, distro: &str, variant: &distro_contract::Variant) -> Vec<Problem> {
+    let os_id = variant.contract.identity.os_id.as_str();
+    let mut found: Vec<Problem> = Vec::new();
     std::thread::scope(|scope| {
-        let kernel = scope.spawn(|| kernel_problems(root, distro, &variant));
+        let kernel = scope.spawn(|| kernel_problems(root, distro, variant));
         let locks = scope.spawn(|| lock_problems(root, distro));
-        let requested = scope.spawn(|| requested_problems(root, distro, &os_id));
-        let recipes = scope.spawn(|| recipe_problems(root, distro, &variant));
-        let metadata = scope.spawn(|| metadata_pin_problems(root, &os_id));
-        let xlibre = scope.spawn(|| xlibre_problems(root, &os_id));
+        let recipes = scope.spawn(|| recipe_problems(root, distro, variant));
+        let metadata = scope.spawn(|| metadata_pin_problems(root, os_id));
+        let xlibre = scope.spawn(|| xlibre_problems(root, os_id));
         let mcp = scope.spawn(|| mcp_spec_problems(root));
         let joined = [
             kernel.join().unwrap_or_else(|_| vec![problem("kernel", "the kernel check panicked")]),
             locks.join().unwrap_or_else(|_| vec![problem("locks", "the lock check panicked")]),
-            requested.join().unwrap_or_else(|_| vec![problem("requested", "the requested list check panicked")]),
             recipes.join().unwrap_or_else(|_| vec![problem("pins", "the pinned-program check panicked")]),
             metadata.join().unwrap_or_else(|_| vec![problem("pins", "the metadata pin check panicked")]),
             xlibre.join().unwrap_or_else(|_| vec![problem("pins", "the XLibre check panicked")]),
             mcp.join().unwrap_or_else(|_| vec![problem("mcp-spec", "the MCP specification check panicked")]),
         ];
         for list in joined {
-            problems.extend(list);
+            found.extend(list);
         }
     });
-    problems.sort_by(|a, b| a.id.cmp(&b.id).then_with(|| a.text.cmp(&b.text)));
-    problems.dedup_by(|a, b| a.id == b.id && a.text == b.text);
-    Ok((problems, lock_hashes(root, distro)))
+    found.sort_by(|a, b| a.id.cmp(&b.id).then_with(|| a.text.cmp(&b.text)));
+    found.dedup_by(|a, b| a.id == b.id && a.text == b.text);
+    found
 }
 
-fn save_stamp(root: &Path, distro: &str, problems: &[Problem], hashes: &BTreeMap<String, String>) -> Result<PathBuf> {
-    let dir = root.join(STAMP_DIR);
-    fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
-    let path = stamp_path(root, distro);
-    let mut text = serde_json::to_string_pretty(&Stamp {
-        distro: distro.to_string(),
-        checked_at: now(),
-        lock_hashes: hashes.clone(),
-        problems: problems.to_vec(),
-    })?;
-    text.push('\n');
-    fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
-    Ok(path)
-}
-
-/// `cargo xtask check latest <distro>`.
+/// `cargo xtask check latest <distro>`. Fails only when a request of ours is open.
 pub fn run(distro: &crate::cli::Distro) -> Result<()> {
     let root = crate::util::repo::repo_root()?;
-    let (problems, hashes) = collect(&root, distro.id())?;
-    let path = save_stamp(&root, distro.id(), &problems, &hashes)?;
-    if problems.is_empty() {
-        println!(
-            "{}: everything is current — kernel, package locks, pinned programs and requested items; no open request applies to it.",
-            distro.id()
-        );
-        println!("saved: {}", path.display());
-        return Ok(());
+    let distro = distro.id();
+    let variant = distro_contract::load(&root, distro)?;
+    let requests = requested_problems(&root, distro, &variant.contract.identity.os_id);
+    let newer = third_party(&root, distro, &variant);
+    if requests.is_empty() {
+        println!("{distro}: no open request of ours applies.");
+    } else {
+        println!("{distro}: {} open request(s) of ours; they stop an image build:", requests.len());
+        for p in &requests {
+            println!("  [{}] {}", p.id, p.text);
+        }
     }
-    println!("{}: {} item(s) out of date or not checked:", distro.id(), problems.len());
-    for p in &problems {
+    println!();
+    println!("Third-party versions, for information; they stop nothing:");
+    if newer.is_empty() {
+        println!("  nothing newer found");
+    }
+    for p in &newer {
         println!("  [{}] {}", p.id, p.text);
     }
-    println!("saved: {}", path.display());
-    bail!("{} item(s) are out of date; fix them, then run `cargo xtask check latest {}` again", problems.len(), distro.id())
+    if !requests.is_empty() {
+        bail!("{} request(s) of ours are open for {distro}", requests.len());
+    }
+    Ok(())
 }
 
-/// What `fresh::require_current` adds for one distro: the latest stamp must be recent, match
-/// the locks on disk, and have an empty list (or problems waived on the owner's word).
-pub fn fresh_problems(root: &Path, distro: &str, without: &[(String, String)]) -> Vec<Problem> {
-    let path = stamp_path(root, distro);
-    let text = match fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(_) => {
-            return vec![problem(
-                "latest",
-                format!("{distro}: no latest check recorded in the last 24 hours; run `cargo xtask check latest {distro}`"),
-            )];
-        }
+/// What `fresh::require_current` adds for one distro: the open requests of
+/// docs/requested.toml, read now, without the ones waived on the owner's word.
+pub fn build_blockers(root: &Path, distro: &str, without: &[(String, String)]) -> Vec<Problem> {
+    let variant = match distro_contract::load(root, distro) {
+        Ok(variant) => variant,
+        Err(error) => return vec![problem("requested", format!("requested: cannot load {distro}: {error:#}"))],
     };
-    let stamp: Stamp = match serde_json::from_str(&text) {
-        Ok(stamp) => stamp,
-        Err(error) => return vec![problem("latest", format!("{distro}: {} cannot be read: {error}; run `cargo xtask check latest {distro}`", path.display()))],
-    };
-    if stamp.distro != distro {
-        return vec![problem("latest", format!("{distro}: {} belongs to {}", path.display(), stamp.distro))];
-    }
-    let age = now().saturating_sub(stamp.checked_at);
-    if age > MAX_AGE_SECS {
-        return vec![problem(
-            "latest",
-            format!("{distro}: the latest check is {} hours old, more than 24; run `cargo xtask check latest {distro}`", age / 3600),
-        )];
-    }
-    let current = lock_hashes(root, distro);
-    if current != stamp.lock_hashes {
-        return vec![problem(
-            "latest",
-            format!("{distro}: the package locks changed since the last latest check; run `cargo xtask check latest {distro}`"),
-        )];
-    }
-    stamp
-        .problems
+    requested_problems(root, distro, &variant.contract.identity.os_id)
         .into_iter()
-        .filter(|p| {
-            if let Some((id, reason)) = without.iter().find(|(id, _)| id == &p.id) {
+        .filter(|p| match without.iter().find(|(id, _)| id == &p.id) {
+            Some((id, reason)) => {
                 eprintln!("[warn] --without {id} \"{reason}\": waived: {}", p.text);
                 false
-            } else {
-                true
             }
+            None => true,
         })
         .collect()
 }

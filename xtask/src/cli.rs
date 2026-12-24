@@ -221,10 +221,11 @@ pub enum Cmd {
 
     /// Build a product ISO, a kernel, the rootfs source, or a product's EROFS images.
     ///
-    /// Image builds (ISOs, erofs, container) refuse to start while anything is out of date: a
-    /// recipe pinning an old prebuilt, uncommitted changes, or a superproject or submodule that
-    /// is not the tip of its remote. The refusal lists every problem; a HEAD at a tag skips the
-    /// "is the tip" comparisons.
+    /// Image builds (ISOs, erofs, container) refuse to start while something of our own is not
+    /// current: a recipe pinning an old prebuilt, uncommitted changes, a superproject or
+    /// submodule that is not the tip of its remote, or an open request in docs/requested.toml.
+    /// The refusal lists every problem; a HEAD at a tag skips the "is the tip" comparisons.
+    /// A newer third-party package, program or kernel stops nothing.
     Build {
         #[command(subcommand)]
         what: BuildCmd,
@@ -479,7 +480,7 @@ pub enum BuildCmd {
     Container {
         #[arg(value_parser = DistroParser)]
         distro: Distro,
-        /// Items of the latest list waived on the owner's own word: `--without ID REASON`.
+        /// Open requests waived on the owner's own word: `--without request:ID REASON`.
         #[arg(long, num_args = 2, value_names = ["ID", "REASON"], action = clap::ArgAction::Append)]
         without: Vec<String>,
     },
@@ -508,19 +509,19 @@ pub struct ProductBuild {
     /// `--no-sources`: skip collecting the sources into the source store; the
     /// build's `sources.json` says skipped, and such an image cannot be published.
     pub no_sources: bool,
-    /// Items of the latest list waived on the owner's own word: `--without ID REASON`;
+    /// Open requests waived on the owner's own word: `--without request:ID REASON`;
     /// the reason is printed in the release notes.
     pub without: Vec<(String, String)>,
 }
 
-/// `--without ID REASON`: the one way past an entry of the latest list, only on the owner's word.
+/// `--without request:ID REASON`: the one way past an open request, only on the owner's word.
 fn without_arg() -> Arg {
     Arg::new("without")
         .long("without")
         .num_args(2)
         .value_names(["ID", "REASON"])
         .action(clap::ArgAction::Append)
-        .help("Waive one item of the latest list on the owner's own word: --without ID \"REASON\" (printed in release notes)")
+        .help("Waive one open request on the owner's own word: --without request:ID \"REASON\" (printed in release notes)")
 }
 
 /// The `--no-sources` flag of every product build.
@@ -883,9 +884,10 @@ pub enum CheckCmd {
         #[arg(long, value_name = "SERIAL")]
         break_trust_of: Vec<u64>,
     },
-    /// Everything a release must hold for a system: kernel, package locks, pinned programs,
-    /// the MCP specification date and open entries of docs/requested.toml, in plain words.
-    /// Records the check under .artifacts/latest for `build` and `gate`.
+    /// A report for a system: our own open requests (docs/requested.toml), then, for
+    /// information only, newer third-party versions (kernel, package locks, pinned programs,
+    /// the MCP specification date). Fails only when a request is open; third-party versions
+    /// stop nothing.
     Latest {
         #[arg(value_parser = DistroParser)]
         distro: Distro,
