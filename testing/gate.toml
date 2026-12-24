@@ -70,7 +70,7 @@ cells = [
   { scenario = "encrypted",             mode = "mutable" },
   # Published releases to this build, through a signed local channel: the
   # 1.0 installer bug is worked around in the harness, 1.1 installs cleanly.
-  # By default from serial 1 and from the serial the public channel names now.
+  # By default from the serial the public channel names now, and on EmberOS also from serial 1.
   { scenario = "update",                mode = "ab",      distro = ["levitate", "ember"] },
   { scenario = "machine-state",         mode = "ab" },
   { scenario = "settings-fallback",     mode = "ab" },
