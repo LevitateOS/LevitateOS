@@ -44,7 +44,7 @@ Swap the desktop. Add a driver. Ask Claude Code to rework the whole setup. You k
 1. **Make the change.** You do it, or your agent does. It goes into the other root.
 2. **See what changed.** Compare the two roots before you restart.
 3. **Restart into it.** If you like it, carry on from there.
-4. **Or go back.** If it crashes while starting, the computer returns to the old root. If it freezes, restart it yourself. If it works but you don't like it, switch back: the old system stays there until you copy the new one over it.
+4. **Or go back.** If it crashes while starting, the computer returns to the old root. If it freezes, restart it yourself. If it works but you don't like it, switch back: the old system stays there until the new one is copied over it.
 
 Your documents are shared by both roots. This protects your system, so keep backing up your files.
 
@@ -521,7 +521,7 @@ That means about 9 new screenshots and 8 to 10 photos, replacing the 24 we have.
 
 On LevitateOS you can hand the whole job to an AI agent: installing, updating, configuring, as administrator. One day it will get something wrong.
 
-That's why the system has two root partitions, A and B. Your agent works on the one you aren't running. If it makes a mess of it, you go back to the one that worked. If it's good, you keep it, and the old system stays there until you copy the new one over it.
+That's why the system has two root partitions, A and B. Your agent works on the one you aren't running. If it makes a mess of it, you go back to the one that worked. If it's good, you keep it, and the old system stays there until the new one is copied over it.
 
 Your documents and settings are shared by both roots. This protects your system, so keep backing up your files.
 
