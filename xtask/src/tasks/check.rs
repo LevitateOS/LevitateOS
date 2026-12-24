@@ -32,6 +32,7 @@ const RECAB_ENV_ALLOWLIST: &[(&str, &str, &str)] = &[
     ("tools/recab/src/update.rs", "find_on_path", "PATH"),
     ("tools/recab/src/update.rs", "fetch", "RECUPDATE_CACHE_DIR"),
     ("tools/recab/src/target.rs", "inherited_lock", "RECAB_LOCK_FD"),
+    ("tools/recab/src/copy_when.rs", "copy_daily", "RC_SVCNAME"),
 ];
 
 pub fn run() -> Result<()> {
@@ -457,7 +458,8 @@ fn clap_surface(source: &str) -> Result<ClapSurface> {
 }
 
 /// The variants of `enum {enum_name}` as commands under `prefix`, recursing into the field a
-/// `#[command(subcommand)]` attribute marks.
+/// `#[command(subcommand)]` attribute marks. An `Option<X>` subcommand may be left out, so the
+/// variant is then a command by itself too.
 fn commands_in(lines: &[&str], enum_name: &str, prefix: &str, surface: &mut ClapSurface) -> Result<()> {
     let header = format!("enum {enum_name} {{");
     let Some(block) = definition(lines, &header) else {
@@ -511,7 +513,13 @@ fn commands_in(lines: &[&str], enum_name: &str, prefix: &str, surface: &mut Clap
         }
         match field {
             // A group of subcommands, as `settings`: the commands are below it.
-            Some(field) => commands_in(lines, &field, &name, surface)?,
+            Some(field) => {
+                let optional = field.strip_prefix("Option<").and_then(|ty| ty.strip_suffix('>'));
+                if optional.is_some() {
+                    surface.commands.insert(name.clone());
+                }
+                commands_in(lines, optional.unwrap_or(&field), &name, surface)?;
+            }
             None => {
                 surface.commands.insert(name);
             }
@@ -522,6 +530,8 @@ fn commands_in(lines: &[&str], enum_name: &str, prefix: &str, surface: &mut Clap
 
 /// The commands and global flags `REQUIREMENTS.md` §2 lists. A command row reads
 /// `| \`recab <command> [flags]\` | … |`; a global flag row is `| \`--<flag>\` | … |`.
+/// Optional subcommands follow their command as `[<sub> \| <sub> N]`: the row lists the bare
+/// command and each of them.
 fn documented_surface(requirements: &str) -> Result<DocumentedSurface> {
     let mut section = Vec::new();
     let mut inside = false;
@@ -544,7 +554,10 @@ fn documented_surface(requirements: &str) -> Result<DocumentedSurface> {
         if !text.starts_with('|') {
             continue;
         }
-        let Some(cell) = text.trim_start_matches('|').split('|').next() else { continue };
+        // `\|` is a pipe inside a cell, not the end of it.
+        let row = text.trim_start_matches('|').replace("\\|", "\u{1f}");
+        let Some(cell) = row.split('|').next() else { continue };
+        let cell = cell.replace('\u{1f}', "|");
         let cell = cell.trim().trim_matches('`').trim();
         // Table headers and separators sit beside the documented rows; everything else in §2
         // must be a command or a flag row, so a malformed row cannot escape the doc check.
@@ -576,25 +589,46 @@ fn documented_surface(requirements: &str) -> Result<DocumentedSurface> {
                  <command>` nor a `--<flag>`; write it as `recab <command> [flags]` or `--<flag>`"
             );
         };
-        let mut words = Vec::new();
-        for word in rest.split_whitespace() {
-            let first = word.chars().next().unwrap_or(' ');
-            if first == '[' || first == '"' || first.is_ascii_uppercase() {
-                break;
-            }
-            if word.contains('<') || word.contains('>') || word.contains("..") {
-                break;
-            }
-            words.push(word);
-        }
+        let words = command_words(rest);
         ensure!(
             !words.is_empty(),
             "tools/recab/REQUIREMENTS.md §2 has the row `| {cell} |`, whose command cannot be read; write it as \
              `recab <command> [flags]`"
         );
-        documented.commands.insert(words.join(" "));
+        let command = words.join(" ");
+        // A bracket right after the command that starts with a lowercase word holds optional
+        // subcommands; flags start with `-`, values with a capital.
+        if let Some((before, after)) = rest.split_once('[')
+            && before.split_whitespace().eq(words.iter().copied())
+            && after.starts_with(|c: char| c.is_ascii_lowercase())
+        {
+            let Some((group, _)) = after.split_once(']') else {
+                bail!("tools/recab/REQUIREMENTS.md:{number} §2 has the row `| {cell} |`, whose `[` is not closed");
+            };
+            for alternative in group.split('|') {
+                let subcommand = command_words(alternative);
+                ensure!(
+                    !subcommand.is_empty(),
+                    "tools/recab/REQUIREMENTS.md:{number} §2 has the row `| {cell} |`, whose optional \
+                     subcommands cannot be read; write them as `[<sub> \\| <sub> N]`"
+                );
+                documented.commands.insert(format!("{command} {}", subcommand.join(" ")));
+            }
+        }
+        documented.commands.insert(command);
     }
     Ok(documented)
+}
+
+/// The command words `text` starts with: it ends at the first flag bracket, value or string.
+fn command_words(text: &str) -> Vec<&str> {
+    text.split_whitespace()
+        .take_while(|word| {
+            !word.starts_with(|c: char| c == '[' || c == '"' || c.is_ascii_uppercase())
+                && !word.contains(['<', '>'])
+                && !word.contains("..")
+        })
+        .collect()
 }
 
 /// The environment-read call forms recab may not use outside the allowlist.
@@ -630,9 +664,10 @@ fn recab_environment_reads(root: &Path) -> Result<Vec<String>> {
                 if !allowed {
                     problems.push(format!(
                         "{relative}:{} reads the environment variable {variable} in {function}() with {call}; \
-                         recab may read only PATH (find_on_path), RECUPDATE_CACHE_DIR (fetch) and \
-                         RECAB_LOCK_FD (inherited_lock). Take the value from an argument or a file instead, or \
-                         add (file, function, variable) to RECAB_ENV_ALLOWLIST in xtask/src/tasks/check.rs, or \
+                         recab may read only PATH (find_on_path), RECUPDATE_CACHE_DIR (fetch), \
+                         RECAB_LOCK_FD (inherited_lock) and RC_SVCNAME (copy_daily). Take the value from an \
+                         argument or a file instead, or add (file, function, variable) to RECAB_ENV_ALLOWLIST \
+                         in xtask/src/tasks/check.rs, or \
                          set {RECAB_CONTRACT_SKIP}=1 with the reason.",
                         index + 1
                     ));

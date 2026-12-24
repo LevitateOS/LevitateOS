@@ -15,21 +15,21 @@ How to read it: headings and plain paragraphs are the words a visitor sees. Grey
 | AcornOCI | People who want an agent to work somewhere other than on their own system | Give your agent a computer of its own |
 | AcornOS | People who want to understand the whole machine | A desktop small enough to get to know |
 
-**Words we use:** "two copies of the system", "the copy you're using", "the other copy". The docs call them root A and root B; the site doesn't have to.
+**Words we use:** "two root partitions, A and B", "the root you're running", "the other root". Not "two copies of the system" (changed 23 December 2026): only the root filesystem exists twice, your files and settings are shared. The root you came from holds the previous system until you run `recab copy`; it isn't a permanent spare.
 
-**The story under all of it** (the owner, 15 December 2026): Recipe exists because waiting for a maintainer to package an update takes too long. The OS exists so that Recipe could. The two copies exist because an AI agent does the root work on this computer, and it will get something wrong one day. Text about the two copies says that first and the mechanism second. See `docs/product-handoff.md` §1a, and section 14 for the new wording.
+**The story under all of it** (the owner, 15 December 2026): Recipe exists because waiting for a maintainer to package an update takes too long. The OS exists so that Recipe could. The two roots exist because an AI agent does the root work on this computer, and it will get something wrong one day. Text about the two roots says that first and the mechanism second. See `docs/product-handoff.md` §1a, and section 14 for the new wording.
 
 ---
 
 # 1. LevitateOS home (`/`)
 
 > Page title: LevitateOS: let your agent change your system
-> Search description: A Linux desktop that keeps two copies of itself. Changes go into the copy you aren't using, so the one that works is still there.
+> Search description: A Linux desktop with two root partitions. Changes go into the one you aren't running, so the one that works is still there.
 > Footer line: Change anything. Keep what works.
 
 ## Let your agent change your system. Keep the one that works.
 
-LevitateOS is a Linux desktop that keeps two copies of itself. You use one, and changes go into the other. If the changed copy won't start, you still have the one you were using.
+LevitateOS is a Linux desktop with two root partitions, A and B. You run one, and changes go into the other. If the changed root won't start, you still have the one you were using.
 
 **Download the 1.0 preview** · See how a change works
 
@@ -39,17 +39,17 @@ LevitateOS is a Linux desktop that keeps two copies of itself. You use one, and 
 
 ## Make the change you've been putting off
 
-Swap the desktop. Add a driver. Ask Claude Code to rework the whole setup. You keep working while it happens, because none of it touches the copy you're using.
+Swap the desktop. Add a driver. Ask Claude Code to rework the whole setup. You keep working while it happens, because none of it touches the root you're running.
 
-1. **Make the change.** You do it, or your agent does. It goes into the other copy.
-2. **See what changed.** Compare the two copies before you restart.
+1. **Make the change.** You do it, or your agent does. It goes into the other root.
+2. **See what changed.** Compare the two roots before you restart.
 3. **Restart into it.** If you like it, carry on from there.
-4. **Or go back.** If it crashes while starting, the computer returns to the old copy. If it freezes, restart it yourself. If it works but you don't like it, switch back.
+4. **Or go back.** If it crashes while starting, the computer returns to the old root. If it freezes, restart it yourself. If it works but you don't like it, switch back: the old system stays there until you copy the new one over it.
 
-Your documents are the same in both copies. This protects your system, so keep backing up your files.
+Your documents are shared by both roots. This protects your system, so keep backing up your files.
 
-> Picture: the Recab app with both copies side by side (the screenshot we have).
-> Link: How the two copies work (docs, A/B roots)
+> Picture: the Recab app with both roots side by side (the screenshot we have).
+> Link: How the two roots work (docs, A/B roots)
 
 ## The program you want isn't there? Ask your agent.
 
@@ -70,7 +70,7 @@ Every part of the desktop can be removed like any other program, so you can stri
 
 ## Find out what's filling your disk
 
-Open Recdirstat to see your biggest folders at a glance. It also shows what a change added to the other copy, before you restart into it.
+Open Recdirstat to see your biggest folders at a glance. It also shows what a change added to the other root, before you restart into it.
 
 ## Install it with the guide beside you
 
@@ -95,12 +95,12 @@ The guide is on one side of the screen and a terminal is on the other. Let the h
 # 2. EmberOS home (`/ember/`)
 
 > Page title: EmberOS: change a server without betting it on the change
-> Search description: A Linux server that keeps two copies of itself. Changes go into the copy that isn't running. Coming soon.
+> Search description: A Linux server with two root partitions. Changes go into the one that isn't running. Coming soon.
 > Footer line: Change the server. Keep the one that runs.
 
 ## Update your server. Keep the one that works.
 
-EmberOS is a Linux server that keeps two copies of itself. Your services keep running on one while changes go into the other. You choose when to restart into it.
+EmberOS is a Linux server with two root partitions, A and B. Your services keep running on one while changes go into the other. You choose when to restart into it.
 
 **Coming soon** · Read the docs
 
@@ -108,13 +108,13 @@ EmberOS is a Linux server that keeps two copies of itself. Your services keep ru
 
 ## Change it on Tuesday. Restart on Sunday.
 
-Install, update and rearrange while people are using the server. The running copy isn't touched, so the only interruption is the restart, at a time you pick.
+Install, update and rearrange while people are using the server. The running root isn't touched, so the only interruption is the restart, at a time you pick.
 
-If the new copy crashes while starting, the server goes back to the old one by itself. If it freezes, restart it and the old one comes up.
+If the new root crashes while starting, the server goes back to the old one by itself. If it freezes, restart it and the old one comes up.
 
 ## Look after it from your browser
 
-Open the web console to see your services, logs, disks, network and firewall. Install software there, compare the two copies, or open a terminal.
+Open the web console to see your services, logs, disks, network and firewall. Install software there, compare the two roots, or open a terminal.
 
 Prefer SSH? Everything in the console is also a command. That also makes it easy to let your agent help.
 
@@ -214,12 +214,12 @@ COPY report.sh /usr/local/bin/report.sh
 # 4. AcornOS home (`/acorn/`)
 
 > Page title: AcornOS: a Linux desktop small enough to get to know
-> Search description: A light Linux desktop made of few, simple parts. It keeps two copies of itself, so you can change it and go back.
+> Search description: A light Linux desktop made of few, simple parts. It has two root partitions, so you can change it and go back.
 > Footer line: Small enough to get to know.
 
 ## A desktop small enough to get to know.
 
-AcornOS is a light Linux desktop made of few, simple parts. Look inside, change what you like, and keep the copy that works while you learn.
+AcornOS is a light Linux desktop made of few, simple parts. Look inside, change what you like, and keep the system that works while you learn.
 
 **Download the 1.0 preview** · Read the docs
 
@@ -239,9 +239,9 @@ The light LXQt desktop, Firefox, Wi-Fi, sound and printing are set up while you 
 
 ## Learn by changing things
 
-AcornOS keeps two copies of itself. You use one, and changes go into the other. If the changed copy crashes while starting, the computer goes back to the old one. If it freezes, restart it.
+AcornOS has two root partitions, A and B. You run one, and changes go into the other. If the changed root crashes while starting, the computer goes back to the old one. If it freezes, restart it.
 
-So try the thing you aren't sure about, or let your agent try it. Your documents are the same in both copies, so keep backing those up.
+So try the thing you aren't sure about, or let your agent try it. Your documents are shared by both roots, so keep backing those up.
 
 > Picture: the Recab app on AcornOS (the screenshot we have).
 
@@ -318,7 +318,7 @@ Recipe looks for new versions when you ask, and updates one program at a time. I
 
 ## Just for you, or for everyone
 
-Programs you install for yourself go in your home folder and leave the system alone. On LevitateOS, EmberOS and AcornOS, programs for everyone go into the copy of the system you aren't using, so the running one isn't touched.
+Programs you install for yourself go in your home folder, work at once and leave the system alone. On LevitateOS, EmberOS and AcornOS, programs for everyone go into the root you aren't running, and are there after a restart.
 
 ## Share your recipes
 
@@ -358,9 +358,9 @@ A first preview, released on 18 November 2026. Put it on a spare computer or in 
 
 > Short, and above the steps. Full details stay in the release notes.
 
-- **Installing erases the disk you choose.** Back up first. Check the device names carefully in the boot step: the 1.0 installer erases the partition you name as the second copy without checking it.
+- **Installing erases the disk you choose.** Back up first. Check the device names carefully in the boot step: the 1.0 installer erases the partition you name as root B without checking it.
 - **We've only tested it in virtual machines.** Wi-Fi, graphics, sleep and sound on real laptops are unknown.
-- **With two copies, 1.0 doesn't save settings as you'd expect.** That includes Wi-Fi networks, passwords, users and printers. There's a workaround, or you can choose a single copy when you install.
+- **With A/B roots, 1.0 doesn't save settings as you'd expect.** That includes Wi-Fi networks, passwords, users and printers. There's a workaround, or you can choose a single root when you install.
 - **Anyone can sign in as a guest without a password** until you turn that off.
 - **There's no disk encryption yet,** and the processor's security updates aren't loaded.
 - **Unplug USB drives you don't know** before you take the installer online. One could let someone else sign in to it.
@@ -418,7 +418,7 @@ A 64-bit Intel or AMD machine with 4 GB of memory, 32 GB of disk, and UEFI with 
 
 ## What installing will be like
 
-You start the server from a USB drive, with a guide next to a terminal. It sets up the two copies of the system and your first account. After that you can unplug the screen and use SSH or the web console.
+You start the server from a USB drive, with a guide next to a terminal. It sets up the two roots and your first account. After that you can unplug the screen and use SSH or the web console.
 
 ---
 
@@ -466,11 +466,11 @@ podman run --rm -it acornoci:1.1
 - **You can see what happens.** Recipes are short, and the source of all four systems is public.
 - **No usage data.** The privacy page lists the few connections a system makes by itself.
 
-On LevitateOS, EmberOS and AcornOS you also get two copies of the system, so there's one to go back to.
+On LevitateOS, EmberOS and AcornOS you also get two root partitions, so there's a system to go back to.
 
 ## Side by side
 
-> One table, here only. It leaves all four home pages. Rows: Good for, What you see, Runs programs made for glibc (yes, yes, no, no), Two copies of the system, Memory, Download size, Status.
+> One table, here only. It leaves all four home pages. Rows: Good for, What you see, Runs programs made for glibc (yes, yes, no, no), A/B roots, Memory, Download size, Status.
 > The technical rows (C library, init, kernel, admin tool) sit in a fold-out called "Technical details".
 
 ## Built on the work of others
@@ -513,7 +513,7 @@ That means about 9 new screenshots and 8 to 10 photos, replacing the 24 we have.
 
 ---
 
-# 14. Why there are two copies (live since 15 December 2026)
+# 14. Why there are two roots (live since 15 December 2026)
 
 > Replaces the words of the LevitateOS section "Make the change you've been putting off". The steps and the picture stay.
 
@@ -521,9 +521,9 @@ That means about 9 new screenshots and 8 to 10 photos, replacing the 24 we have.
 
 On LevitateOS you can hand the whole job to an AI agent: installing, updating, configuring, as administrator. One day it will get something wrong.
 
-That's why the system keeps two copies of itself. Your agent works on the copy you aren't using. If it makes a mess of it, you go back to the one that worked.
+That's why the system has two root partitions, A and B. Your agent works on the one you aren't running. If it makes a mess of it, you go back to the one that worked. If it's good, you keep it, and the old system stays there until you copy the new one over it.
 
-Your documents and settings are shared by both copies. This protects your system, so keep backing up your files.
+Your documents and settings are shared by both roots. This protects your system, so keep backing up your files.
 
 > Recipe page, in place of "Nothing changes behind your back":
 
@@ -535,15 +535,15 @@ We wanted that for ourselves. It's why we made Recipe, and then an operating sys
 
 > AcornOS home, first paragraph of "Learn by changing things":
 
-Let your agent look after AcornOS, or change things yourself. Either way something will break one day. So the system keeps two copies: changes go into the one you aren't using, and you can go back to the one that worked.
+Let your agent look after AcornOS, or change things yourself. Either way something will break one day. So the system has two root partitions: changes go into the one you aren't running, and you can go back to the one that worked.
 
 > EmberOS home, extra first paragraph of "Change it on Tuesday. Restart on Sunday.":
 
-An agent can do your server's admin work, and agents make mistakes. So it works on a second copy of the system while the first keeps serving.
+An agent can do your server's admin work, and agents make mistakes. So it works in the other root while the one you're running keeps serving.
 
 > Docs, first lines of the recab guide, before the two roots:
 
-recab is there because an AI agent may be running your computer as root. It changes the copy of the system you aren't using, so a mistake there leaves you a working system to go back to.
+recab is there because an AI agent may be running your computer as root. It changes the root you aren't running, so a mistake there leaves you a working root to go back to.
 
 ---
 
@@ -551,7 +551,7 @@ recab is there because an AI agent may be running your computer as root. It chan
 
 Sections 1, 2, 4 and the home page parts of section 14 are replaced. The owner's verdict on the earlier copy was that it missed the point: these systems are built to be run, maintained and administered by your AI (`docs/product-handoff.md` §1a). The words of the three home pages are in `docs/website`: `src/lib/variants.ts` (headlines, leads, descriptions) and `src/components/pages/{Levitate,Ember,Acorn}HomePage.astro`.
 
-The order on each page: what your AI does for you; things you could ask it; why not on the Linux you have (the second copy, compare, go back, Recipe); bring your own AI; you're still the owner.
+The order on each page: what your AI does for you; things you could ask it; why not on the Linux you have (the other root, compare, go back, Recipe); bring your own AI; you're still the owner.
 
 Still written from the old idea: the comparison, download and Recipe pages, the docs introductions, and the photographs, which show objects and no AI at work.
 

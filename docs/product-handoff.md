@@ -21,13 +21,15 @@ Told by the owner on 2026-12-15, because the public text on recab did not tell t
 
 **The premise, for all the systems** (the owner, 2026-12-15, after the website had missed it): "the entire premise of all of the operating systems, including Acorn" is that they "are built to be ran, maintained, and administered by an AI". EmberOS "is the same. It is a server that is ran by your AI", which can include automated maintenance by that AI. Recipe and recab are "all for giving the AI better tools to be more secure". "You can run the AI through any agent development environment like Claude Code", Codex, OpenCode or Antigravity: "You have to download it yourself though, or just use a recipe to download it". "We're not going to provide the harness ourselves." AcornOCI "is a little bit more itself": it is for another agent.
 
-So the differences between the systems (desktop or server, Fedora, Rocky or Alpine parts, small or complete) come second on every page. "Two copies", "small enough to understand" or "look after it from your browser" are never the headline: they are what makes it work for an AI administrator and safe for its owner.
+So the differences between the systems (desktop or server, Fedora, Rocky or Alpine parts, small or complete) come second on every page. "Two roots", "small enough to understand" or "look after it from your browser" are never the headline: they are what makes it work for an AI administrator and safe for its owner.
 
 What follows from it:
 
 - recab is the safety net under an AI administrator. Updates and hand-made changes use the same net, but they are not why it exists.
-- Public text says that first, in plain words: you can hand the administration of this computer to an agent, because you can go back when it gets something wrong. The two copies and the lock come after, as the way it works.
-- Be exact about the net's edges. Both copies share the settings in `/etc` and the home folders. An agent's bad setting is undone with the settings commands or the "shipped settings" boot entry, not by starting the other copy, and deleted documents come back only from a backup.
+- Public text says that first, in plain words: you can hand the administration of this computer to an agent, because you can go back when it gets something wrong. The two root partitions, A and B, and the lock come after, as the way it works. Never "two copies of the system": only the root filesystem exists twice, not the disk.
+- Tell the whole cycle. After the changed root has started and is the default, the root you came from holds the previous system. It is the way back until the person runs `recab copy` (at once, once the new root has settled, or just before the next change); after that the previous system is gone. It is not a permanent spare.
+- Use a system change as the example, never an app someone installs for themselves: that goes into their own store and needs no other root and no restart.
+- Be exact about the net's edges. Both roots share the settings in `/etc` and the home folders. An agent's bad setting is undone with the settings commands or the "shipped settings" boot entry, not by starting the other root, and deleted documents come back only from a backup.
 
 ## 2. The settled design
 

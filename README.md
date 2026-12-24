@@ -46,11 +46,14 @@ a package manager whose recipes your own coding agent can write and update, and
 then an operating system around it.
 
 That meant letting an AI agent administer the computer, as root. An agent will get
-something wrong one day. So the system keeps two copies of itself: the agent
-changes the copy you are not using, and if it breaks that one, you go back to the
-copy that worked. [`recab`](tools/recab) looks after the two copies. Files in your
-home folder and settings in `/etc` are shared by both, so it protects the system,
-not your documents.
+something wrong one day, and you must be able to undo it. So the system has two root
+partitions, A and B. The one you are running is locked; the agent changes the other
+one, and you restart into it. If it is broken, you go back to the root you came from.
+If it works, it becomes the default, and the root you came from keeps the previous
+system until you decide to bring it up to date with `recab copy`.
+[`recab`](tools/recab) looks after the two roots. Only the root filesystem exists
+twice: files in your home folder and settings in `/etc` are shared by both roots, so
+it protects the system, not your documents.
 
 ## 2. Recipe
 
@@ -67,10 +70,11 @@ fork is [`tools/ginux`](tools/ginux).
 
 Every install is either for me or for everyone:
 
-- For me: the program is installed for one user.
+- For me: the program goes into that user's own store. It works at once, without a
+  restart, and neither root is changed.
 - For everyone: the program is installed into the system. On an A/B
   installation that change is written into the other root (see below), never
-  into the booted one.
+  into the booted one, and is there after a restart into that root.
 
 The recipe catalog is [`recipes/`](recipes/). The recipes that build the
 operating systems themselves are in
