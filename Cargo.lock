@@ -3024,7 +3024,7 @@ dependencies = [
 
 [[package]]
 name = "recab"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -3055,7 +3055,7 @@ dependencies = [
 
 [[package]]
 name = "recboot"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -3088,6 +3088,7 @@ dependencies = [
  "target-root",
  "tempfile",
  "walkdir",
+ "zstd 0.13.4",
 ]
 
 [[package]]
@@ -3103,7 +3104,7 @@ dependencies = [
 
 [[package]]
 name = "reclogin"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3170,7 +3171,7 @@ dependencies = [
 
 [[package]]
 name = "recstrap"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -3200,7 +3201,7 @@ dependencies = [
 
 [[package]]
 name = "recupdate"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
