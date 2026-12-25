@@ -32,7 +32,6 @@ const RECAB_ENV_ALLOWLIST: &[(&str, &str, &str)] = &[
     ("tools/recab/src/update.rs", "find_on_path", "PATH"),
     ("tools/recab/src/update.rs", "fetch", "RECUPDATE_CACHE_DIR"),
     ("tools/recab/src/target.rs", "inherited_lock", "RECAB_LOCK_FD"),
-    ("tools/recab/src/copy_when.rs", "copy_daily", "RC_SVCNAME"),
 ];
 
 pub fn run() -> Result<()> {
@@ -664,8 +663,8 @@ fn recab_environment_reads(root: &Path) -> Result<Vec<String>> {
                 if !allowed {
                     problems.push(format!(
                         "{relative}:{} reads the environment variable {variable} in {function}() with {call}; \
-                         recab may read only PATH (find_on_path), RECUPDATE_CACHE_DIR (fetch), \
-                         RECAB_LOCK_FD (inherited_lock) and RC_SVCNAME (copy_daily). Take the value from an \
+                         recab may read only PATH (find_on_path), RECUPDATE_CACHE_DIR (fetch) \
+                         and RECAB_LOCK_FD (inherited_lock). Take the value from an \
                          argument or a file instead, or add (file, function, variable) to RECAB_ENV_ALLOWLIST \
                          in xtask/src/tasks/check.rs, or \
                          set {RECAB_CONTRACT_SKIP}=1 with the reason.",
