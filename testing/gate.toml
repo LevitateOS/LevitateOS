@@ -82,8 +82,8 @@ cells = [
   { scenario = "ab-held-back",          mode = "ab" },
   { scenario = "ab-unhealthy-other",    mode = "ab" },
   { scenario = "ab-lock",               mode = "ab" },
-  # recab 0.4.0: a root that is behind is not started or copied over unasked, and changes
-  # made in both roots are combined.
+  # recab 0.4.1: the other root is open, a copy keeps its own changes, and starting it warns
+  # when it is older.
   { scenario = "ab-older-root",         mode = "ab" },
   { scenario = "ab-combine",            mode = "ab" },
   { scenario = "group-mirror-fallback", mode = "ab",      distro = ["levitate", "acorn"] },
