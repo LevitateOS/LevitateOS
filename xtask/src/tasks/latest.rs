@@ -1,6 +1,6 @@
-//! `check latest`: our own open requests, which stop an image build, and then the newer
-//! third-party versions, for information only. A newer third-party package, program or
-//! kernel never stops a build and never makes anyone rebuild (the owner, 2026-12-24).
+//! `check latest`: our own open requests and the newer RPM and apk packages, which both
+//! stop an image build (the owner, 2026-12-25), then the other third-party versions, for
+//! information only. A newer kernel or pinned program stops nothing.
 
 use anyhow::{Context, Result, bail};
 use regex::Regex;
@@ -191,20 +191,25 @@ fn lock_problems(root: &Path, distro: &str) -> Vec<Problem> {
     let mut problems = Vec::new();
     for line in stdout.lines() {
         let text = line.trim();
-        if text.is_empty() || text.starts_with("warning:") {
+        // A lock that is current is reported too, also when another one is behind.
+        if text.is_empty() || text.starts_with("warning:") || text.contains(" is current with ") {
             continue;
         }
         let name = text.split(':').next().unwrap_or(text).trim();
-        problems.push(problem(format!("lock:{name}"), format!("lock {text}")));
+        problems.push(problem(format!("lock:{name}"), format!("{distro} lock {text}")));
     }
-    if problems.is_empty() {
+    // A check that did not finish is a problem of its own, also when it named packages
+    // before it failed: it cannot be waived away with them.
+    if problems.is_empty() || !stderr.contains("differ from the locks") {
         let why = stderr
             .lines()
             .rev()
             .find(|line| !line.trim().is_empty() && !line.starts_with("[step]"))
             .unwrap_or("the lock check failed");
-        problems.push(problem("locks", format!("locks: {why}")));
+        problems.push(problem("locks", format!("{distro} locks: {why}")));
     }
+    problems.sort_by(|a, b| a.id.cmp(&b.id).then_with(|| a.text.cmp(&b.text)));
+    problems.dedup_by(|a, b| a.id == b.id && a.text == b.text);
     problems
 }
 
@@ -531,20 +536,19 @@ fn is_newer_date(a: &str, b: &str) -> bool {
     a > b
 }
 
-/// The newer third-party versions, and the lookups that failed. For information only.
+/// The newer third-party versions other than packages, and the lookups that failed. For
+/// information only.
 fn third_party(root: &Path, distro: &str, variant: &distro_contract::Variant) -> Vec<Problem> {
     let os_id = variant.contract.identity.os_id.as_str();
     let mut found: Vec<Problem> = Vec::new();
     std::thread::scope(|scope| {
         let kernel = scope.spawn(|| kernel_problems(root, distro, variant));
-        let locks = scope.spawn(|| lock_problems(root, distro));
         let recipes = scope.spawn(|| recipe_problems(root, distro, variant));
         let metadata = scope.spawn(|| metadata_pin_problems(root, os_id));
         let xlibre = scope.spawn(|| xlibre_problems(root, os_id));
         let mcp = scope.spawn(|| mcp_spec_problems(root));
         let joined = [
             kernel.join().unwrap_or_else(|_| vec![problem("kernel", "the kernel check panicked")]),
-            locks.join().unwrap_or_else(|_| vec![problem("locks", "the lock check panicked")]),
             recipes.join().unwrap_or_else(|_| vec![problem("pins", "the pinned-program check panicked")]),
             metadata.join().unwrap_or_else(|_| vec![problem("pins", "the metadata pin check panicked")]),
             xlibre.join().unwrap_or_else(|_| vec![problem("pins", "the XLibre check panicked")]),
@@ -559,13 +563,18 @@ fn third_party(root: &Path, distro: &str, variant: &distro_contract::Variant) ->
     found
 }
 
-/// `cargo xtask check latest <distro>`. Fails only when a request of ours is open.
+/// `cargo xtask check latest <distro>`. Fails when a request of ours is open or a locked
+/// package is not the newest.
 pub fn run(distro: &crate::cli::Distro) -> Result<()> {
     let root = crate::util::repo::repo_root()?;
     let distro = distro.id();
     let variant = distro_contract::load(&root, distro)?;
     let requests = requested_problems(&root, distro, &variant.contract.identity.os_id);
-    let newer = third_party(&root, distro, &variant);
+    let (packages, newer) = std::thread::scope(|scope| {
+        let packages = scope.spawn(|| lock_problems(&root, distro));
+        let newer = third_party(&root, distro, &variant);
+        (packages.join().unwrap_or_else(|_| vec![problem("locks", "the lock check panicked")]), newer)
+    });
     if requests.is_empty() {
         println!("{distro}: no open request of ours applies.");
     } else {
@@ -575,27 +584,57 @@ pub fn run(distro: &crate::cli::Distro) -> Result<()> {
         }
     }
     println!();
-    println!("Third-party versions, for information; they stop nothing:");
+    println!("Newer packages; they stop an image build:");
+    if packages.is_empty() {
+        println!("  none, every lock is current");
+    }
+    for p in &packages {
+        println!("  [{}] {}", p.id, p.text);
+    }
+    println!();
+    println!("Other third-party versions, for information; they stop nothing:");
     if newer.is_empty() {
         println!("  nothing newer found");
     }
     for p in &newer {
         println!("  [{}] {}", p.id, p.text);
     }
-    if !requests.is_empty() {
-        bail!("{} request(s) of ours are open for {distro}", requests.len());
+    if !requests.is_empty() || !packages.is_empty() {
+        bail!(
+            "{distro}: {} open request(s) of ours and {} package problem(s); for newer packages run \
+             `cargo xtask base lock {distro}`, then commit and push",
+            requests.len(),
+            packages.len()
+        );
     }
     Ok(())
 }
 
-/// What `fresh::require_current` adds for one distro: the open requests of
+/// What `fresh::require_current` adds for one distro every time: the open requests of
 /// docs/requested.toml, read now, without the ones waived on the owner's word.
 pub fn build_blockers(root: &Path, distro: &str, without: &[(String, String)]) -> Vec<Problem> {
     let variant = match distro_contract::load(root, distro) {
         Ok(variant) => variant,
         Err(error) => return vec![problem("requested", format!("requested: cannot load {distro}: {error:#}"))],
     };
-    requested_problems(root, distro, &variant.contract.identity.os_id)
+    waive(requested_problems(root, distro, &variant.contract.identity.os_id), without)
+}
+
+/// The packages of one distro's locks that have a newer build, or why that could not be
+/// checked, without the ones waived on the owner's word. True when one was waived. A failed
+/// check cannot be waived.
+pub fn package_blockers(root: &Path, distro: &str, without: &[(String, String)]) -> (Vec<Problem>, bool) {
+    let found = lock_problems(root, distro);
+    let all = found.len();
+    let without: Vec<_> = without.iter().filter(|(id, _)| id.starts_with("lock:")).cloned().collect();
+    let left = waive(found, &without);
+    let waived = left.len() < all;
+    (left, waived)
+}
+
+/// `problems` without the ones `--without` names, each with a warning.
+fn waive(problems: Vec<Problem>, without: &[(String, String)]) -> Vec<Problem> {
+    problems
         .into_iter()
         .filter(|p| match without.iter().find(|(id, _)| id == &p.id) {
             Some((id, reason)) => {

@@ -9,7 +9,8 @@ use distro_contract::profile::Flavour;
 use distro_contract::ProductId;
 
 pub fn run(what: BuildCmd) -> Result<()> {
-    // No image build starts, and nothing is written or elevated, while something of ours is not current.
+    // No image build starts, and nothing is written or elevated, while something of ours or a
+    // locked package is not current.
     let root = crate::util::repo::repo_root()?;
     match &what {
         BuildCmd::Product(build) => {

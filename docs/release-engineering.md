@@ -70,14 +70,15 @@ Each release has one small file, `release.json`:
 
 ## 3. Built
 
-A build starts only when nothing of our own is out of date: the recipes pin the current
-prebuilts, the tree is committed and its submodules are at their pins, each repository is the
-tip of its remote, and `docs/requested.toml` has no open request. A newer third-party version
-stops nothing. Whether a commit is the tip of its remotes is asked once per superproject commit
+A build starts only when nothing of our own is out of date and the RPM and apk packages are the
+newest: the recipes pin the current prebuilts, the tree is committed and its submodules are at
+their pins, each repository is the tip of its remote, `docs/requested.toml` has no open request,
+and no package lock is behind. A newer kernel or pinned program stops nothing. Whether the
+packages are the newest and a commit is the tip of its remotes is asked once per superproject commit
 and holds for 3 days (recorded in the git directory that all worktrees share); the rest is
-checked every time. `gate run` asks at its start. So a push never stops a build or gate under
+checked every time. `gate run` asks at its start. So a new package or a push never stops a build or gate under
 way; it goes into the next release, and `release publish` lists what the remote gained after
-the released commit. A HEAD at a tag skips the tip comparisons, to rebuild a release.
+the released commit. A HEAD at a tag skips those comparisons, to rebuild a release.
 
 `cargo xtask build release <distro>` already builds the ISO. It gains one last
 step that writes the base archive, the boot files and an unsigned

@@ -34,7 +34,7 @@ commit = "d4d0f877"
 
 [[requests]]
 id = "latest-refusing-build"
-what = "Check latest (kernel.org, package locks, pinned programs, open requests and the MCP spec date) and make build and gate refuse while anything is older, unchecked for 24 hours, or open; check latest prints the same list under a minute. Narrowed by the owner on 2026-12-24: only what we make stops a build; third-party versions are listed for information."
+what = "Check latest (kernel.org, package locks, pinned programs, open requests and the MCP spec date) and make build and gate refuse while anything is older, unchecked for 24 hours, or open; check latest prints the same list under a minute. Narrowed by the owner on 2026-12-24: only what we make stops a build; third-party versions are listed for information. Since 2026-12-25 the RPM and apk packages must be the newest again (the owner); kernels and pinned programs stay information."
 date = "2026-12-17"
 systems = ["levitate", "ember", "acorn", "acornoci"]
 state = "in"

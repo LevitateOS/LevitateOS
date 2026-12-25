@@ -1,13 +1,16 @@
-//! The gate of every image build: nothing starts while something of our own is not current.
-//! Third-party versions are no part of it. It collects all the problems and refuses once,
-//! listing each with what to do about it. Only an open request can be waived (`--without`, on
-//! the owner's word). At a HEAD exactly at a tag the "is it the tip" comparisons are skipped,
-//! so a published release can be rebuilt.
+//! The gate of every image build: nothing starts while something of our own is not current
+//! or a locked RPM or apk package is not the newest. Other third-party versions are no part
+//! of it. It collects all the problems and refuses once, listing each with what to do about
+//! it. An open request and a newer package can be waived (`--without`, on the owner's word).
+//! At a HEAD exactly at a tag the "is it the tip" and package comparisons are skipped, so a
+//! published release can be rebuilt.
 //!
-//! Whether a commit is the tip of its remotes is asked once per superproject commit, so that a
-//! push never stops a build or gate already under way: a pass that compared them is recorded in
-//! the git directory all worktrees share, and for [`PASS_MAX_AGE_SECS`] the same commit is not
-//! compared again. Everything else is checked every time.
+//! Whether a commit is the tip of its remotes and has the newest packages is asked once per
+//! superproject commit, so that a push or a new package never stops a build or gate already
+//! under way: a pass that compared them is recorded in the git directory all worktrees share,
+//! and for [`PASS_MAX_AGE_SECS`] the same commit is not compared again. The record names the
+//! distros whose packages were checked: another distro's are still asked, and a distro with a
+//! waived package is not named. Everything else is checked every time.
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -19,7 +22,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// Seconds a `git ls-remote` may take before the remote counts as unreadable.
 const REMOTE_TIMEOUT_SECS: &str = "20";
 
-/// A recorded pass stands in for the comparisons with the remotes this long.
+/// A recorded pass stands in for the comparisons with the remotes and packages this long.
 const PASS_MAX_AGE_SECS: u64 = 3 * 24 * 60 * 60;
 
 /// One pass of [`require_current`] that compared the remotes.
@@ -27,12 +30,16 @@ const PASS_MAX_AGE_SECS: u64 = 3 * 24 * 60 * 60;
 struct Pass {
     commit: String,
     checked_at: u64,
+    /// The distros whose packages were current.
+    #[serde(default)]
+    packages: Vec<String>,
 }
 
 /// Refuse, listing every problem, unless the recipes pin the current prebuilts, the superproject
 /// and every submodule are committed, and each is at the tip of its remote's default branch,
-/// and docs/requested.toml has no open request for a distro to build. With a recorded pass of
-/// HEAD the remotes are not compared again.
+/// docs/requested.toml has no open request for a distro to build and its package locks are
+/// current. With a recorded pass of HEAD the remotes are not compared again, nor the packages
+/// of the distros it names.
 pub fn require_current(root: &Path, distros: &[String], without: &[(String, String)]) -> Result<()> {
     let tagged = git(root, &["describe", "--exact-match", "--tags", "HEAD"]).is_ok();
     let head = git(root, &["rev-parse", "HEAD"])?.trim().to_string();
@@ -41,6 +48,8 @@ pub fn require_current(root: &Path, distros: &[String], without: &[(String, Stri
     let passed = records.as_deref().and_then(|dir| recorded(dir, &head));
     let compare = !tagged && passed.is_none();
     let mut problems = Vec::new();
+    // The distros whose packages were asked now and found current without a waiver.
+    let mut current = Vec::new();
     for distro in distros {
         for p in crate::tasks::latest::build_blockers(root, distro, without) {
             problems.push(format!("[{}] {}", p.id, p.text));
@@ -62,6 +71,11 @@ pub fn require_current(root: &Path, distros: &[String], without: &[(String, Stri
             }
             Err(e) => problems.push(format!("cannot list the submodules: {e:#}")),
         }
+        let packages: Vec<_> = distros
+            .iter()
+            .filter(|distro| !tagged && !passed.as_ref().is_some_and(|pass| pass.packages.contains(distro)))
+            .map(|distro| (distro, scope.spawn(move || crate::tasks::latest::package_blockers(root, distro, without))))
+            .collect();
         for pin in pins {
             match pin.join() {
                 Ok(Ok(())) => {}
@@ -72,26 +86,49 @@ pub fn require_current(root: &Path, distros: &[String], without: &[(String, Stri
         for repo in repos {
             problems.extend(repo.join().unwrap_or_else(|_| vec!["a repository check panicked".into()]));
         }
+        for (distro, check) in packages {
+            match check.join() {
+                Ok((found, waived)) => {
+                    // A later run without the waiver must not inherit it.
+                    if !waived && found.is_empty() {
+                        current.push(distro.clone());
+                    }
+                    problems.extend(found.into_iter().map(|p| format!("[{}] {}", p.id, p.text)));
+                }
+                Err(_) => problems.push("a package lock check panicked".into()),
+            }
+        }
     });
     if problems.is_empty() {
-        if let Some(pass) = passed {
+        if let Some(pass) = &passed {
             eprintln!(
                 "[info] commit {} was the newest at {}; what was pushed since goes into the next release",
                 &head[..12],
                 crate::tasks::gate::utc(pass.checked_at)
             );
-        } else if let Some(dir) = records
+        }
+        // A held record is written again only to name more distros; its age stays.
+        if let Some(dir) = records
+            && (passed.is_none() || !current.is_empty())
             && git(root, &["rev-parse", "HEAD"])?.trim() == head
-            && let Err(e) = record(&dir, &head)
         {
-            eprintln!("[warn] this pass is not recorded, so the next step compares the remotes again: {e:#}");
+            let mut pass = passed.unwrap_or_else(|| Pass { commit: head.clone(), checked_at: now(), packages: Vec::new() });
+            pass.packages.append(&mut current);
+            if let Err(e) = record(&dir, &pass) {
+                eprintln!("[warn] this pass is not recorded, so the next step compares again: {e:#}");
+            }
         }
         return Ok(());
     }
     let list: Vec<String> = problems.iter().map(|p| format!("  - {p}")).collect();
     Err(crate::util::exit::missing(
-        format!("no image build starts while something of ours is not current; {} problem(s):\n{}", problems.len(), list.join("\n")),
-        "fix every item above (commit and push, update the submodules, move our prebuilt pins, finish the request), then run the build again",
+        format!(
+            "no image build starts while something of ours or a package is not current; {} problem(s):\n{}",
+            problems.len(),
+            list.join("\n")
+        ),
+        "fix every item above (commit and push, update the submodules, move our prebuilt pins, finish the request; \
+         for newer packages run `cargo xtask base lock DISTRO`, then commit and push), then run the build again",
     ))
 }
 
@@ -110,12 +147,12 @@ fn recorded(dir: &Path, head: &str) -> Option<Pass> {
     (pass.commit == head && now().saturating_sub(pass.checked_at) <= PASS_MAX_AGE_SECS).then_some(pass)
 }
 
-fn record(dir: &Path, head: &str) -> Result<()> {
-    let pass = Pass { commit: head.to_string(), checked_at: now() };
+fn record(dir: &Path, pass: &Pass) -> Result<()> {
+    let head = &pass.commit;
     fs::create_dir_all(dir)?;
     // Written beside and renamed, so another worktree never reads half a record.
     let partial = dir.join(format!(".{head}.{}", std::process::id()));
-    fs::write(&partial, serde_json::to_vec_pretty(&pass)?)?;
+    fs::write(&partial, serde_json::to_vec_pretty(pass)?)?;
     fs::rename(&partial, dir.join(format!("{head}.json")))?;
     Ok(())
 }

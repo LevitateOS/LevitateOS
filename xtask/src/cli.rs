@@ -221,11 +221,12 @@ pub enum Cmd {
 
     /// Build a product ISO, a kernel, the rootfs source, or a product's EROFS images.
     ///
-    /// Image builds (ISOs, erofs, container) refuse to start while something of our own is not
-    /// current: a recipe pinning an old prebuilt, uncommitted changes, a superproject or
-    /// submodule that is not the tip of its remote, or an open request in docs/requested.toml.
-    /// The refusal lists every problem; a HEAD at a tag skips the "is the tip" comparisons.
-    /// A newer third-party package, program or kernel stops nothing.
+    /// Image builds (ISOs, erofs, container) refuse to start while something is not current: a
+    /// recipe pinning an old prebuilt, uncommitted changes, a superproject or submodule that
+    /// is not the tip of its remote, a locked RPM or apk package with a newer build, or an open
+    /// request in docs/requested.toml. The refusal lists every problem; a HEAD at a tag skips
+    /// the "is the tip" and package comparisons. A newer pinned program or kernel stops
+    /// nothing.
     /// Whether a commit is the tip of its remotes is asked once and holds for 3 days, so a push
     /// does not stop a build under way and goes into the next release; the tree, our prebuilt
     /// pins and open requests are checked every time.
@@ -483,7 +484,7 @@ pub enum BuildCmd {
     Container {
         #[arg(value_parser = DistroParser)]
         distro: Distro,
-        /// Open requests waived on the owner's own word: `--without request:ID REASON`.
+        /// Items waived on the owner's own word: `--without request:ID REASON` or `lock:NAME`.
         #[arg(long, num_args = 2, value_names = ["ID", "REASON"], action = clap::ArgAction::Append)]
         without: Vec<String>,
     },
@@ -512,19 +513,20 @@ pub struct ProductBuild {
     /// `--no-sources`: skip collecting the sources into the source store; the
     /// build's `sources.json` says skipped, and such an image cannot be published.
     pub no_sources: bool,
-    /// Open requests waived on the owner's own word: `--without request:ID REASON`;
+    /// Items waived on the owner's own word: `--without request:ID REASON` or `lock:NAME`;
     /// the reason is printed in the release notes.
     pub without: Vec<(String, String)>,
 }
 
-/// `--without request:ID REASON`: the one way past an open request, only on the owner's word.
+/// `--without ID REASON`: the one way past an open request or a newer package, only on the
+/// owner's word.
 fn without_arg() -> Arg {
     Arg::new("without")
         .long("without")
         .num_args(2)
         .value_names(["ID", "REASON"])
         .action(clap::ArgAction::Append)
-        .help("Waive one open request on the owner's own word: --without request:ID \"REASON\" (printed in release notes)")
+        .help("Waive one open request or newer package on the owner's own word: --without request:ID \"REASON\" or lock:NAME (printed in release notes)")
 }
 
 /// The `--no-sources` flag of every product build.
@@ -887,10 +889,10 @@ pub enum CheckCmd {
         #[arg(long, value_name = "SERIAL")]
         break_trust_of: Vec<u64>,
     },
-    /// A report for a system: our own open requests (docs/requested.toml), then, for
-    /// information only, newer third-party versions (kernel, package locks, pinned programs,
-    /// the MCP specification date). Fails only when a request is open; third-party versions
-    /// stop nothing.
+    /// A report for a system: our own open requests (docs/requested.toml), newer packages
+    /// than the package locks have, then, for information only, other newer third-party
+    /// versions (kernel, pinned programs, the MCP specification date). Fails when a request is
+    /// open or a package is behind; the other versions stop nothing.
     Latest {
         #[arg(value_parser = DistroParser)]
         distro: Distro,
