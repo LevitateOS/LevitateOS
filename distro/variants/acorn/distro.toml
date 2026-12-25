@@ -95,6 +95,9 @@ packages = [
   "busybox",
   "openrc",
   "doas",
+  # Root for the person's AI (docs/ai-accounts.md, section 15): Alpine's doas has
+  # no PAM, in which recagent's check answers. The person's doas stays.
+  "sudo-rs",
   # The login path: reclogin's /etc/pam.d/reclogin (tools/reclogin/dist/pam)
   # includes base-auth and its siblings, which linux-pam ships.
   "linux-pam",

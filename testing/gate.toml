@@ -76,7 +76,7 @@ cells = [
   { scenario = "settings-fallback",     mode = "ab" },
   { scenario = "other-root-guard",      mode = "ab" },
   # The mark on an agent's processes, checked in sudo's PAM step (A/B base install).
-  { scenario = "agent-mark",            mode = "ab",      distro = ["levitate", "ember"] },
+  { scenario = "agent-mark",            mode = "ab" },
   { scenario = "machine-state-update",  mode = "ab" },
   { scenario = "ab-bad-boot-files",     mode = "ab" },
   { scenario = "ab-held-back",          mode = "ab" },

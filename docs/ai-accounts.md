@@ -386,8 +386,8 @@ Each step names the fixes of section 11 it carries.
 6. **The agent programs** installed by Recipe start through the launcher: their
    command and their desktop entry.
 7. **Event agents** (section 14): in the next images too (the owner,
-   2026-12-22). **Later:** desktop apps (hole 12);
-   AcornOS (doas and cgroups without systemd).
+   2026-12-22). **Later:** desktop apps (hole 12).
+8. **AcornOS and AcornOCI** (section 15): written 2026-12-24.
 
 The check and the launcher live in LevitateOS/recagent, the submodule
 `tools/recagent`.
@@ -684,3 +684,161 @@ work, so the record does not rest on it; polkit and bubblewrap are not there to
 try. Not tested yet: a real failing service through
 `recmcp events` (the test imitates the events), and a real agent program that is
 signed in. Both are tried on the finished systems.
+
+## 15. AcornOS and AcornOCI (2026-12-24)
+
+The same commands, words and behaviour as on LevitateOS and EmberOS. AcornOS has
+OpenRC and doas there, so three things under it differ: how the AI gets root,
+who starts and ends a mark, and how the walls of `look` are made. AcornOCI, the
+container, gets the same; what a container changes about it is in its own part below.
+
+**Status:** written, in no image yet. For AcornOCI the probes of `agent-mark` ran on
+2026-12-25 in containers of the published 1.1 image, with the new programs, sudo-rs and
+their settings put in. On AcornOS nothing has run yet.
+
+### Root: sudo-rs beside doas
+
+The doas of AcornOS is Alpine's 6.8.2, built `--without-pam`: there is no step to
+put the check in.
+
+| Way | What it takes |
+| --- | --- |
+| **sudo-rs (chosen)** | One package of Alpine's, 1.4 MB, with PAM. 0.2.16, the version the other two systems have, so the check, the settings of marked processes and the ledger's step are used as they are. |
+| doas built with PAM | We build and keep up a set-user-ID program ourselves, and patch it: it refuses `-n` before it asks PAM, and agents use `-n`. |
+| doas with a rule for the group `agentmark` | No PAM. But doas counts a process's real group too, so a set-group-ID file that an AI leaves behind gives root outside every mark, also after `recagent stop`. |
+
+- The person's doas stays as it is. They get a `sudo` too, which asks their
+  password.
+- sudo's PAM file uses Alpine's `base-session-noninteractive`, as Alpine's own `su`
+  does. It has no `pam_elogind`, so root stays in the mark (hole 4) with no
+  exception to write.
+- recagent's texts say `sudo`, as elsewhere. Only recmcp's own commands are typed
+  with `doas` (`doas recmcp messages ntfy`, `doas recmcp allow …`), because recmcp
+  there goes by doas.
+- **recmcp in a mark goes by sudo.** Its root helper runs in a control group of its
+  own, `/recmcp.PID`, so that a caller cannot cut a change off. With sudo the ledger
+  sees that group start, and `recagent stop` ends it, as it ends the helper's unit on
+  LevitateOS. Only an administrator gets a mark, so sudo needs no rule of recmcp's.
+  Outside a mark recmcp keeps using doas, and what it tells the person to
+  type stays `doas`.
+- **To know:** an AI that types `doas` in a mark is asked for the password. The one
+  exception is recmcp's helper when the person gave recmcp a grant: doas starts it
+  without one, within the grant, and the ledger does not see it.
+
+### Marks: recagent makes them itself
+
+- One OpenRC service, `recagent`, in the default runlevel. It listens on the same
+  three sockets and starts the same launcher, stop switch and watcher for them.
+- A mark has the same name and place, `/agent.slice/agent-<uid>-<n>.service`, in
+  the cgroup tree that OpenRC mounts. So the check, `list` and `stop` find it in
+  the same way.
+- The program starts inside its control group. When it ends, or the command does,
+  the rest gets SIGTERM, and ten seconds later `cgroup.kill`.
+- The ledger (hole 7) compares OpenRC's services in place of units: those that
+  run, the files in `/etc/init.d` and the links in `/etc/runlevels`. `recagent stop`
+  stops them with `rc-service`. It counts recmcp's `/recmcp.PID` groups too, and ends
+  those with `cgroup.kill`. **To know:** a change that recmcp was making can then be
+  left half done.
+- The notice at sign-in is the same file.
+- What an agent of a rule says is in `/var/log/messages` under `recagent-NAME`.
+- **To know:** systemd also locks up the launcher and the watcher themselves.
+  Here they are ordinary programs of root's.
+
+### Rules
+
+The four events come from `recmcp events`, which has them on AcornOS already. It
+runs as an account of its own without rights. `fix` is a mark. A service that
+fails when somebody starts it by hand makes no event there, as OpenRC does not
+note it.
+
+### `look` without systemd
+
+recagent builds each wall itself, as root, before it becomes the person. The first
+program inside tries them, as now, and starts nothing when one does not hold. The
+kernel of AcornOS has all that this needs.
+
+| Way out (section 14) | Wall on AcornOS |
+| --- | --- |
+| Root through a set-user-ID program, a namespace | `no_new_privs`, no capabilities, a system call filter |
+| Another process of the person, `/proc/PID/root` | a process namespace of its own |
+| `~/.bashrc`, git hooks, settings | the whole file system read-only |
+| Sockets in `/run`, abstract sockets, `io_uring` | an empty `/run`; the filter refuses Unix sockets and `io_uring` |
+| Terminals, `/dev/shm`, `/tmp` | a small `/dev` without `/dev/pts`; the others new and empty |
+| Signing in to this computer with the SSH key | no `~/.ssh`; a filter on the control group refuses what goes over `lo` |
+
+The ways past the walls that section 14 names stay the same. `bubblewrap` could
+make the file part, but not the `lo` wall, so it would be one more package for half
+the work.
+
+### AcornOCI
+
+A container has no init, no sign-in and one account, `acorn`, without a password.
+
+| | In the container |
+| --- | --- |
+| The service | recagent is the container's own command, in place of `sleep infinity`. It listens, starts and watches as on AcornOS, and collects ended processes. |
+| `run` | `podman exec -it acornoci recagent run codex`. An `exec` is root; recagent becomes `acorn` first, as recmcp does. The AI gets root of the container without a password. |
+| The person's own terminal | `sudo` as `acorn` asks for a password, and there is none to give. The person is root through `exec`, as now. For this `acorn` joins `wheel`. |
+| An AI that comes in through recmcp | Is in no mark and gets no root, as now. |
+| `list`, `stop`, `resume` | The same. |
+| The notice at sign-in | Shown by a login shell: `podman exec -it acornoci sh -l`. |
+| What an agent of a rule says | In `podman logs acornoci`; there is no `/var/log/messages`. |
+
+**The four events.** They come from the container's recmcp, which gets `events` and
+the messages to the person for this. That is work in recmcp: both are in its build
+for full systems only, so the disk event and the messages have to be cut loose from
+the parts for services, roots and releases. No new program or package.
+
+| Event | In the container |
+| --- | --- |
+| `disk_nearly_full` | Yes: the disk under the container and its volumes. It is the computer's disk, so the cause can be outside the container. |
+| `service_failed` | No: nothing starts services there. |
+| `release_available` | No: a container is replaced by a newer image from outside, and recupdate is not in it. |
+| `root_fell_back` | No: there is one root and no start. |
+
+`recagent rules` offers the one that can happen.
+
+**The container is made with one option more.** Engines give a container its control
+groups read-only, and a mark is one. With Podman:
+
+```
+podman run -d --systemd=always --restart unless-stopped --name acornoci \
+  -v acornoci-home:/var/home/acorn ghcr.io/levitateos/acornoci recagent serve
+```
+
+`--systemd=always` makes them writable and keeps SELinux on. Podman does not take it
+together with `--init`, which is not needed then. In a container made without it all
+else works as now, and `recagent run` says what is missing. The other way was marks
+without control groups, but then `stop` could miss a process of root's.
+
+**`look`.** The kernel gives a container no namespaces of root's and no BPF, so two
+walls differ:
+
+- Other processes: a user namespace, and Landlock for signals (Linux 6.12 or newer on
+  the computer; with an older one `look` does not start and says so). The AI can see
+  the names of the container's other processes, and nothing in them.
+- **To know:** the `lo` wall cannot be made there. A `look` AI can reach a network
+  service that somebody runs in the same container. The image has none.
+
+**To know:** whether programs of `acorn` may attach to each other (`ptrace_scope`) is a
+setting of the computer, often 0, and a container cannot change it. The check does
+not ask for it there, or `run` would give no root on such computers. So another
+program of `acorn`, also one started through recmcp, could take over a marked AI and
+its root. That is root of the container, not of the computer.
+
+**To know:** rules and records are in the container. They stay over a restart, and
+are gone when the container is replaced.
+
+**Tried** (rootless Podman 6.1.4 on Rocky 10, SELinux on; Podman's system call filter
+rewritten shorter, with the same refusals): a mark is made, `acorn` cannot leave it,
+`cgroup.kill` ends all in it; Alpine's sudo-rs gives root there and root stays in the
+mark. From inside the user namespace and Landlock, a signal, ptrace and
+`/proc/PID/{environ,mem,root}` of another process of the same account are refused.
+**Not tried:** Docker, which needs its own way to writable control groups.
+
+### How it is proven
+
+`agent-mark` gets the probes of the launcher, the stop switch, the rules and every
+row of the table above on AcornOS, on an installed system. The same scenario runs
+again on LevitateOS and EmberOS. The `container` scenario gets the same probes for
+AcornOCI, in a real container under Podman.
