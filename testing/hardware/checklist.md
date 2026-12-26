@@ -48,6 +48,10 @@ Give every line a result: `- [pass] …`, `- [fail] … (what happened)` or
 - [ ] Recipe: install a program "for everyone" through the real polkit password prompt.
 - [ ] Recab: boot the other root and come back.
 - [ ] Recdirstat: the disk page, and a real A/B compare after the Recipe change.
+- [ ] Firewall page (in Recab with two roots, in the Updater with one; a menu search for "firewall" finds it): after a change by an AI (`firewall_change`), one by the page, and one by hand in `/etc/recfirewall.toml` with `sudo recfirewall load`, its Open rows and status sentence say the same as `sudo recfirewall state`.
+- [ ] Firewall page: it reads without a password and marks what takes root "Not looked at yet"; **Look** asks once and keeps the password for a few minutes; each **Open it** and **Close it** asks again; a "no" changes nothing.
+- [ ] Firewall page: a port that a program listens on shows under "Wants to be reached"; opened "Private addresses" from there, another device on the network connects; "A device cannot connect" names the cause when closed again.
+- [ ] Firewall: connect and disconnect WiFi, a cable and a VPN; `sudo recfirewall state` stays `matches` and locked, and what is open stays reachable.
 
 ## LevitateOS only (n/a on AcornOS)
 
@@ -66,8 +70,9 @@ Give every line a result: `- [pass] …`, `- [fail] … (what happened)` or
 - [ ] Install with the install screen, A/B, with the default server software set.
 - [ ] The installed system boots to a text login; log in on the console and over SSH after enabling `sshd`.
 - [ ] `NetworkManager` brings up the wired Ethernet link and `nmcli` shows it.
-- [ ] `firewalld` is active; the public zone allows SSH and leaves TCP 9090 closed.
-- [ ] `recweb` starts on its socket when port 9090 is opened on a trusted zone; log in and run a command from the browser.
+- [ ] `sudo recfirewall state` says that the rules match the file and are locked; SSH is open to everyone and TCP 9090 is closed.
+- [ ] recweb's Firewall page: after a change by an AI, one on the page and one by hand in the file, it says the same as `sudo recfirewall state`; a change needs administrator access; closing 9090/tcp warns that it is the port the page came in on. The Network page has no zones or services any more.
+- [ ] `recweb` starts on its socket when port 9090 is opened for private addresses (`sudo recfirewall change open 9090/tcp --from private --why "Web console"`); log in and run a command from the browser.
 - [ ] `recmcp` is present; an agent connects to the EmberOS MCP server and `sudo recmcp allow change` works for one change.
 - [ ] `restic` backs up a home folder to a separate disk, restores a file, and `restic check` passes.
 - [ ] `auditctl -s` reports auditing enabled; `grep audit=1 /proc/cmdline`; `/var/log/audit/audit.log` receives records.

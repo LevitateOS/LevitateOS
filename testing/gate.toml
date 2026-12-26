@@ -72,6 +72,10 @@ cells = [
   # 1.0 installer bug is worked around in the harness, 1.1 installs cleanly.
   # By default from the serial the public channel names now, and on EmberOS also from serial 1.
   { scenario = "update",                mode = "ab",      distro = ["levitate", "ember"] },
+  # The published release with ports opened in firewalld, to this build's recfirewall, and back
+  # to the older root. No AcornOS release with firewalld is published. About 45 min (estimate,
+  # never run).
+  { scenario = "firewall-update",       mode = "ab",      distro = ["levitate", "ember"] },
   { scenario = "machine-state",         mode = "ab" },
   { scenario = "settings-fallback",     mode = "ab" },
   { scenario = "other-root-guard",      mode = "ab" },
@@ -93,6 +97,8 @@ cells = [
   { scenario = "mutable-update",        mode = "mutable" },
   { scenario = "app-update",            mode = "mutable", distro = ["levitate", "acorn"] },
   { scenario = "update",                mode = "mutable", distro = ["levitate", "ember"] },
+  # The same on one root. About 35 min (estimate, never run).
+  { scenario = "firewall-update",       mode = "mutable", distro = ["levitate", "ember"] },
   { scenario = "interrupted-change",    mode = "mutable" },
   # ESP safety on a fresh install (no network needed; the ESP handling is shared).
   { scenario = "shared-esp-foreign-fallback", mode = "ab", distro = ["levitate", "ember"] },
@@ -115,6 +121,12 @@ cells = [
   # What is refused, with the system unchanged each time. Needs the desktop's firewall, polkit and
   # login screen. About 25 min; on AcornOS about 30 min (estimate, never run).
   { scenario = "recmcp-limits",         mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
+  # recfirewall on an installed desktop (on EmberOS the server set), with other machines as
+  # network namespaces in the guest. Five starts, about 20 min; on AcornOS about 25 min
+  # (estimates, never run). firewall-agent asks a real model and runs by name, as recmcp-agent
+  # does; firewall-containers cannot run until a recipe installs Podman or libvirt.
+  { scenario = "firewall",              mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
+  { scenario = "firewall",              mode = "ab",      flavour = "desktop", distro = ["ember"] },
   # `service_failed`, and `root_fell_back` after a start that went wrong. Three starts, about 12 min.
   { scenario = "recmcp-events",         mode = "ab",      distro = ["levitate", "acorn"] },
   # Left out: loader-refresh* and the fresh-install ESP scenarios; add them when their
