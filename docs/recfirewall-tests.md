@@ -1,7 +1,8 @@
 # recfirewall: held to firewalld's standard
 
-Status: **design, 2026-12-26. Nothing is built.** The design itself is in
-[recfirewall.md](recfirewall.md). The owner decided on 2026-12-26: matching
+Status: **2026-12-26: the quick and side by side tests are written and pass**
+([testing/recfirewall](../testing/recfirewall/README.md)); those in virtual machines
+are not written. The design itself is in [recfirewall.md](recfirewall.md). The owner decided on 2026-12-26: matching
 integration and end-to-end tests for everything recfirewall does, through MCP,
 and no unit tests.
 
@@ -37,6 +38,10 @@ A difference in "side by side" is a fault, unless it is in this list:
 - `from = "private"` has no counterpart. firewalld gets the same address ranges
   as sources.
 - When firewalld stops, its rules go and everything is open. Ours stay.
+- A sender in 6to4 with a private address inside gets in with firewalld and is
+  dropped by ours: such an address cannot be a real one.
+- A computer's own network on a bridge (`br0`): nobody there gets through this
+  computer to another network.
 
 ## 3. firewalld's protections
 

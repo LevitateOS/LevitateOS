@@ -259,11 +259,13 @@ exists.
   in the same way. Nothing has to remember what the rules were.
 - **What was refused** is carried over from the old table to the new one.
 - **SIGHUP** makes the service load the file. A mistake leaves the rules in force.
-- **Containers and virtual machines** are known by their bridge. Whatever comes from a
-  bridge may go out; from one bridge to another only when the container program rewrote
-  the address, because a computer's own network can be on a bridge too. On bridges with
-  the names Podman, Docker and libvirt give (`podman*`, `cni-podman*`, `docker*`, `br-*`,
-  `virbr*`) their guests also reach DNS and DHCP of this computer.
+- **Containers and virtual machines** are known by their bridge: one with a name that
+  Podman, Docker or libvirt give (`podman*`, `cni-podman*`, `docker*`, `br-*`, `virbr*`).
+  What comes from such a bridge may go out, and its guests reach DNS and DHCP of this
+  computer. From one bridge to another only when the container program rewrote the
+  address. Any other bridge, such as `br0` with this computer's own network on it, is a
+  network like every other: nobody there gets through this computer to another one. A
+  bridge for guests with a name of your own is not known as one.
 
 ## Running it in a namespace
 
