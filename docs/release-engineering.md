@@ -370,10 +370,42 @@ Recipe alone and Recipe replaces its own files.
      folder (the app's folder for an app), a line `NAME VERSION` each. The other's update must
      be published first and becomes a dependency of the signed recipe: Recipe installs both in
      one change, or neither.
+     A need may also name `recfirewall`, which only comes with a release. Every release the
+     update is for must then install it in that version, or the publisher stops.
    - A new release may not bring an older tool than an update did (`release publish`).
 
    Systems have this only from the first release on that carries it. `rec-apps` (the Recipe and
-   Recdirstat apps) and `web-console` are group recipes and still change with a release.
+   Recdirstat apps), `web-console` (recweb) and `firewall` (recfirewall) are group recipes and
+   still change with a release.
+
+### When a change needs a system release
+
+The owner decided this on 2026-12-26. **Every change ships as an update of its own program.**
+It needs a system release (a new OS version) only when the answer to one of these is yes:
+
+1. Does it change what we take from Fedora, Rocky or Alpine, or the kernel or how the
+   computer starts? Those are tested together, as one set.
+2. Does it add, replace or remove a part of the system itself, such as a new service that
+   starts with the computer?
+3. Would the program not work on the installed release, because it needs something that only
+   a newer one has?
+
+The size of a change says nothing: a large feature in Recipe is an update of Recipe, and one
+changed line of the kernel's settings is a system release. A change to the installer alone
+needs a new image and nothing on installed computers.
+
+Before 3 is answered with yes, look whether the program can offer the new part only where
+what it needs is installed. One feature must not hold back the program's other fixes: recmcp
+and the apps show the firewall only where recfirewall is.
+
+| Example | Ships as |
+| --- | --- |
+| a fix or a feature in Recipe | an update of Recipe |
+| a new page in Recab | an update of the Recab app |
+| recfirewall in place of firewalld | a system release, once |
+| later fixes of recfirewall | an update of recfirewall |
+
+Never put a change into "the next release" without naming which of the three applies.
 
 ## 9. Order of work
 
