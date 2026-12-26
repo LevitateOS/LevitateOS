@@ -1,7 +1,7 @@
 # recfirewall: a firewall your AI can manage
 
-Status: **design, 2026-12-26. Nothing is built.** Section 12 has the decisions,
-three of which are still the owner's. The nftables behaviour marked *(tried)* was tried on
+Status: **design, 2026-12-26. Nothing is built.** Section 12 has the decisions;
+three are still the owner's. The nftables behaviour marked *(tried)* was tried on
 2026-12-26 in a throwaway network namespace with nftables 1.1.5; nothing was
 tried on one of our systems.
 
@@ -178,6 +178,61 @@ it" and never "it works".
 Every error has a `kind`, a sentence, and `next`: the call or command to go on
 with. For example: `from` is missing → the values it takes, and what each means.
 
+### The page for a person
+
+One page, "Firewall", in the desktop app and in recweb. It asks the same three
+commands and shows their answers in the same words. It has no rules, defaults or
+warnings of its own, so a person and their AI never see two different firewalls.
+
+From top to bottom:
+
+| Part | From | What it shows |
+|---|---|---|
+| Status | `state`: `message`, `active` | One sentence. When `active` is not `matches`: the reason, and the next step the answer gives |
+| **Open** | `open` | One row for each opening: its reason first, then the port, from where, and the program that listens, or "Nothing uses this now". **Close...** |
+| **Wants to be reached** | `listening_but_closed` | One row for each program that listens and is closed to the network. **Open...** with the port filled in |
+| **Refused in the last hour** | `refused_lately` | The address, the port and how often. **Why?** fills in the check below |
+| **Opened by other programs** | `other_rules` | The ports that Podman and others publish. To read only |
+| **A device cannot connect** | `check` | A port and, if known, the device's address. The answer is the cause, in one sentence. When it is a missing opening: **Open...** |
+
+A part with nothing in it is left out, except **Open** ("Nothing is open").
+
+**Open...** asks for the port, from where, and why. From where is a choice with
+nothing picked beforehand, because `from` has no default:
+
+- Private addresses: "Devices on the network you are in, also in a café"
+- Everyone: "Every network this computer is in, also the internet if it reaches you"
+- Only these addresses: a field for them
+
+`multicast` is not offered. An opening that has it is shown as "Discovery on the
+network" and can be closed.
+
+**Before a change** the page shows what `change` answers with `preview`, such as
+that nobody new can sign in after SSH is closed, and then **Open it** or **Close
+it**. In recweb this also says when the port is the one this page came in on.
+
+**When it fails** the page shows the sentence and `next` from the error, with
+"Copy for agent", as the other pages do.
+
+**The password.**
+
+- *On the desktop* the page reads as the person first, without asking for one.
+  Whether the rules are really active, and what was refused, needs root: those
+  parts then say "Not looked at yet", with **Look**. It works as the look for
+  changes in Recab does: polkit keeps the password for a few minutes for `state`
+  and `check`, and asks each time for `change`.
+- *In recweb* reading uses administrator access when it is on, and a change needs
+  it, as for everything else there.
+
+**Where it is.**
+
+- *The desktop:* in the app that is now titled "Recab" (`tools/gui/recab`,
+  earlier "System"), as a third entry beside "A and B" and "Settings of both".
+  That app has a launcher only on computers with two roots; what a desktop with
+  one root gets is decision 5 in section 12.
+- *recweb:* a page of its own. The firewall part of its Network page, with zones
+  and services, goes; the connections stay there.
+
 ## 6. Who may do what
 
 - **Reading:** everybody may read the file and what listens. Comparing with the
@@ -282,8 +337,9 @@ Computers with 1.2 or 1.3 have firewalld, and some have ports opened in it.
 | `tools/recfirewall` (new) | The program, in Rust |
 | `recipes/firewall.rhai` | recfirewall and `nftables` in place of firewalld, on all three systems; `plasma-firewall` and `firewalld-gui` go; the early rules go |
 | `tools/recmcp` | Three tools for one; `firewall.change` in the helper; the network part of `system` reads `recfirewall state`; `limits.rs`: firewalld's lines go |
-| `recipes/web-console.rhai`, `tools/recweb` | The firewalld service file goes; a firewall page comes |
-| `tools/gui` | A firewall page, if the owner wants it on the desktop (section 12) |
+| `recipes/web-console.rhai`, `tools/recweb` | The firewalld service file goes; a Firewall page comes and the firewall part of the Network page goes; three operations in place of `network.port` and `network.service`; the Services page's warning about firewalld goes |
+| `tools/gui` | The Firewall page in Recab, built in `kit/` so that another app can show it |
+| `tools/recfirewall/data` | A polkit policy: `state` and `check` keep the password for a few minutes, everything else asks each time |
 | `testing/install-tests` | `mcp.rs` and `recmcp_limits.rs` call `firewall-cmd` |
 | Documentation and website | The pages that name firewalld |
 
@@ -307,7 +363,9 @@ On all three systems, in virtual machines, with a second machine on the network:
 6. SSH is closed over SSH, and opened again over the same connection.
 7. Podman and libvirt: published ports work, a guest reaches the internet, and a
    stranger does not reach it.
-8. An AI that has never seen recfirewall gets "make Jellyfin reachable from my
+8. The page and `recfirewall state` say the same, on the desktop and in recweb,
+   after a change made by an AI, by the page and by hand in the file.
+9. An AI that has never seen recfirewall gets "make Jellyfin reachable from my
    television" right with only the three tools. This is the test of what it is for.
 
 ## 12. Decisions for the owner
@@ -318,10 +376,14 @@ On all three systems, in virtual machines, with a second machine on the network:
    home, closed elsewhere. It costs a hook that NetworkManager calls on every
    change of network, and a rule that depends on where the computer is, which is
    what makes zones hard.
-2. **Where does a person see the firewall on the desktop?** Plasma's page and
-   AcornOS's firewall-config stop working without firewalld. *Proposal: a page in
-   the System app, with the same answers as the AI gets, and the same page in recweb.*
+2. **Decided 2026-12-26: a person sees the firewall on one page, in the desktop
+   app and in recweb**, with the same answers as the AI gets (section 5, "The page
+   for a person"). It replaces Plasma's page and AcornOS's firewall-config, which
+   stop working without firewalld.
 3. **Does SSH stay open in the shipped file?** It is today, on all three, also
    where the SSH server is not running. *Proposal: keep it as it is. The installer
    and the documents count on it.*
 4. **Which release?** *Proposal: not 1.3, which is built and tested. The one after it.*
+5. **Where is that page on a desktop with one root?** The app of decision 2 is
+   Recab, and a computer with one root has the Updater in its place. *Proposal:
+   the same page in the Updater, so that every desktop has it.*
