@@ -1,7 +1,7 @@
 # recfirewall: a firewall your AI can manage
 
 Status: **design, 2026-12-26. Nothing is built.** Section 12 has the decisions;
-two are still the owner's. The nftables behaviour marked *(tried)* was tried on
+three are still the owner's. The nftables behaviour marked *(tried)* was tried on
 2026-12-26 in a throwaway network namespace with nftables 1.1.5; nothing was
 tried on one of our systems.
 
@@ -282,7 +282,9 @@ an hour, is never written to disk, and is gone after a restart. No program runs
 for it.
 
 What firewalld also does and must not get lost: the check that an IPv6 packet
-comes from where it says (`IPv6_rpfilter=strict`).
+comes from where it says (`IPv6_rpfilter=strict`), and the refusal of private IPv4
+addresses wrapped in IPv6 (6to4, `RFC3964_IPv4=yes`) *(tried)*. The second is the
+one rule that also holds for what this computer sends out, as today.
 
 ## 8. Containers and virtual machines
 
@@ -358,6 +360,12 @@ does, but not open what recfirewall refuses.
 
 ### How it is proven
 
+recfirewall is held to firewalld's standard: every test firewalld has is answered
+by one of ours or left out with a reason, in [recfirewall-tests.md](recfirewall-tests.md).
+Changes go through the MCP tools, the proof is a real connection, and there are no
+unit tests (decided 2026-12-26). The largest part runs in network namespaces, also
+side by side with firewalld. What needs a whole system is this:
+
 On all three systems, in virtual machines, with a second machine on the network:
 
 1. The network comes up with the rules already in force, also with a broken file.
@@ -392,3 +400,14 @@ On all three systems, in virtual machines, with a second machine on the network:
 4. **Which release?** *Proposal: not 1.3, which is built and tested. The one after it.*
 5. **Decided 2026-12-26: on a desktop with one root the same page is in the
    Updater**, so every desktop has it.
+6. **Are the rules locked against other programs?** firewalld locks them: nobody
+   else can change or wipe its rules. A program that starts with
+   `nft flush ruleset` would wipe ours, and everything would be open until the
+   next start or change. The kernel gives the lock only to a program that keeps
+   running. *(Tried: with a holder, adding a rule, deleting the table and
+   `nft flush ruleset` by others all fail or leave ours alone. When the holder
+   ends or is killed the rules stay, without the lock. A new holder can take them
+   over and replace them in one step.)* So this is one small service that sleeps,
+   listens to nobody, and loads the file again when it is told to. *Proposal: yes.
+   It changes "no service keeps running" in section 3, and it is what firewalld's
+   standard asks.*
