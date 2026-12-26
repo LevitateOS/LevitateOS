@@ -244,10 +244,12 @@ Usable without them, but a person would notice within a week.
 - Bluetooth headphones: no PipeWire Bluetooth plug-in is in the lock, so
   pairing works and audio does not.
 - No emoji font, and no `-lang` packages, so LXQt and its apps are in English
-  whatever the locale.
+  whatever the locale. (Since the audit: the `desktop-libs` group asks for the
+  `-lang` packages; unbuilt.)
 - The screen does not lock on suspend or lid close (no `xss-lock`).
 - No screen sharing (no screen-cast portal on X11 here), no night light, no
-  clipboard manager, no power profiles, no HiDPI setting.
+  clipboard manager, no power profiles, no HiDPI setting. (Since the audit:
+  redshift for night light is in the `lxqt` group; unbuilt.)
 - Mousepad is installed but is not the default for text files.
 - `networkmanager-wwan` is in the lock without ModemManager (mobile broadband
   is decided as unsupported; the package is dead weight).

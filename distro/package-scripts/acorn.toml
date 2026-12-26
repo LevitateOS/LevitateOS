@@ -34,6 +34,10 @@ missing = "no hash links in /etc/ssl/certs until a CA is in /etc/ca-certificates
 scripts = "296e7240069e5dfa7e32e4ee249d5679d63c036dae62471409900a82bb14d47c"
 done = "alpine-apk-package-effects.rhai script_accounts() makes chrony"
 
+[cracklib]
+scripts = "143c267a797f083de7217131860205ddaae0dbfc58a96ca1944b2ecf59eb73c7"
+done = "alpine-apk-package-effects.rhai password_dictionary()"
+
 [cups]
 scripts = "eac178e18e254c93544c1aa747d2eaa849b3b7c7f33c9627db1a542543dd1d4c"
 done = "printing.rhai ACCOUNTS makes lp and lpadmin"
@@ -53,6 +57,10 @@ not_needed = "only tells a running udev to reload; the udev services read the ru
 [eudev]
 scripts = "6dd32b1699816190b4c217496c4bfec3a8c1bb1d71c39c8dbf572165ef02ed6e"
 not_needed = "only tells a running udev to reload; the udev services read the rules at every boot"
+
+[eudev-hwids]
+scripts = "d654a68ca38f4ddbdd1d4fa94740cf7b0c4ed0ac2626b07630a9be42457fe03c"
+done = "root-effects.rhai hardware_database(), after every system change"
 
 [fontconfig]
 scripts = "665d6929cf4d7b03fed6e47fcdb246b33dd0d8ef7213796e66727b0242a617e4"
@@ -94,6 +102,10 @@ done = "desktop-libs.rhai ACCOUNTS makes the camera group"
 scripts = "3c1e889e17f64d76461dd3767ea657935caa4a109f29c711db873c0769f95def"
 not_needed = "only prints a message about optional packages"
 
+[mandoc-apropos]
+scripts = "11289f5a11445a14ede5fec049fc83425dbbd506f712c1c7eb81053f3a2e4769"
+done = "root-effects.rhai manual_index(), after every system change"
+
 [mkfontscale]
 scripts = "b45c67ae51eed7000d4a688735e539bf07b99a51171d6560a8041e4a8e20584c"
 missing = "folders with only TrueType or Type 1 fonts get no fonts.dir: very old X programs do not list them. Bitmap fonts: root-effects.rhai fonts()"
@@ -102,6 +114,10 @@ missing = "folders with only TrueType or Type 1 fonts get no fonts.dir: very old
 scripts = "ff34cba79dd7dd02c34c7c56e976b8af627660e523743e2fd0708fbc4360ef3d"
 done = "network.rhai ACCOUNTS makes the plugdev group; the other script only prints a message"
 
+[networkmanager-openvpn-minimal]
+scripts = "cd113ad3afd2518391dd92cf115f27cb3f83457868b96866f4209b18ffaf7c34"
+done = "network-ui.rhai ACCOUNTS makes the nm-openvpn user and group"
+
 [networkmanager-wifi]
 scripts = "bc55c50826efb1bfccc92ecc9582b4e483eaf2efa544451b880ccbd34695a9e7"
 not_needed = "only prints a message about wpa_supplicant and iwd"
@@ -109,6 +125,14 @@ not_needed = "only prints a message about wpa_supplicant and iwd"
 [openrc]
 scripts = "53b2d2c8da18d18c8810467a1a6709899c994be7d38a76ed7a110a70f39b9594"
 not_needed = "only converts /etc/rcS.d and /etc/rcL.d of very old Alpine versions"
+
+[openrc-settingsd]
+scripts = "93df00f914bf1ccd50aefac04037ef67240e3e063db96634d85a8f1be6bbf8a8"
+done = "lxqt.rhai configure() enables the service; the script only prints that advice"
+
+[openvpn]
+scripts = "a78242b60715c3a49cee481bc064006b4efc4964ed55952e1aaccef9a0e4949f"
+done = "network-ui.rhai ACCOUNTS makes the openvpn user and group"
 
 [pinentry]
 scripts = "cebf66d4bb3b78df614398e1cbec140e353a93a083a245b8bcd153591c843bd3"
@@ -121,6 +145,10 @@ done = "audio.rhai ACCOUNTS makes the pipewire group"
 [polkit-common]
 scripts = "aae78c04f3d1ce7c8d68c756f5071f72171748d04cd516e4ec2aacf91ef038b7"
 done = "alpine-apk-package-effects.rhai script_accounts() makes polkitd"
+
+[rtkit]
+scripts = "ef09c0f2b846d2fefa94277b94f70e3f209658fd465b2ef5376d61755e04f049"
+done = "the package's own sysusers.d/rtkit.conf, which Recipe applies, makes the rtkit user and group"
 
 [sane]
 scripts = "939183d023b0b8f8b0ad6f14a45db02458c4afb063de2dfda804cc981faa9eea"
@@ -137,3 +165,7 @@ done = "root-effects.rhai mime_database(), after every system change"
 [wpa_supplicant]
 scripts = "accde1948967846dd328273f4db7331d8f7c112a79a0f9d74272cd039b59056c"
 missing = "the wpa_supplicant user and group are not made. Wi-Fi works, as D-Bus starts it as root; only a service set to that user fails"
+
+[wsdd]
+scripts = "20a866e84c628ea7d368fa7d4489eefa716a48c2259fedda0854190f5d30332d"
+done = "lxqt.rhai ACCOUNTS makes the wsdd user and group"

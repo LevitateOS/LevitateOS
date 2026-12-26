@@ -72,7 +72,9 @@ section "Failed services"
 if command -v systemctl >/dev/null 2>&1; then
     systemctl --failed --no-legend --no-pager 2>/dev/null || echo "systemctl could not list them"
 elif command -v rc-status >/dev/null 2>&1; then
-    rc-status --crashed 2>/dev/null || echo "rc-status could not list them"
+    # --crashed leaves out a service that is stopped or did not start.
+    rc-status --crashed 2>/dev/null
+    rc-status --format ini sysinit boot default 2>/dev/null | awk -F' = ' '$2 ~ /stopped|crashed|failed/'
 else
     echo "no systemctl or rc-status"
 fi

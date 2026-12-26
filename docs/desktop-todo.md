@@ -396,8 +396,11 @@ The desktop adds no other package manager, store or bundle format.
 ## 9. Language, input and time
 
 - [x] **L** Languages: the 13 glibc language packs in the lock (decision 8).
-- [ ] **A** `musl-locales` is present; LXQt's translations come with the
-  packages. Check the locale list recsetup offers.
+- [ ] **A** `musl-locales` is present. Alpine keeps most translations in
+  separate `-lang` packages: `lang` and `qt6-qttranslations` in the
+  `desktop-libs` group bring them in at a relock (unbuilt). Firefox and
+  LibreOffice need their own language files. Check the locale list recsetup
+  offers.
 - [x] **L A** Input methods: none (decision 8).
 - [ ] **L A** Time zone: recsetup sets it; check the panel clocks follow, and
   decide on automatic time zone (geoclue is on L only).

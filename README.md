@@ -212,7 +212,7 @@ Not there yet:
 
 - LevitateOS 1.1 and AcornOS 1.1, and no process that schedules the next
   release.
-- CPU microcode, disk encryption, Secure Boot, swap or zram.
+- Disk encryption, Secure Boot, swap or zram.
 - A recipe for NVIDIA's proprietary driver.
 
 ## 8. Credits and licences

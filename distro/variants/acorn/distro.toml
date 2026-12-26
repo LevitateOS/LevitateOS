@@ -89,6 +89,8 @@ packages = [
   "eudev",
   "udev-init-scripts",
   "udev-init-scripts-openrc",
+  # udev's hardware database, compiled by the root effects (root-effects.rhai).
+  "eudev-hwids",
   "busybox-openrc",
   "busybox-suid",
   "musl-utils",
@@ -101,6 +103,10 @@ packages = [
   # The login path: reclogin's /etc/pam.d/reclogin (tools/reclogin/dist/pam)
   # includes base-auth and its siblings, which linux-pam ships.
   "linux-pam",
+  # The rule for new passwords (base-password, alpine-apk-package-effects.rhai).
+  "libpwquality",
+  # login and su with PAM; BusyBox's have none.
+  "util-linux-login",
   "bash",
   "bash-completion",
   "coreutils",
@@ -130,6 +136,8 @@ packages = [
   "systemd-efistub",
   "openssh",
   "openssh-server",
+  # sshd with PAM, beside the plain one: the init script takes it for `UsePAM yes`.
+  "openssh-server-pam",
   "iproute2",
   "iputils",
   "curl",
@@ -148,8 +156,7 @@ packages = [
   # Firmware the kernel's drivers load from /lib/firmware (.zst, which the
   # kernel reads through FW_LOADER_COMPRESS_ZSTD): graphics, WiFi and
   # Bluetooth, laptop audio. Alpine's split packages, not the linux-firmware
-  # meta package; NVIDIA's firmware too, as on LevitateOS. No CPU
-  # microcode: nothing puts it in front of the initramfs yet.
+  # meta package; NVIDIA's firmware too, as on LevitateOS.
   "linux-firmware-amdgpu",
   "linux-firmware-radeon",
   "linux-firmware-i915",
@@ -170,9 +177,19 @@ packages = [
   "linux-firmware-brcm",
   "linux-firmware-cypress",
   "linux-firmware-cirrus",
+  "linux-firmware-mrvl",
+  "linux-firmware-sdca",
+  "linux-firmware-realtek",
+  "linux-firmware-amd",
+  "linux-firmware-tigon",
+  "linux-firmware-bnx2",
   "linux-firmware-other",
   "linux-firmware-nvidia",
   "sof-firmware",
+  # CPU microcode: the builder moves it from /boot into the archive in front of
+  # the initramfs (distro/builder/src/microcode.rs).
+  "amd-ucode",
+  "intel-ucode",
   # The seat and session manager and the policy daemon on OpenRC, which any
   # desktop a group recipe installs logs in through.
   "elogind",

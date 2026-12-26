@@ -182,19 +182,7 @@ Fix recab to §2.2 (booted locked, other completely unlocked) and Recipe writes 
 
 ### 5.2 AcornOS: Boot step fails and leaves an empty EFI partition
 
-Do not treat the current Acorn release ISO as installable. This is a system bug, not user error. Reproduced failure:
-
-```text
-5. Copy the personalized system into both slots, seal them and publish both boot entries [FAILED]
-   recab init --root /mnt --mode ab --slot-a /dev/vda2 --slot-b /dev/vda3 \
-     --kernel /run/live-media/boot/vmlinuz \
-     --initrd /run/live-media/boot/initramfs-installed.img
-   ! recab: [RECAB_ERR_STATE] required executable 'sbin/openrc-init' is missing
-```
-
-Verified: partitioning, system extraction, fstab generation, and basic setup complete; the user's Acorn disk has the correct GPT A/B layout but an empty EFI partition; the Acorn installed root provides OpenRC pieces and uses busybox as init but does **not** ship `/sbin/openrc-init`, which recab required for `REC_INIT=openrc` systems (`tools/recab/src/candidate.rs`).
-
-Status: recab's validation was changed to accept the init the Acorn image actually uses (`sbin/openrc`, plus tolerating Alpine's self-referential `kvm` group member) and that change is committed and pushed in the recab repo (`b9730d5`). It is **not** in any ISO: when — and only when — the user gives the explicit build go (§1), the Acorn release ISO gets rebuilt and retested until the Boot step writes EFI boot files/entries and the installed system boots, so a fresh install no longer needs the hand-finishing recorded in §6. Do not merely suppress the check, and do not build early to “check” it.
+Settled: the recab fix (`b9730d5`) is in every AcornOS release since 1.0 (2026-11-18), whose install scenarios passed.
 
 ### 5.3 LevitateOS: same no-bootable-disk outcome after the three apps
 
@@ -258,4 +246,4 @@ Both of the user's VMs were finished by hand on 2026-11-14 and boot from disk wi
 
 On 2026-11-14/15 the Levitate CA bundle was generated in both slots (`update-ca-trust extract`), and TLS was verified using only each VM's own bundle (118 certificates each): both `https://github.com` and the recipes index returned HTTP 200, and both VMs were left running at their login screens, ready for the user to test.
 
-That hand-finishing is evidence about the current ISOs, not a fix: the §5.2 recab change has since been committed and pushed (`b9730d5`), but no ISO carrying it has been built, so a fresh install from the current release ISOs will still hit the Boot-step failure until — on the user's explicit build go — the ISO is rebuilt and retested.
+That hand-finishing is evidence about the ISOs of that date, not a fix. AcornOS releases since 1.0 carry the §5.2 recab change.
