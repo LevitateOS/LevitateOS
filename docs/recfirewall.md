@@ -1,7 +1,7 @@
 # recfirewall: a firewall your AI can manage
 
 Status: **design, 2026-12-26. Nothing is built.** Section 12 has the decisions;
-two are still the owner's. The nftables behaviour marked *(tried)* was tried on
+one is still the owner's. The nftables behaviour marked *(tried)* was tried on
 2026-12-26 in a throwaway network namespace with nftables 1.1.5; nothing was
 tried on one of our systems.
 
@@ -422,10 +422,9 @@ On all three systems, in virtual machines, with a second machine on the network:
    app and in recweb**, with the same answers as the AI gets (section 5, "The page
    for a person"). It replaces Plasma's page and AcornOS's firewall-config, which
    stop working without firewalld.
-3. **Does SSH stay open in the shipped file?** It is today, on all three, also
-   where the SSH server is not running. *Proposal: keep it as it is. The installer
-   and the documents count on it.*
-4. **Which release?** *Proposal: not 1.3, which is built and tested. The one after it.*
+3. **Decided 2026-12-26: SSH stays open to everyone in the shipped file**, as
+   today, on all three systems. The installer and the documents count on it.
+4. **Which release?** 1.3 came out on 2026-12-26 without it. *Proposal: the next one.*
 5. **Decided 2026-12-26: on a desktop with one root the same page is in the
    Updater**, so every desktop has it.
 6. **Decided 2026-12-26: the rules are locked against other programs**, by one
