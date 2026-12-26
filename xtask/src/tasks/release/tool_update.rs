@@ -11,6 +11,8 @@
 //! A tool that needs a newer version of another one says so in the file `UPDATE-NEEDS` of its
 //! folder, a line `NAME VERSION` each. What a release does not have itself becomes a dependency of
 //! the signed recipe on the other's update, so Recipe installs both in one change or neither.
+//! A tool that only comes with a release ([`WITH_RELEASE`]) has no update to depend on: every
+//! release the update is for has to install it in that version already.
 
 use anyhow::{Context, Result, bail, ensure};
 use distro_contract::profile::PackageBackend;
@@ -96,6 +98,15 @@ pub const TOOLS: [Tool; 8] = [
     },
 ];
 
+/// Tools an update may need but cannot bring, each with the group recipe that installs it.
+const WITH_RELEASE: [(&str, &str); 1] = [("recfirewall", "firewall")];
+
+/// What a line of [`NEEDS`] names.
+enum Needed {
+    Update(&'static Tool),
+    Release { name: &'static str, group: &'static str },
+}
+
 const GUI: &str = "tools/gui";
 const GINUX: &str = "tools/ginux";
 /// Where a tool says which others it needs.
@@ -157,6 +168,19 @@ pub fn newer(a: &str, b: &str) -> bool {
     numbers(a) > numbers(b)
 }
 
+/// The version a tool's Cargo.toml `own` gives it, or the workspace's at `commit` when it takes that one.
+fn cargo_version(root: &Path, own: &toml::Value, commit: &str) -> Result<String> {
+    if let Some(version) = own["package"]["version"].as_str() {
+        return Ok(version.to_owned());
+    }
+    let workspace = cargo_toml(root, commit, "")?;
+    workspace["workspace"]["package"]["version"].as_str().map(str::to_owned).context("the workspace has no version")
+}
+
+fn cargo_toml(repo: &Path, commit: &str, folder: &str) -> Result<toml::Value> {
+    toml::from_str(&git(repo, &["show", &format!("{commit}:{folder}Cargo.toml")])?).context("reading Cargo.toml")
+}
+
 /// The version of `tool` in the source of the superproject's `commit`, whose submodule is at
 /// `module`: its Cargo.toml's, or the workspace's when it takes that one.
 ///
@@ -170,15 +194,7 @@ fn version_at(root: &Path, tool: &Tool, commit: &str, module: &str) -> Result<St
         let time = time::format(time.parse().with_context(|| format!("no commit of {} changed {}", tool.folder, tool.part))?);
         return Ok(time[..16].replace(['-', 'T', ':'], "."));
     }
-    let read = |repo: &Path, commit: &str| -> Result<toml::Value> {
-        toml::from_str(&git(repo, &["show", &format!("{commit}:Cargo.toml")])?).context("reading Cargo.toml")
-    };
-    let own = read(&root.join(tool.folder), module)?;
-    if let Some(version) = own["package"]["version"].as_str() {
-        return Ok(version.to_owned());
-    }
-    let workspace = read(root, commit)?;
-    workspace["workspace"]["package"]["version"].as_str().map(str::to_owned).context("the workspace has no version")
+    cargo_version(root, &cargo_toml(&root.join(tool.folder), module, "")?, commit)
 }
 
 /// The version of `tool` this tree's commits have.
@@ -210,8 +226,25 @@ fn released_apps(root: &Path, manifest: &Value, distro: &str) -> Result<distro_b
     fetch_manifest(place)?.with_context(|| format!("{place}/prebuilt.json is gone"))
 }
 
-/// What of `tool` needs a newer version of another tool, as [`NEEDS`] says.
-fn needs(root: &Path, tool: &Tool) -> Result<Vec<(&'static Tool, String)>> {
+/// The version of `name` the release `manifest` is of installs: its source's, when its `group`
+/// recipe takes the archive. The source alone can have a tool that nothing installs yet.
+fn installed_by(root: &Path, name: &str, group: &str, manifest: &Value) -> Result<Option<String>> {
+    let recipes = root.join("recipes");
+    let revision = commit(&manifest["recipes"]["revision"], "its recipes")?;
+    let file = format!("{group}.rhai");
+    let archive = format!("/tools-{name}.tar.gz\"");
+    if git(&recipes, &["ls-tree", "--name-only", revision, "--", &file])?.is_empty()
+        || !git(&recipes, &["show", &format!("{revision}:{file}")])?.contains(&archive)
+    {
+        return Ok(None);
+    }
+    let source = commit(&manifest["source"]["commit"], "its source")?;
+    let own = cargo_toml(root, source, &format!("tools/{name}/"))?;
+    cargo_version(root, &own, source).map(Some)
+}
+
+/// What `tool` needs a newer version of, as [`NEEDS`] says.
+fn needs(root: &Path, tool: &Tool) -> Result<Vec<(Needed, String)>> {
     let file = root.join(tool.folder).join(tool.part).join(NEEDS);
     if !file.exists() {
         return Ok(Vec::new());
@@ -225,17 +258,48 @@ fn needs(root: &Path, tool: &Tool) -> Result<Vec<(&'static Tool, String)>> {
             let (Some(name), Some(version), None) = (words.next(), words.next(), words.next()) else {
                 bail!("{}: not a line `NAME VERSION`: {line}", file.display());
             };
-            let other = named(name).filter(|other| other.name != tool.name);
-            let other = other.with_context(|| format!("{}: {name} is not another rec* tool", file.display()))?;
-            Ok((other, version.to_owned()))
+            let update = named(name).filter(|other| other.name != tool.name).map(Needed::Update);
+            let release = WITH_RELEASE.iter().find(|(with, _)| *with == name);
+            let needed = update.or_else(|| release.map(|&(name, group)| Needed::Release { name, group }));
+            let needed = needed.with_context(|| format!("{}: {name} is not another rec* tool", file.display()))?;
+            Ok((needed, version.to_owned()))
         })
         .collect()
 }
 
-/// The tools whose update `tool`'s must bring along on the releases from `oldest` on.
-fn dependencies(root: &Path, tool: &Tool, current: &Value, oldest: &Value, from: u64) -> Result<Vec<&'static str>> {
+/// The tools whose update `tool`'s must bring along on `releases`, oldest first. What only comes
+/// with a release has to be in each of them.
+fn dependencies(root: &Path, tool: &Tool, current: &Value, releases: &[(u64, Value)]) -> Result<Vec<&'static str>> {
+    let (from, oldest) = releases.first().context("no release to check")?;
+    let os = current["os"].as_str().context("the channel names no OS")?;
+    let mut needed = needs(root, tool)?;
+    // What no update can bring is said first, before another tool's update is asked for.
+    needed.sort_by_key(|(needed, _)| matches!(needed, Needed::Update(_)));
     let mut found = Vec::new();
-    for (other, version) in needs(root, tool)? {
+    for (needed, version) in needed {
+        let other = match needed {
+            Needed::Update(other) => other,
+            Needed::Release { name, group } => {
+                let mut lacking = None;
+                for (release, manifest) in releases {
+                    let has = installed_by(root, name, group, manifest)?;
+                    if has.as_deref().is_none_or(|has| newer(&version, has)) {
+                        lacking = Some((*release, has));
+                    }
+                }
+                let Some((release, has)) = lacking else { continue };
+                let has = has.map_or_else(|| "does not have it".to_owned(), |has| format!("has {has}"));
+                let way = if releases.last().is_some_and(|(newest, _)| release < *newest) {
+                    format!("this update can only go to the releases from {os}-{} on: pass --from-serial {0}", release + 1)
+                } else {
+                    format!("this update can only go to releases from the first one that has it on, and {os}-{release} is the newest")
+                };
+                bail!(
+                    "{} needs {name} {version}, which only comes with a system release, and {os}-{release} {has}; {way}",
+                    tool.name
+                );
+            }
+        };
         let source = &oldest["source"];
         let released = version_at(
             root,
@@ -250,7 +314,7 @@ fn dependencies(root: &Path, tool: &Tool, current: &Value, oldest: &Value, from:
         let update = apps.into_iter().flatten().find(|app| app["name"].as_str() == Some(other.name));
         let there = update.is_some_and(|app| {
             app["app_version"].as_str().is_some_and(|has| !newer(&version, has))
-                && app["min_serial"].as_u64().is_some_and(|min| min <= from)
+                && app["min_serial"].as_u64().is_some_and(|min| min <= *from)
         });
         ensure!(
             there,
@@ -322,7 +386,7 @@ pub fn prepare(
     let releases: Vec<(u64, Value)> = (from..=serial)
         .map(|release| Ok((release, if release == serial { current.clone() } else { status::release_asset(os, release)? })))
         .collect::<Result<_>>()?;
-    let deps = dependencies(root, tool, current, &releases[0].1, from)?;
+    let deps = dependencies(root, tool, current, &releases)?;
     for (release, manifest) in &releases {
         if other_ginux(root, tool, manifest)? {
             let text = format!("{os}-{release} has another Ginux than this tree, and Recipe runs the one the release has");
