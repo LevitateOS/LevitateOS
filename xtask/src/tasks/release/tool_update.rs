@@ -387,10 +387,15 @@ pub fn prepare(
     let found = base::sha256_file(&file)?;
     ensure!(found == archive.sha256, "{url} has the SHA-256 {found}, not {}", archive.sha256);
     let files: Vec<&str> = tool.programs.iter().map(|(file, _)| *file).chain(tool.notices().iter().copied()).collect();
-    let status = Command::new("tar").arg("-xzf").arg(&file).arg("-C").arg(work.path()).args(&files).status().context("running tar")?;
-    ensure!(status.success(), "{url} does not hold {}", files.join(", "));
+    let unpacked = work.path().join("unpacked");
+    fs::create_dir(&unpacked)?;
+    // The apps' archives name their files ./usr/..., the tools' without the dot.
+    let status = Command::new("tar").arg("-xzf").arg(&file).arg("-C").arg(&unpacked).status().context("running tar")?;
+    ensure!(status.success(), "{url} cannot be unpacked");
+    let missing: Vec<&str> = files.iter().copied().filter(|name| !unpacked.join(name).is_file()).collect();
+    ensure!(missing.is_empty(), "{url} does not hold {}", missing.join(", "));
     if tool.package.is_some() {
-        let out = Command::new(work.path().join(tool.name)).arg("--version").output().context("running the program")?;
+        let out = Command::new(unpacked.join(tool.name)).arg("--version").output().context("running the program")?;
         let said = String::from_utf8_lossy(&out.stdout).trim().to_owned();
         ensure!(
             out.status.success() && said.split_whitespace().nth(1) == Some(version.as_str()),
