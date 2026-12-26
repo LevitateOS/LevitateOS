@@ -1,0 +1,49 @@
+[Unit]
+Description=What may reach this computer: load the firewall rules and hold them
+Documentation=https://github.com/LevitateOS/LevitateOS/tree/master/tools/recfirewall
+# In force before any network comes up.
+DefaultDependencies=no
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+Conflicts=shutdown.target
+After=local-fs.target systemd-modules-load.service
+RequiresMountsFor=/etc /var/lib
+# It is always tried again: without it nobody locks the rules.
+StartLimitIntervalSec=0
+
+[Service]
+# Ready when the rules are loaded and locked.
+Type=notify
+ExecStart=/usr/bin/recfirewall hold
+# Only says "load the file again". `recfirewall load` also waits for the answer.
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=2
+TimeoutStartSec=90
+# When it stops, the rules stay in force.
+RuntimeDirectory=recfirewall
+RuntimeDirectoryPreserve=yes
+StateDirectory=recfirewall
+
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_NETLINK AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# /etc: at its first start it takes the open ports over from firewalld.
+ProtectSystem=strict
+ReadWritePaths=/etc
+ProtectHome=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+
+[Install]
+WantedBy=sysinit.target

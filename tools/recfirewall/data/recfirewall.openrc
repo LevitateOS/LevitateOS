@@ -1,0 +1,44 @@
+#!/sbin/openrc-run
+# Installed as /etc/init.d/recfirewall and enabled in the boot runlevel. It has
+# the rules in force before the network comes up. When it stops, they stay.
+description="What may reach this computer: load the firewall rules and hold them"
+extra_started_commands="reload"
+description_reload="Load /etc/recfirewall.toml again"
+
+supervisor=supervise-daemon
+command="/usr/bin/recfirewall"
+command_args="hold"
+pidfile="/run/recfirewall.pid"
+output_logger="logger -t recfirewall -p daemon.info"
+error_logger="logger -t recfirewall -p daemon.info"
+respawn_delay=2
+# No start is refused for good.
+respawn_max=0
+
+depend() {
+	need localmount
+	after modules
+	before net
+}
+
+start_pre() {
+	# The service writes it when the rules are loaded.
+	rm -f /run/recfirewall/service.json
+}
+
+start_post() {
+	local i=0
+	while [ "$i" -lt 900 ]; do
+		[ -e /run/recfirewall/service.json ] && return 0
+		sleep 0.1
+		i=$((i + 1))
+	done
+	eerror "The firewall rules are not loaded"
+	return 1
+}
+
+reload() {
+	ebegin "Loading /etc/recfirewall.toml again"
+	supervise-daemon "$RC_SVCNAME" --signal HUP --pidfile "$pidfile"
+	eend $?
+}

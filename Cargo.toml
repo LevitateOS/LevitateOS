@@ -20,6 +20,7 @@ members = [
     "tools/recguest",
     "tools/recupdate",
     "tools/recagent",
+    "tools/recfirewall",
     "tools/recmcp",
     "tools/recweb",
     "tools/reclogin",

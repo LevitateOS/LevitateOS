@@ -1,0 +1,22 @@
+[package]
+name = "recfirewall"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "A firewall your AI can manage: one file says what may reach this computer, from where and why"
+
+[[bin]]
+name = "recfirewall"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+clap = { workspace = true }
+libc = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# The parser under the workspace's `toml` 0.8, used by itself: it keeps the
+# comments of the file and knows the line of every mistake.
+toml_edit = "0.22"

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>LevitateOS</vendor>
+  <vendor_url>https://levitateos.org</vendor_url>
+  <!-- The Firewall page runs /usr/bin/recfirewall through pkexec, with the
+       command as its first word: polkit can match the program and that word,
+       no more. "state" and "check" only read, and keep the password for a few
+       minutes. Everything else asks each time. -->
+  <action id="org.levitateos.recfirewall.state">
+    <description>See which firewall rules are active and what was refused</description>
+    <message>The administrator password is needed to look at the firewall</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/recfirewall</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">state</annotate>
+  </action>
+  <action id="org.levitateos.recfirewall.check">
+    <description>Find out why a device cannot connect</description>
+    <message>The administrator password is needed to look at the firewall</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/recfirewall</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">check</annotate>
+  </action>
+  <action id="org.levitateos.recfirewall.run">
+    <description>Change what may reach this computer</description>
+    <message>The administrator password is needed to change the firewall</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/recfirewall</annotate>
+  </action>
+</policyconfig>

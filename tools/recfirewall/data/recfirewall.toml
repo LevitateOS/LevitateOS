@@ -1,0 +1,12 @@
+# What may reach this computer. Everything not listed here is refused.
+# After an edit by hand: sudo recfirewall load
+
+[[open]]
+port = "22/tcp"
+from = "anywhere"
+why = "Sign in over SSH"
+
+[[open]]
+port = "5353/udp"
+from = "multicast"
+why = "Find printers and other devices (mDNS)"

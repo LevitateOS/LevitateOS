@@ -3069,6 +3069,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "recfirewall"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "libc",
+ "serde",
+ "serde_json",
+ "toml_edit 0.22.27",
+]
+
+[[package]]
 name = "recguest"
 version = "0.3.0"
 dependencies = [
