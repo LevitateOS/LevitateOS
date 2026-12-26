@@ -28,7 +28,7 @@ These are targets, not promises. This is a small project, and an urgent release 
 
 A release line is supported until its **support end**: the date by which we promise to have moved it to the next upstream base. After that date it receives no more fixes, because the base it is built from no longer receives upstream fixes.
 
-- A release whose variant declares a support end records it in `/etc/os-release` as `SUPPORT_END`, and `recupdate check` reports whether support is okay, ending (30 days or less) or ended. LevitateOS declares one (2027-07-01 for the Fedora 45 line, below); the other variants declare theirs release by release. The 1.0 releases carry no such field; for them, this page and the release notes are the record.
+- A release whose variant declares a support end records it in `/etc/os-release` as `SUPPORT_END`, and `recupdate check` reports whether support is okay, ending (30 days or less) or ended. All three systems declare 2027-07-01 for their current lines (below). The 1.0 releases carry no such field; for them, this page and the release notes are the record.
 - The tools show a notice when a line is ending or ended, beside the notice for a newer release. Nothing blocks you from using the system; the notice says what to do.
 - To stay supported, update to the latest release. If no newer release exists yet when a line ends, this page and the release notes say when the next one is planned.
 
@@ -45,6 +45,8 @@ LevitateOS sits on one Fedora branch at a time. It is built from Fedora 45 today
 ## AcornOS: Alpine
 
 AcornOS follows one Alpine branch at a time. AcornOS 1.0 is on Alpine 3.24, whose community repository (the desktop, Qt, Firefox) already gets no upstream fixes; serial 2 moves it to Alpine 3.25. Each later move is prepared on the Alpine release candidates and released within 2 weeks of the new Alpine stable. In that window the desktop, which comes from Alpine community, has no upstream fixes.
+
+**Support end is declared release by release.** AcornOS 1.2 declares `SUPPORT_END=2027-07-01`, the same date as LevitateOS and EmberOS; the 1.0 release declared none.
 
 AcornOS ships Firefox ESR, Mozilla's long-term release (Alpine's `firefox-esr`; decided by the owner): Alpine 3.25's `firefox` stopped at 161.0.1 without security fixes, while its `firefox-esr` still gets them. LevitateOS ships Fedora's `firefox`.
 

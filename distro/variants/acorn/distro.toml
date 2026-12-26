@@ -18,6 +18,11 @@ release_notes = "https://levitateos.org/releases/acornos/1.2"
 home_url = "https://levitateos.org/acorn/"
 bug_report_url = "https://github.com/LevitateOS/LevitateOS/issues"
 support_url = "https://levitateos.org/acorn/docs/troubleshooting/"
+# Support end (docs/support-policy.md): the date the owner chose for all three
+# systems. AcornOS moves to each new stable Alpine within 2 weeks of its
+# release. Written to /etc/os-release as SUPPORT_END; recupdate check reports
+# ok/ending/ended.
+support_end = "2027-07-01"
 
 # The base facts this variant differs in (`distro_profile::Profile`). The
 # builder writes them into the image's /etc/os-release as REC_* fields, which
