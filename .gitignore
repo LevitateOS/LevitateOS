@@ -24,3 +24,4 @@ bun.lockb
 !.claude/skills
 
 # Transient local publisher lock; signed history remains versioned.
+__pycache__/
