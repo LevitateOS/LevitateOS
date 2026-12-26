@@ -28,7 +28,7 @@ Design only. Nothing here was built, booted or run. Every "works" below is a cla
 
 - `recab update` step 2 always runs `copy_locked` (`tools/recab/src/update.rs:368-369`). `copy_locked` reads, plans and overwrites (`tools/recab/src/ab.rs:136-245`). Nothing looks at what the other root holds.
 - `recab update` never compares the fetched serial with the installed one (`update.rs:352-405`; `fetch` only reads `version` and `serial` from the `done` line, `:183-211`). The mutable path does compare (`tools/recupdate/src/apply.rs:253-262`). So `recab update` with nothing newer wipes the other root, which after a successful update is the previous system: the only rollback.
-- Recipe's own system changes are partly safe already: Recipe records them in `other-root.json` on `/var` and applies them again after a copy (`tools/recipe/src/bin/recipe/system_route.rs:1-8`, `:28-31`). Changes made by hand in `/run/recab/other` are not recorded anywhere and are lost silently. Today that is the documented way to change `/etc`, which is why LEV-08 hurts.
+- **Changed since 1.3 (2026-12-25):** the other root is open and `recab copy` merges: it keeps what each root has of its own, both what Recipe installed and files changed by hand under `/run/recab/other`, and asks only about real clashes. `other-root.json` no longer exists. What follows describes 1.2, where changes made by hand in `/run/recab/other` were lost silently at the next copy; that was the documented way to change `/etc`, which is why LEV-08 hurt.
 
 ### A bad other root can block copy for good (RAB-13)
 
