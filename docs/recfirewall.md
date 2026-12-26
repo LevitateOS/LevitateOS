@@ -1,7 +1,7 @@
 # recfirewall: a firewall your AI can manage
 
-Status: **design, 2026-12-26. Nothing is built.** Section 12 has the decisions
-that are still the owner's. The nftables behaviour marked *(tried)* was tried on
+Status: **design, 2026-12-26. Nothing is built.** Section 12 has the decisions,
+three of which are still the owner's. The nftables behaviour marked *(tried)* was tried on
 2026-12-26 in a throwaway network namespace with nftables 1.1.5; nothing was
 tried on one of our systems.
 
@@ -312,10 +312,12 @@ On all three systems, in virtual machines, with a second machine on the network:
 
 ## 12. Decisions for the owner
 
-1. **Does `from` also take the name of a network, as "Home"?** It would solve the
-   café: open at home, closed elsewhere. It costs a hook that NetworkManager calls
-   on every change of network, and a rule that depends on where the computer is,
-   which is what makes zones hard. *Proposal: not in the first version.*
+1. **Decided 2026-12-26: `from` does not take the name of a network, such as
+   "Home", in the first version.** An opening is for private addresses, everyone,
+   or listed addresses, as written above. A name would solve the café: open at
+   home, closed elsewhere. It costs a hook that NetworkManager calls on every
+   change of network, and a rule that depends on where the computer is, which is
+   what makes zones hard.
 2. **Where does a person see the firewall on the desktop?** Plasma's page and
    AcornOS's firewall-config stop working without firewalld. *Proposal: a page in
    the System app, with the same answers as the AI gets, and the same page in recweb.*
