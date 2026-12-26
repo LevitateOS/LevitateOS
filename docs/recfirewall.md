@@ -1,7 +1,7 @@
 # recfirewall: a firewall your AI can manage
 
-Status: **design, 2026-12-26. Nothing is built.** Section 12 has the decisions;
-one is still the owner's. The nftables behaviour marked *(tried)* was tried on
+Status: **approved 2026-12-26, being written.** All decisions are made
+(section 12). The nftables behaviour marked *(tried)* was tried on
 2026-12-26 in a throwaway network namespace with nftables 1.1.5; nothing was
 tried on one of our systems.
 
@@ -424,7 +424,9 @@ On all three systems, in virtual machines, with a second machine on the network:
    stop working without firewalld.
 3. **Decided 2026-12-26: SSH stays open to everyone in the shipped file**, as
    today, on all three systems. The installer and the documents count on it.
-4. **Which release?** 1.3 came out on 2026-12-26 without it. *Proposal: the next one.*
+4. **Decided 2026-12-26: all of it goes into the next release** after 1.3: the
+   program, the MCP tools, the pages, the move from firewalld and the tests in
+   virtual machines.
 5. **Decided 2026-12-26: on a desktop with one root the same page is in the
    Updater**, so every desktop has it.
 6. **Decided 2026-12-26: the rules are locked against other programs**, by one
