@@ -1,7 +1,7 @@
 # recfirewall: a firewall your AI can manage
 
 Status: **design, 2026-12-26. Nothing is built.** Section 12 has the decisions;
-three are still the owner's. The nftables behaviour marked *(tried)* was tried on
+two are still the owner's. The nftables behaviour marked *(tried)* was tried on
 2026-12-26 in a throwaway network namespace with nftables 1.1.5; nothing was
 tried on one of our systems.
 
@@ -227,10 +227,15 @@ it**. In recweb this also says when the port is the one this page came in on.
 **Where it is.** Each system has it in one place: LevitateOS and AcornOS on the
 desktop, EmberOS, which has no desktop, in recweb. No other system has recweb.
 
-- *The desktop:* in the app that is now titled "Recab" (`tools/gui/recab`,
-  earlier "System"), as a third entry beside "A and B" and "Settings of both".
-  That app has a launcher only on computers with two roots; what a desktop with
-  one root gets is decision 5 in section 12.
+- *A desktop with two roots:* in the app that is now titled "Recab"
+  (`tools/gui/recab`, earlier "System"), as a third entry beside "A and B" and
+  "Settings of both".
+- *A desktop with one root:* the same page in the Updater (`tools/gui/updater`),
+  which such a computer has in place of Recab. The Updater is one page without a
+  list of pages today. It gets the list that Recab has, with two entries,
+  "Updates" and "Firewall", and still starts on "Updates".
+- *Both launchers* get `firewall` as a keyword, so that a search in the menu
+  finds the page's app.
 - *recweb:* a page of its own. The firewall part of its Network page, with zones
   and services, goes; the connections stay there.
 
@@ -339,7 +344,7 @@ Computers with 1.2 or 1.3 have firewalld, and some have ports opened in it.
 | `recipes/firewall.rhai` | recfirewall and `nftables` in place of firewalld, on all three systems; `plasma-firewall` and `firewalld-gui` go; the early rules go |
 | `tools/recmcp` | Three tools for one; `firewall.change` in the helper; the network part of `system` reads `recfirewall state`; `limits.rs`: firewalld's lines go |
 | `recipes/web-console.rhai`, `tools/recweb` | The firewalld service file goes; a Firewall page comes and the firewall part of the Network page goes; three operations in place of `network.port` and `network.service`; the Services page's warning about firewalld goes |
-| `tools/gui` | The Firewall page in Recab, built in `kit/` so that another app can show it |
+| `tools/gui` | The Firewall page, once, in `kit/`; Recab and the Updater both show it. The Updater gets a list of pages |
 | `tools/recfirewall/data` | A polkit policy: `state` and `check` keep the password for a few minutes, everything else asks each time |
 | `testing/install-tests` | `mcp.rs` and `recmcp_limits.rs` call `firewall-cmd` |
 | Documentation and website | The pages that name firewalld |
@@ -364,7 +369,7 @@ On all three systems, in virtual machines, with a second machine on the network:
 6. SSH is closed over SSH, and opened again over the same connection.
 7. Podman and libvirt: published ports work, a guest reaches the internet, and a
    stranger does not reach it.
-8. The page and `recfirewall state` say the same, on the desktop and in recweb,
+8. The page and `recfirewall state` say the same, in Recab, the Updater and recweb,
    after a change made by an AI, by the page and by hand in the file.
 9. An AI that has never seen recfirewall gets "make Jellyfin reachable from my
    television" right with only the three tools. This is the test of what it is for.
@@ -385,8 +390,5 @@ On all three systems, in virtual machines, with a second machine on the network:
    where the SSH server is not running. *Proposal: keep it as it is. The installer
    and the documents count on it.*
 4. **Which release?** *Proposal: not 1.3, which is built and tested. The one after it.*
-5. **Where is that page on a desktop with one root?** The app of decision 2 is
-   Recab, and a computer with one root has the Updater in its place. LevitateOS
-   and AcornOS have no recweb, so without an answer here a person has only the
-   command and the AI there. *Proposal: the same page in the Updater, so that
-   every desktop has it.*
+5. **Decided 2026-12-26: on a desktop with one root the same page is in the
+   Updater**, so every desktop has it.
