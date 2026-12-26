@@ -224,7 +224,8 @@ it**. In recweb this also says when the port is the one this page came in on.
 - *In recweb* reading uses administrator access when it is on, and a change needs
   it, as for everything else there.
 
-**Where it is.**
+**Where it is.** Each system has it in one place: LevitateOS and AcornOS on the
+desktop, EmberOS, which has no desktop, in recweb. No other system has recweb.
 
 - *The desktop:* in the app that is now titled "Recab" (`tools/gui/recab`,
   earlier "System"), as a third entry beside "A and B" and "Settings of both".
@@ -385,5 +386,7 @@ On all three systems, in virtual machines, with a second machine on the network:
    and the documents count on it.*
 4. **Which release?** *Proposal: not 1.3, which is built and tested. The one after it.*
 5. **Where is that page on a desktop with one root?** The app of decision 2 is
-   Recab, and a computer with one root has the Updater in its place. *Proposal:
-   the same page in the Updater, so that every desktop has it.*
+   Recab, and a computer with one root has the Updater in its place. LevitateOS
+   and AcornOS have no recweb, so without an answer here a person has only the
+   command and the AI there. *Proposal: the same page in the Updater, so that
+   every desktop has it.*
