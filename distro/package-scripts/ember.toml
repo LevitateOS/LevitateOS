@@ -58,10 +58,6 @@ done = "filesystems.rhai configure() enables dm-event.socket; restarting a runni
 scripts = "22e44fbfb484867b02a5f74e11f9713672fdc870c65c34446bc74b878f1751f2"
 missing = "only the /usr/lib/debug links for debug symbols are not made; the other links and folders are (rpm-effects.rhai)"
 
-[firewalld]
-scripts = "f99dd0f0d17e89f3666d85e5c8a91eda091f94e0b4059adf9a89e26368f5b0b1"
-done = "firewall.rhai configure() enables firewalld.service; the other script replaces a link of older versions"
-
 [glib2]
 scripts = "69db9cccb2ec8ff8d254714eaf3638a32b1016a0a13d4ef9e933224da27ecc59"
 done = "root-effects.rhai gio_modules() and gsettings_schemas(), after every system change"
@@ -112,7 +108,7 @@ done = "distro/builder/src/microcode.rs loads it before the kernel starts; loadi
 
 [nftables]
 scripts = "d71904c76e064a332d2bb9717a6dbd804ffa0025071b9e02d2d800806c63a84f"
-not_needed = "Rocky's presets leave nftables.service off; firewalld manages the firewall"
+not_needed = "Rocky's presets leave nftables.service off; recfirewall loads the rules"
 
 [openssh-clients]
 scripts = "115e1d09281426d3719c7822c1e34414cfc572c484e93f4528b0c8ce0a767c0a"

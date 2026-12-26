@@ -67,6 +67,8 @@ spice-vdagent, rtkit-daemon, colord, smartd, accounts-daemon, geoclue2 — upstr
 
 ### Explicit reject list (never)
 
+> 2026-12-26: the owner decided otherwise for firewalld. recfirewall replaces it, on top of upstream nftables; see [recfirewall.md](recfirewall.md).
+
 NetworkManager/wpa_supplicant, BlueZ, PipeWire/WirePlumber, Avahi, CUPS, firewalld/nftables, KWin/Plasma, LXQt/Openbox, SDDM, elogind/logind, either PID 1 (systemd/OpenRC), D-Bus itself, chronyd, UPower proper, polkit, udisks2, fwupd, bolt, auditd, sshd, eudev/agetty/busybox/musl, the accessibility stack (at-spi/orca/speech-dispatcher), and secret/file daemons (kwallet/gnome-keyring/gvfs): interfaces are huge or protocol-complex, blast radius is privileged/firmware/disk, or there is no advantage over mature upstream. Keep systemd-sysupdate **disabled** (it duplicates recab A/B) and never add a PackageKit backend (it duplicates recab/recipe). Anything overlapping A/B updates, package install, UKI/initramfs/ISO creation, partitioning, extraction, fstab, chroot, setup, or VM/SSH transport duplicates an existing rec\* tool and is rejected by construction.
 
 ### Gaps flagged (packaging decisions, not ports)

@@ -146,10 +146,6 @@ missing = "/usr/local/sbin (link to bin) and the /usr/lib/debug links are not ma
 scripts = "6edb31981faeabd84aa0e1b40ed7e460a80fb0b9e9758eca414e1c5f56559c22"
 not_needed = "only converts a folder layout of older versions"
 
-[firewalld]
-scripts = "82e19992926e74570885b2a95d863cc93a346af375c78078090cd432e281b0c4"
-done = "firewall.rhai configure() enables it and makes the firewalld.conf and polkit policy links (the standard choice)"
-
 [fontconfig]
 scripts = "f5b977d67c2716d8d69547b0767df02ff4c22f0f5dd29c936001015164d276c0"
 missing = "fonts.dtd is not added to /etc/xml/catalog (only XML checkers care). Font caches are done: root-effects.rhai fonts()"
@@ -268,7 +264,7 @@ done = "plasma.rhai configure() enables raid-check.timer; mdmonitor is started b
 
 [nftables-services]
 scripts = "89fb921c6e4bae41d7a524483562a2c5b3ed0728d9c57356dba08a66ecc423dc"
-not_needed = "Fedora's presets leave nftables.service off; firewalld manages the firewall"
+not_needed = "Fedora's presets leave nftables.service off; recfirewall loads the rules"
 
 [nmap-ncat]
 scripts = "0525fc03215e741195b5ec87025b61f1c0754579a69f7c99f4112a4b04c894cc"

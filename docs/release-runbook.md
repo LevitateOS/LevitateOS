@@ -45,6 +45,28 @@ a root shell open, and run `visudo -c` after the update: sudo is now sudo-rs,
 which skips rules of kinds it does not support." Link the list of those kinds, the
 docs page "Variants", part "sudo".
 
+Due in the notes of the first LevitateOS, EmberOS and AcornOS release that has
+recfirewall (delete this paragraph after the three):
+
+- New: "recfirewall replaces firewalld. One file, `/etc/recfirewall.toml`, says what may
+  reach this computer, from where and why; everything else is refused, as before. Your
+  agent sees, opens, closes and checks ports with the tools `firewall_state`,
+  `firewall_change` and `firewall_check`; you use the command `recfirewall` or the
+  Firewall page. SSH stays open to everyone when you turn it on. A small service holds the
+  rules, so that no other program can change or wipe them." On a desktop: "Plasma's
+  firewall page" (LevitateOS) or "firewall-config" (AcornOS) "is gone with firewalld."
+- Updating: "Ports and services you opened permanently in firewalld are taken over at the
+  first start of the new release, for the zone that is the default one. Look at `sudo
+  recfirewall state` after it: it lists what was not taken over, such as rich rules, other
+  zones and port forwards. If you reach this computer over SSH through one of those, open
+  SSH in the default zone before you update."
+- Updating: "If you had turned firewalld off, the new firewall is on after the update."
+- Updating, one root: "The new firewall starts with the restart that ends the update. Until
+  then firewalld goes on with its old rules; do not restart it by itself, because its files
+  are gone already."
+- Updating, two roots: "The older root still has firewalld, with its own old settings. Ports
+  you open or close in the new release are not opened or closed there."
+
 Time: minutes.
 
 ## 2. Base move only: the new branch **(base move)**

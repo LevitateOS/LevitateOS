@@ -220,7 +220,8 @@ type PrebuiltPin = (&'static str, &'static str, distro_builder::prebuilt::Family
 /// release; a pin behind the current tools/gui tree would silently ship older apps than the
 /// base-built ones. Publishing a new prebuilt and moving the pins is part of changing the apps
 /// (DSK2-01). The login screen (login-screen.rhai) and the XLibre display server (xlibre.rhai)
-/// are pinned the same way.
+/// are pinned the same way. So is recfirewall (firewall.rhai), one archive for every distro: its
+/// row names the tool where the others name a distro.
 pub const PREBUILT_PINS: &[PrebuiltPin] = &[
     (
         "rec-apps pins the current desktop-apps prebuilt keys",
@@ -240,9 +241,15 @@ pub const PREBUILT_PINS: &[PrebuiltPin] = &[
         distro_builder::prebuilt::Family::DisplayServer,
         &[("acorn", "display-server-acorn.tar.gz")],
     ),
+    (
+        "firewall pins the current recfirewall prebuilt key",
+        "recipes/firewall.rhai",
+        distro_builder::prebuilt::Family::Tools,
+        &[("recfirewall", "tools-recfirewall.tar.gz")],
+    ),
 ];
 
-/// `recipe` (a file under the repo root) must pin, per distro, the prebuilt release of
+/// `recipe` (a file under the repo root) must pin, per distro (or tool), the prebuilt release of
 /// `family` that the current tree keys to. The pin in each SOURCES url is
 /// `<family>-<key16>`, written before the distro's `asset` name.
 pub fn prebuilt_pins(
@@ -283,11 +290,14 @@ pub fn prebuilt_pins(
     if stale.is_empty() {
         return Ok(());
     }
-    let distros: Vec<&str> = assets.iter().map(|(distro, _)| *distro).collect();
+    let publish: Vec<String> = assets
+        .iter()
+        .map(|(part, _)| format!("`cargo xtask prebuilt publish {name} {part}`"))
+        .collect();
     bail!(
-        "{recipe} pins a stale {name} prebuilt ({}). Publish the current one (`cargo xtask prebuilt publish {name} <distro>` for {}) and move the SOURCES pins in {recipe} to the new keys",
+        "{recipe} pins a stale {name} prebuilt ({}). Publish the current one ({}) and move the SOURCES pins in {recipe} to the new keys",
         stale.join("; "),
-        distros.join(" and ")
+        publish.join(" and ")
     )
 }
 

@@ -468,6 +468,20 @@ pub fn groups(distro: &Distro, check: bool) -> Result<()> {
         }
     }
 
+    // Without a share of its own, a group gets no section for this OS in its pins, and Recipe
+    // would take the C library's section, which holds another OS's packages.
+    if upstream == distro_contract::PackageUpstream::Rocky {
+        for (name, set) in &assigned {
+            if set.is_empty() && present.values().any(|g| g.deps.iter().any(|d| d == name)) {
+                problems.push(format!(
+                    "{name}: none of its packages are left on {os_id}, and Recipe would install its [{libc} rpm] \
+                     section there, which is another system's. Name one in its PACKAGES.{os_id}, or take {name} out \
+                     of the deps of the groups that need nothing from it"
+                ));
+            }
+        }
+    }
+
     // A group whose closure holds another group's seed declares that group.
     for (g, set) in &own {
         let declared = transitive_deps(&present, g);
@@ -1512,7 +1526,7 @@ fn locked_on(path: &Path) -> Result<String> {
 
 /// The quoted strings of the literal list that starts at `opener`
 /// (`let deps = [` …), up to its closing `]`; comments skipped.
-fn literal_list(text: &str, opener: &str) -> Option<Vec<String>> {
+pub(super) fn literal_list(text: &str, opener: &str) -> Option<Vec<String>> {
     let start = text.find(opener)? + opener.len();
     let mut out = Vec::new();
     let mut rest = &text[start..];
