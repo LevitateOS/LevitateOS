@@ -160,6 +160,18 @@ def run(w, t):
         check("4000/tcp", "192.168.50.2", "not_listening")
         check("8100/tcp", "192.168.50.2", "not_listening", "IPv6 only")
 
+    with t.case("check, cause 1: it listens on every address, but of IPv6 only"):
+        # As a web server set to IPv6 only does: [::], and no IPv4.
+        w.serve("8101/tcp", "8101/udp", address="::")
+        for port in ("8101/tcp", "8101/udp"):
+            check(port, "192.168.50.2", "not_listening", "IPv6 only")
+            check(port, "fd00:50::2", "no_opening")
+        # And one on [::] that takes IPv4 too, as most do.
+        w.serve("8102/tcp", "8102/udp", address="::", only=0)
+        for port in ("8102/tcp", "8102/udp"):
+            check(port, "192.168.50.2", "no_opening")
+            check(port, "fd00:50::2", "no_opening")
+
     with t.case("check, cause 2: it listens for this computer only"):
         check("5432/tcp", "192.168.50.2", "this_computer_only")
 

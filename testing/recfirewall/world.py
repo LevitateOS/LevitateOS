@@ -69,7 +69,7 @@ class Servers:
         self.sockets = {}
         self.heard = []  # (proto, port, sender)
 
-    def start(self, proto, port, v4=True, v6=True, address=None):
+    def start(self, proto, port, v4=True, v6=True, address=None, only=1):
         kinds = []
         if address:
             kinds.append((family(address), address))
@@ -86,7 +86,7 @@ class Servers:
             s = socket.socket(fam, kind)
             s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             if fam == socket.AF_INET6:
-                s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+                s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, only)
             if proto == "udp":
                 # To answer from the address that was asked.
                 if fam == socket.AF_INET:

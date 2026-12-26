@@ -11,6 +11,7 @@ use toml_edit::{
 };
 
 use crate::answer::{Error, Kind, Step};
+use crate::hold::last_path;
 use crate::opening::{check_from, check_why, quoted, From, Opening, Port, FROM_VALUES};
 use crate::paths::paths;
 
@@ -46,6 +47,12 @@ impl Mistake {
             Some(line) => format!(
                 "Correct line {line} of {file}, then load it. The rules in force stay until then."
             ),
+            None if !fs::exists(&paths().config).unwrap_or(true) && fs::exists(last_path()).unwrap_or(false) => {
+                return vec![Step::command(
+                    format!("Put {file} back as it was when it last worked, and load it. The rules in force stay until then."),
+                    format!("sudo cp {} {file} && sudo recfirewall load", last_path().display()),
+                )]
+            }
             None => format!("Put {file} back, then load it. The rules in force stay until then."),
         };
         vec![Step::command(say, "sudo recfirewall load")]

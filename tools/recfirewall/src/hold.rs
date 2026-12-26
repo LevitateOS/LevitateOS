@@ -219,6 +219,10 @@ fn tell(report: &mut Report, mistake: &Mistake) {
 
 fn keep(worked: Option<String>) {
     let Some(text) = worked else { return };
+    // The settings of this start only are not what the next one goes back to.
+    if !crate::firewalld::own_settings() {
+        return;
+    }
     if fs::read(last_path()).is_ok_and(|old| old == text.as_bytes()) {
         return;
     }

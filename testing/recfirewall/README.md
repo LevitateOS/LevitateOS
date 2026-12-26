@@ -35,7 +35,9 @@ stdio). Each file in `groups/` runs in namespaces of its own.
 | `mcp` | The tools and One answer everywhere, through recmcp |
 | `who_may` | Who may (without root) |
 | `networks` | Networks come and go (interfaces that appear, are renamed and go) |
-| `takeover` | Taking over old settings |
+| `takeover` | Taking over old settings: once, later, again, and stopping firewalld with OpenRC |
+| `takeover_compare` | The same settings in firewalld's own engine and taken over, for some 60 of them: nothing opens that it refused, nobody loses SSH |
+| `takeover_made_up` | The same with settings made up by chance. `MADE_UP=300 MADE_UP_FROM=1000` tries others |
 | `side_by_side` | Side by side with firewalld, and Large |
 
 ## Side by side

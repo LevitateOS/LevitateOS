@@ -204,7 +204,8 @@ pub fn state() -> Answer {
     let look = look();
     let listeners = listeners();
     let others = look.rules.as_deref().map(other::tables);
-    let left = firewalld::left();
+    let mut left = firewalld::left();
+    let waiting = firewalld::waiting();
     let open: Vec<Shown> = look
         .openings
         .iter()
@@ -308,6 +309,10 @@ pub fn state() -> Answer {
             "Open what is still wanted of `left_from_firewalld`, then delete its line in {}.",
             firewalld::left_path().display()
         )));
+    }
+    if !waiting.is_empty() {
+        said.push(waiting.join(" "));
+        left.splice(0..0, waiting);
     }
     Answer {
         message: said.join(" "),

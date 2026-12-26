@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ffi::CStr;
 use std::fs;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::process::Command;
 use std::time::Duration;
 
@@ -22,6 +23,8 @@ pub struct Listener {
     pub port: Port,
     pub program: String,
     kernel: bool,
+    /// On `::`, and its program asked for no IPv4.
+    v6_only: bool,
 }
 
 impl Listener {
@@ -30,11 +33,10 @@ impl Listener {
     }
 
     /// Whether a packet to an address of this family reaches it. A socket on
-    /// `::` takes IPv4 too, unless its program asked otherwise, which /proc
-    /// does not tell.
+    /// `::` takes IPv4 too, unless its program asked otherwise.
     pub fn takes(&self, v4: bool) -> bool {
         match self.address {
-            IpAddr::V6(v6) if v6.is_unspecified() => true,
+            IpAddr::V6(v6) if v6.is_unspecified() => !(v4 && self.v6_only),
             address => address.to_canonical().is_ipv4() == v4,
         }
     }
@@ -88,6 +90,7 @@ pub fn listeners() -> Vec<Listener> {
             }
         }
     }
+    let v6_only = v6_only();
     let names = names(&found.iter().map(|(_, _, inode)| *inode).collect());
     let activated = if names.values().any(|(pid, _)| *pid == 1) {
         activated()
@@ -113,9 +116,120 @@ pub fn listeners() -> Vec<Listener> {
                 port,
                 program,
                 kernel: inode == 0,
+                v6_only: v6_only.contains(&(port, inode)),
             }
         })
         .collect()
+}
+
+/// The sockets that take IPv6 only, by port and inode. /proc does not tell;
+/// the kernel does over netlink, to everybody. When it cannot be asked, none.
+fn v6_only() -> HashSet<(Port, u64)> {
+    const SOCK_DIAG_BY_FAMILY: u16 = 20;
+    const INET_DIAG_SKV6ONLY: u16 = 11;
+    /// The header of a message, and the kernel's struct inet_diag_msg.
+    const HEADER: usize = 16;
+    const SOCKET: usize = 72;
+    let mut found = HashSet::new();
+    // SAFETY: a new descriptor, checked, and owned by nobody else.
+    let socket = unsafe {
+        let fd = libc::socket(
+            libc::AF_NETLINK,
+            libc::SOCK_RAW | libc::SOCK_CLOEXEC,
+            libc::NETLINK_SOCK_DIAG,
+        );
+        if fd < 0 {
+            return found;
+        }
+        OwnedFd::from_raw_fd(fd)
+    };
+    let limit = libc::timeval {
+        tv_sec: 5,
+        tv_usec: 0,
+    };
+    // SAFETY: the pointer and the length are those of `limit`.
+    unsafe {
+        libc::setsockopt(
+            socket.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_RCVTIMEO,
+            (&raw const limit).cast(),
+            size_of_val(&limit) as libc::socklen_t,
+        )
+    };
+    // The states of /proc: TCP that listens, UDP without a peer.
+    for (proto, number, state) in [
+        (Proto::Tcp, libc::IPPROTO_TCP, 0x0a),
+        (Proto::Udp, libc::IPPROTO_UDP, 0x07),
+    ] {
+        // struct inet_diag_req_v2: every IPv6 socket in this state.
+        let mut ask = ((HEADER + 56) as u32).to_ne_bytes().to_vec();
+        ask.extend(SOCK_DIAG_BY_FAMILY.to_ne_bytes());
+        ask.extend(((libc::NLM_F_REQUEST | libc::NLM_F_DUMP) as u16).to_ne_bytes());
+        ask.extend([0; 8]);
+        ask.extend([libc::AF_INET6 as u8, number as u8, 0, 0]);
+        ask.extend((1u32 << state).to_ne_bytes());
+        ask.extend([0; 48]);
+        // SAFETY: the pointer and the length are those of `ask`.
+        let sent = unsafe { libc::send(socket.as_raw_fd(), ask.as_ptr().cast(), ask.len(), 0) };
+        if sent < 0 {
+            continue;
+        }
+        let mut answer = vec![0u8; 1 << 16];
+        'more: loop {
+            // SAFETY: the pointer and the length are those of `answer`.
+            let got = unsafe {
+                libc::recv(
+                    socket.as_raw_fd(),
+                    answer.as_mut_ptr().cast(),
+                    answer.len(),
+                    0,
+                )
+            };
+            let Ok(got) = usize::try_from(got) else { break };
+            let mut rest = &answer[..got.min(answer.len())];
+            if rest.is_empty() {
+                break;
+            }
+            while rest.len() >= HEADER {
+                let length = u32::from_ne_bytes([rest[0], rest[1], rest[2], rest[3]]) as usize;
+                let kind = u16::from_ne_bytes([rest[4], rest[5]]);
+                if kind != SOCK_DIAG_BY_FAMILY || !(HEADER..=rest.len()).contains(&length) {
+                    // The end, or an error.
+                    break 'more;
+                }
+                let message = &rest[HEADER..length];
+                rest = &rest[length.next_multiple_of(4).min(rest.len())..];
+                if message.len() < SOCKET {
+                    continue;
+                }
+                let port = u16::from_be_bytes([message[4], message[5]]);
+                let inode =
+                    u32::from_ne_bytes([message[68], message[69], message[70], message[71]]);
+                let mut more = &message[SOCKET..];
+                while more.len() >= 4 {
+                    let length = usize::from(u16::from_ne_bytes([more[0], more[1]]));
+                    if !(4..=more.len()).contains(&length) {
+                        break;
+                    }
+                    if u16::from_ne_bytes([more[2], more[3]]) == INET_DIAG_SKV6ONLY
+                        && more.get(4).is_some_and(|only| *only != 0)
+                    {
+                        found.insert((
+                            Port {
+                                proto,
+                                first: port,
+                                last: port,
+                            },
+                            inode.into(),
+                        ));
+                    }
+                    more = &more[length.next_multiple_of(4).min(more.len())..];
+                }
+            }
+        }
+    }
+    found
 }
 
 /// An address as /proc writes it: 32 bit words in hexadecimal, each in the

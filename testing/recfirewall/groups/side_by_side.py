@@ -187,10 +187,9 @@ def run(w, t):
         engine(w, "load")
         theirs = who_gets_in(w)
         flush(w)
-        os.unlink(w.config)
-        for name in ("left-from-firewalld.txt", "last.toml"):
-            if os.path.exists(f"{WORK}/lib/{name}"):
-                os.unlink(f"{WORK}/lib/{name}")
+        for name in ("recfirewall.toml", "recfirewall.firewalld-taken-over", "lib/left-from-firewalld.txt", "lib/last.toml"):
+            if os.path.exists(f"{WORK}/{name}"):
+                os.unlink(f"{WORK}/{name}")
         w.start()
         # samba has a helper for an old protocol, which has no counterpart.
         left = w.door.state().get("left_from_firewalld", [])

@@ -110,7 +110,7 @@ choices (a missing `from`); `say` tells which.
 | `listening_but_closed` | The same, for programs without an opening. Left out: programs for this computer only, ports for answers (UDP ports of the random range), DHCP |
 | `other_rules` | Every table of another program. `program` is `null` when its name does not tell. `ports` are open past the file. `null`: not looked at |
 | `refused_lately` | The latest first. An entry goes an hour after its last refusal. At most 1,024 for each of IPv4 and IPv6. `null`: not looked at |
-| `left_from_firewalld` | *Optional.* A list of sentences: what was not taken over from firewalld |
+| `left_from_firewalld` | *Optional.* A list of sentences: what was not taken over from firewalld, where SSH is open to more than before, and why the move was not made yet |
 
 ### `change --json`
 
@@ -164,7 +164,7 @@ choices (a missing `from`); `say` tells which.
 
 | `cause` | |
 |---|---|
-| `not_listening` | No program listens on the port, or only over the other of IPv4 and IPv6 |
+| `not_listening` | No program listens on the port, or only over the other of IPv4 and IPv6: also a program on `::` that takes no IPv4 |
 | `this_computer_only` | It listens on `127.0.0.1` or `::1` only |
 | `no_opening` | No opening covers the port, or none covers this address. `next` has the change that would |
 | `other_rules` | The rules of another program refuse it |
@@ -227,7 +227,9 @@ for `file`, when a line is wrong. The order of the fields has no meaning.
 |---|---|
 | `/etc/recfirewall.toml` | What may come in. Everybody may read it |
 | `/var/lib/recfirewall/last.toml` | The last file that worked, for a start with a mistake in the file |
-| `/var/lib/recfirewall/left-from-firewalld.txt` | What was not taken over from firewalld, a line each. Delete a line when it is dealt with. The file, also when empty, says that the move is done: keep it |
+| `/etc/recfirewall.firewalld-taken-over` | firewalld's settings were taken over. Beside the file, because it belongs to these settings: keep it |
+| `/var/lib/recfirewall/left-from-firewalld.txt` | What was not taken over from firewalld, a line each. Delete a line when it is dealt with. An empty file says that there was no firewalld at the first start: keep it |
+| `/run/recfirewall/firewalld-waits.txt` | Why the move was not made at this start, if it still has to be |
 | `/run/recfirewall/service.json` | What the service says of its last load. Not a contract: ask `state` |
 | `/run/recfirewall/service.lock`, `change.lock` | Locked by the running service, and by a change under way |
 
@@ -265,7 +267,44 @@ exists.
   computer. From one bridge to another only when the container program rewrote the
   address. Any other bridge, such as `br0` with this computer's own network on it, is a
   network like every other: nobody there gets through this computer to another one. A
-  bridge for guests with a name of your own is not known as one.
+  bridge for guests with a name of your own is not known as one. With the kernel module
+  `br_netfilter` loaded (Docker loads it), traffic between two devices on such a bridge
+  also passes these rules and is refused; not tested.
+
+## Taking over from firewalld
+
+The first start that shows the computer's own settings turns firewalld's into
+openings. It never opens what firewalld refused, and nobody who could sign in over
+SSH is locked out. Where a rule cannot be said in the file, both cannot hold: then
+SSH stays open, everything else stays closed, and `state` says so.
+
+- **What counts.** Zones by interface, by address, by NetworkManager's `zone`, and the
+  default one; their targets; services, ports and protocols; rich rules and policies in
+  the order of their priorities; address sets. `firewalld-standard.conf` when
+  `firewalld.conf` is missing. firewalld's own files are gone by then, so
+  `src/firewalld/known.rs` has the ports of its services and what its zones let in.
+- **For some addresses only** becomes a list in `from`. An opening minus an address
+  becomes the list of all others, and `why` says "everyone but".
+- **Zones of networks.** An opening holds on every network. So a port opens only for
+  those who got in on all of them. The default zone counts as one, because a new network
+  would be in it, unless every interface there is has a zone for good. SSH opens for
+  everyone who got in on any of them.
+- **SSH** is port 22, or the ports in `/etc/ssh/sshd_config`.
+- **Listed, not taken over:** rules with a limit, a hardware address, a source port or an
+  address of this computer; ICMP rules, protocols other than tcp and udp, helpers,
+  masquerading and forwarded ports; the rules in `direct.xml`; zones and address sets
+  that nothing used; the order of two policies with the same priority, which depended on
+  firewalld's version. What such a rule may have refused stays closed, SSH apart.
+- **A file that firewalld could not read** made it run with its standard settings. Then
+  what we ship holds, SSH open.
+- **Not done yet.** When recab shows temporary or locked settings, or a file cannot be
+  read, nothing is taken over or marked as done, and the next start tries again.
+- **Settings put back to before the move** (`recab settings restore`): the mark in
+  `/etc` is gone with them, so the move is made again, and `state` lists what was open
+  until then. When only `/etc/recfirewall.toml` is gone, the last rules that worked hold,
+  and `state` has the command that puts it back.
+- **A firewalld that still runs** after the update is stopped when these rules are in
+  force: by the recipe with systemd, by `start_post` with OpenRC.
 
 ## Running it in a namespace
 
@@ -291,7 +330,7 @@ For real connections, give the namespace a `veth` pair to a second one. Add
 | `RECFIREWALL_CONFIG` | `/etc/recfirewall.toml` |
 | `RECFIREWALL_STATE_DIR` | `/var/lib/recfirewall` |
 | `RECFIREWALL_RUN_DIR` | `/run/recfirewall` |
-| `RECFIREWALL_FIREWALLD_ETC` | `/etc/firewalld`. NetworkManager's connections are looked for beside it, in `NetworkManager/system-connections` |
+| `RECFIREWALL_FIREWALLD_ETC` | `/etc/firewalld`. NetworkManager's connections are looked for beside it, in `NetworkManager/system-connections`, and the SSH server's ports in `ssh` |
 | `RECFIREWALL_FIREWALLD_USR` | `/usr/lib/firewalld` |
 | `RECFIREWALL_NFT` | The program `nft`, to see what happens when it is missing or fails |
 | `RECFIREWALL_START_SERVICE` | `systemctl start` or `rc-service start`: a program, without arguments, that starts `recfirewall hold` in the background and returns. Set it in a test that needs `change` to start the service, so that it never asks the init system outside. It starts with an empty environment, so it has to set these variables itself |

@@ -7,7 +7,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use serde::{Serialize, Serializer};
 use serde_json::{json, Value};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Proto {
     Tcp,
     Udp,
@@ -23,7 +23,7 @@ impl fmt::Display for Proto {
 }
 
 /// One port or a range of them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Port {
     pub proto: Proto,
     pub first: u16,
@@ -201,7 +201,7 @@ impl Block {
     }
 
     /// The first and the last address as numbers.
-    fn range(&self) -> (u128, u128) {
+    pub fn range(&self) -> (u128, u128) {
         let (address, bits) = match self.address {
             IpAddr::V4(v4) => (u128::from(u32::from(v4)), 32),
             IpAddr::V6(v6) => (u128::from(v6), 128),
@@ -399,7 +399,8 @@ fn shown(ranges: &[(u128, u128)], print: impl Fn(u128) -> String) -> Vec<String>
         .collect()
 }
 
-fn merge(mut ranges: Vec<(u128, u128)>) -> Vec<(u128, u128)> {
+/// The same numbers as ranges in order that neither overlap nor touch.
+pub fn merge(mut ranges: Vec<(u128, u128)>) -> Vec<(u128, u128)> {
     ranges.sort_unstable();
     let mut merged: Vec<(u128, u128)> = Vec::new();
     for (first, last) in ranges {
