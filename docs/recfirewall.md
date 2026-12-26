@@ -1,7 +1,7 @@
 # recfirewall: a firewall your AI can manage
 
 Status: **design, 2026-12-26. Nothing is built.** Section 12 has the decisions;
-three are still the owner's. The nftables behaviour marked *(tried)* was tried on
+two are still the owner's. The nftables behaviour marked *(tried)* was tried on
 2026-12-26 in a throwaway network namespace with nftables 1.1.5; nothing was
 tried on one of our systems.
 
@@ -30,13 +30,15 @@ desktop app use the same ones.
 | A refused connection leaves no trace (`LogDenied=off`) | "It does not work" cannot be told from "the firewall stopped it" |
 | Reading the open ports can need more rights than the account has | recmcp then answers that it does not know |
 
-firewalld is also a Python service that runs as root all the time.
+firewalld is also a Python service that runs as root all the time and takes orders
+over D-Bus.
 
 ## 3. The design in short
 
 - **One file**, `/etc/recfirewall.toml`, says what may come in, from where and why.
-- **One program**, `recfirewall`, turns it into nftables rules and ends. No
-  service keeps running.
+- **One program**, `recfirewall`, turns it into nftables rules.
+- **One small service** holds those rules, so that no other program can change or
+  wipe them. It sleeps, and nobody can connect to it (section 7, "The lock").
 - **Three operations**: `state`, `change`, `check`. recmcp offers them as three
   tools.
 - **No zones, and no running versus permanent.** What the file says is what
@@ -107,6 +109,7 @@ No arguments. It answers with everything at once:
 {
   "message": "3 openings. The active rules match the file. recweb listens on 9090/tcp and is closed to the network.",
   "active": "matches",
+  "locked": true,
   "open": [
     {"port": "22/tcp", "from": "anywhere", "why": "Sign in over SSH", "listening": null},
     {"port": "8096/tcp", "from": "private", "why": "Jellyfin for the television", "listening": "jellyfin"}
@@ -278,13 +281,36 @@ that it may not, and does not wait *(tried: 0.01 s)*.
 
 The memory of point 7 is a list the kernel keeps by itself, with a counter for
 each address and port *(tried)*. It holds 1,024 entries of IPv4 and of IPv6 for
-an hour, is never written to disk, and is gone after a restart. No program runs
-for it.
+an hour, is never written to disk, and is gone after a restart. The kernel does
+this; the service has no part in it.
 
 What firewalld also does and must not get lost: the check that an IPv6 packet
 comes from where it says (`IPv6_rpfilter=strict`), and the refusal of private IPv4
 addresses wrapped in IPv6 (6to4, `RFC3964_IPv4=yes`) *(tried)*. The second is the
 one rule that also holds for what this computer sends out, as today.
+
+### The lock
+
+The kernel lets one running program own a table. While it runs, nobody else can
+change, delete or wipe the table, root included *(tried: adding a rule and
+deleting the table fail, `nft flush ruleset` leaves it alone)*. So
+`recfirewall hold` runs as a service, on systemd and on OpenRC.
+
+- **It does one thing:** it loads the file when it starts and when it is told to
+  load again, and sleeps in between. It opens no port, no socket and no D-Bus
+  name, and takes no orders but "load again" and "stop".
+- **A change** writes the file, tells the service to load it, and waits until the
+  new rules are in force. If they do not load, the file goes back to what it was,
+  and the answer says why.
+- **When it stops, crashes or is updated,** the rules stay in force without the
+  lock *(tried)*. The init system starts it again. The new one takes the rules
+  over and replaces them in one step *(tried)*.
+- **When it does not run,** `firewall_state` says so: `"locked": false`, with the
+  command that starts it. A change starts it.
+- **Stopping it opens nothing.** Whoever wants everything open says so in the file.
+
+It protects against mistakes, not against root: root can stop the service and
+then change the rules.
 
 ## 8. Containers and virtual machines
 
@@ -308,7 +334,7 @@ tried with the real programs.
 
 ## 9. Starting, and when something is wrong
 
-- **At start** the rules are loaded once, before the network comes up: a unit
+- **At start** the service loads the rules before the network comes up: a unit
   before `network-pre.target` on systemd, a service before `net` on OpenRC. The
   early rules and their two helper units go.
 - **Each root starts its own firewall.** The unit is enabled in `/usr`, not in
@@ -377,9 +403,11 @@ On all three systems, in virtual machines, with a second machine on the network:
 6. SSH is closed over SSH, and opened again over the same connection.
 7. Podman and libvirt: published ports work, a guest reaches the internet, and a
    stranger does not reach it.
-8. The page and `recfirewall state` say the same, in Recab, the Updater and recweb,
+8. The lock: `nft flush ruleset` by root leaves the rules alone; the service is
+   killed, and the rules stay and are locked again.
+9. The page and `recfirewall state` say the same, in Recab, the Updater and recweb,
    after a change made by an AI, by the page and by hand in the file.
-9. An AI that has never seen recfirewall gets "make Jellyfin reachable from my
+10. An AI that has never seen recfirewall gets "make Jellyfin reachable from my
    television" right with only the three tools. This is the test of what it is for.
 
 ## 12. Decisions for the owner
@@ -400,14 +428,5 @@ On all three systems, in virtual machines, with a second machine on the network:
 4. **Which release?** *Proposal: not 1.3, which is built and tested. The one after it.*
 5. **Decided 2026-12-26: on a desktop with one root the same page is in the
    Updater**, so every desktop has it.
-6. **Are the rules locked against other programs?** firewalld locks them: nobody
-   else can change or wipe its rules. A program that starts with
-   `nft flush ruleset` would wipe ours, and everything would be open until the
-   next start or change. The kernel gives the lock only to a program that keeps
-   running. *(Tried: with a holder, adding a rule, deleting the table and
-   `nft flush ruleset` by others all fail or leave ours alone. When the holder
-   ends or is killed the rules stay, without the lock. A new holder can take them
-   over and replace them in one step.)* So this is one small service that sleeps,
-   listens to nobody, and loads the file again when it is told to. *Proposal: yes.
-   It changes "no service keeps running" in section 3, and it is what firewalld's
-   standard asks.*
+6. **Decided 2026-12-26: the rules are locked against other programs**, by one
+   small service that holds them (section 7, "The lock"). firewalld does the same.

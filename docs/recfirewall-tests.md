@@ -48,7 +48,7 @@ What firewalld does when nobody changed a setting (`config/firewalld.conf`):
 | `IPv6_rpfilter=strict`: an IPv6 packet has to come from where it says | Same |
 | `RFC3964_IPv4=yes`: private IPv4 addresses wrapped in IPv6 (6to4) are refused | Same. Was missing in the design |
 | `ReloadPolicy=DROP`: closed while the rules are replaced | Better: replaced in one step, so there is no "while" |
-| `NftablesTableOwner=yes`: no other program can change or wipe the rules | Missing. Decision 6 in the design |
+| `NftablesTableOwner=yes`: no other program can change or wipe the rules | Same: a small service holds them |
 | `StrictForwardPorts=no`: ports that containers publish are open | Same |
 | `LogDenied=off`: what was refused is not kept | Better: the last hour is kept and `firewall_check` uses it |
 
@@ -64,7 +64,7 @@ Names are files in firewalld's `src/tests`.
 | **`nft` is missing or fails** | `state` says `missing` or `unknown` and why; it never says that all is well | `integration/failsafe`, `integration/failsafe_missing_iptables` |
 | **The fixed protections** | A false IPv6 sender is dropped. 6to4 with a private address is refused. The ICMP that networks need comes in. Traffic through this computer follows section 8 of the design | `features/rpfilter` (strict), `features/rfc3964_ipv4` |
 | **Replacing the rules** | Under constant connection attempts, not one gets in that should not, and no allowed connection breaks. Nothing double or left behind after many changes and restarts | `features/reloadpolicy`, `regression/gh1129`, `regression/gh330`, `regression/rhbz2222044` |
-| **Other programs' rules** | Ours never changes or wipes a table of somebody else. With decision 6: nobody changes or wipes ours | `features/iptables_no_flush_on_shutdown`, `features/nftables_table_owner` |
+| **Other programs' rules** | Ours never changes or wipes a table of somebody else. Nobody changes or wipes ours while the service runs. When it is killed the rules stay, and the lock is back once it runs again | `features/iptables_no_flush_on_shutdown`, `features/nftables_table_owner` |
 | **What was refused** | Each refused address and port is in the list with the right count, over IPv4 and IPv6, and gone after an hour. 1,025 different ones do no harm | `features/set_log_denied`, `features/nftables_counters`, `regression/rhbz1514043` |
 | **Large** | 1,000 openings, and one opening with 10,000 addresses: loading, `state` and `change` in at most the time firewalld needs, measured side by side | `regression/gh1399`, `regression/ipset_scale`, `regression/gh881`, `regression/rhbz1871298` |
 | **The tools** | Every answer fits the form the tool promises. Missing and wrong arguments give an error with `kind` and `next`. Each argument works through MCP | `dbus/dbus`, `dbus/service`, `dbus/zone_*`, `python/firewalld_misc`, `python/firewalld_config`, `python/python` |
