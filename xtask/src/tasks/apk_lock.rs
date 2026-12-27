@@ -10,9 +10,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::base::{Layer, cache_dir, curl, read_locked, rel, sha256_file};
+use super::base::{Layer, cache_dir, curl, partial_in, read_locked, rel, sha256_file};
 use super::package_scripts::{self, Package};
 use crate::cli::Distro;
+use crate::util::parallel;
 use distro_contract::profile::PackageBackend;
 
 pub(super) const MIRROR: &str = "https://dl-cdn.alpinelinux.org/alpine";
@@ -301,16 +302,18 @@ pub fn lock(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, che
 
         let cache = cache_dir(root, distro_contract::PackageUpstream::Alpine, release);
         fs::create_dir_all(&cache)?;
-        let mut downloads = Vec::new();
-        for url in std::iter::once(&tools_url).chain(rows.iter().map(|r| &r.2)) {
+        let urls: Vec<&String> = std::iter::once(&tools_url).chain(rows.iter().map(|r| &r.2)).collect();
+        let downloads = parallel::map(&urls, |url| -> Result<(String, String, PathBuf)> {
             let file = cache.join(url.rsplit('/').next().unwrap_or(url));
             if !file.is_file() {
-                let partial = file.with_extension("part");
-                curl(url, &partial)?;
-                fs::rename(&partial, &file)?;
+                let partial = partial_in(&cache)?;
+                curl(url, partial.path())?;
+                partial.persist(&file)?;
             }
-            downloads.push((url.clone(), sha256_file(&file)?, file));
-        }
+            Ok((url.to_string(), sha256_file(&file)?, file))
+        })
+        .into_iter()
+        .collect::<Result<Vec<_>>>()?;
 
         let key = bundle.path(&base.signing_key);
         let keys_dir = key.parent().context("signing key has no directory")?.canonicalize()?;
@@ -396,12 +399,18 @@ pub(super) fn verify(keys_dir: &Path, tmp: &Path, mirror: &str, downloads: &[(St
         bail!("{} holds no sbin/apk.static", tools.display());
     }
     let apk = tmp.join("sbin/apk.static");
-    let mut verify = Command::new(&apk);
-    verify.arg("--keys-dir").arg(keys_dir).arg("verify");
-    verify.args(downloads.iter().map(|d| &d.2));
-    let out = verify.output().context("running apk.static")?;
-    if !out.status.success() {
-        bail!("APK signature check failed:\n{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    let parts: Vec<_> = downloads.chunks(32).collect();
+    let checks = parallel::map(&parts, |downloads| {
+        let mut verify = Command::new(&apk);
+        verify.arg("--keys-dir").arg(keys_dir).arg("verify");
+        verify.args(downloads.iter().map(|d| &d.2));
+        verify.output().context("running apk.static")
+    });
+    for check in checks {
+        let out = check?;
+        if !out.status.success() {
+            bail!("APK signature check failed:\n{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        }
     }
     let root = tmp.join("root");
     fs::create_dir_all(root.join("lib/apk/db"))?;

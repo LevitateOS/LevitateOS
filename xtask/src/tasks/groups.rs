@@ -56,8 +56,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::base::{self, Layer, curl, pinned_url, rel, sha256_file};
+use super::base::{self, Layer, pinned_url, rel};
 use crate::cli::Distro;
+use crate::util::parallel;
 use distro_contract::profile::PackageBackend;
 
 /// The group that owns what more than one group needs.
@@ -879,22 +880,7 @@ impl Universe {
 /// Each row's file in the lock command's cache, downloaded there when it is
 /// missing, and checked against the lock's SHA-256.
 fn cached_files(cache: &Path, rows: &[Row]) -> Result<Vec<PathBuf>> {
-    fs::create_dir_all(cache)?;
-    let mut files = Vec::new();
-    for row in rows {
-        let file = cache.join(row.file_name());
-        if !file.is_file() || sha256_file(&file)? != row.sha256 {
-            let partial = file.with_extension("part");
-            curl(&row.url, &partial)?;
-            if sha256_file(&partial)? != row.sha256 {
-                let _ = fs::remove_file(&partial);
-                bail!("{} does not match the SHA-256 its lock names", row.url);
-            }
-            fs::rename(&partial, &file)?;
-        }
-        files.push(file);
-    }
-    Ok(files)
+    parallel::map(rows, |row| base::fetch_verified(cache, &row.url, &row.sha256)).into_iter().collect()
 }
 
 /// name -> (bytes, licence, keeps its var/ as seeds)
@@ -1210,45 +1196,16 @@ struct RepoBuilds {
 /// `out`. `base lock` reads the same metadata for x86_64/noarch only and
 /// without sizes or licences, which is why this reads it again.
 fn read_repo(repo: &str, out: &mut RepoBuilds) -> Result<()> {
-    let tmp = tempfile::tempdir()?;
-    let repomd_path = tmp.path().join("repomd.xml");
-    curl(&format!("{repo}repodata/repomd.xml"), &repomd_path)?;
-    let repomd = fs::read_to_string(&repomd_path)?;
-    let section = repomd
-        .split("<data ")
-        .find(|s| s.starts_with("type=\"primary\""))
-        .context("repomd.xml lists no primary index")?;
-    let after = |text: &str, open: &str, close: char| -> Option<String> {
-        let start = text.find(open)? + open.len();
-        Some(text[start..].split(close).next()?.to_string())
-    };
-    let href = after(section, "<location href=\"", '"').context("primary index has no location")?;
-    let sha = after(section, "<checksum type=\"sha256\">", '<')
-        .context("primary index has no sha256 checksum")?;
-    let index = tmp.path().join("primary");
-    curl(&format!("{repo}{href}"), &index)?;
-    if sha256_file(&index)? != sha {
-        bail!("{repo}{href} does not match the checksum in repomd.xml");
-    }
-    let decompress = match href.rsplit('.').next() {
-        Some("zst") => "zstd",
-        Some("gz") => "gzip",
-        Some("xz") => "xz",
-        other => bail!("unexpected primary index compression {other:?}"),
-    };
-    let mut child = Command::new(decompress)
-        .arg("-dc")
-        .arg(&index)
-        .stdout(std::process::Stdio::piped())
-        .spawn()
-        .with_context(|| format!("running {decompress}"))?;
-    parse_repo(
-        std::io::BufReader::new(child.stdout.take().unwrap()),
-        repo,
-        out,
-    )?;
-    if !child.wait()?.success() {
-        bail!("decompressing {href} failed");
+    let parts = base::read_primary(repo, |part| {
+        let mut builds = RepoBuilds::default();
+        parse_repo(part, repo, &mut builds)?;
+        Ok(builds)
+    })?;
+    for part in parts {
+        out.native.extend(part.native);
+        for (name, builds) in part.i686 {
+            out.i686.entry(name).or_default().extend(builds);
+        }
     }
     Ok(())
 }
@@ -1388,15 +1345,22 @@ fn parse_repo(reader: impl std::io::BufRead, repo: &str, out: &mut RepoBuilds) -
 fn apk_universe(rows: &[Row], files: &[PathBuf]) -> Result<(Universe, Meta)> {
     let mut pkgs = Vec::new();
     let mut meta = Meta::new();
-    for (row, file) in rows.iter().zip(files) {
+    let tar = |args: &[&str], file: &Path| -> Result<String> {
         let out = Command::new("tar")
-            .arg("-xzOf")
+            .args(args)
             .arg(file)
-            .arg(".PKGINFO")
             .stderr(std::process::Stdio::null())
             .output()
             .context("running tar")?;
-        let info = String::from_utf8_lossy(&out.stdout);
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    // Each package's .PKGINFO, near its start, and the names of all its files.
+    let read = parallel::map(files, |file| -> Result<(String, String)> {
+        let info = tar(&["--occurrence=1", "--extract", "-zO", ".PKGINFO", "-f"], file)?;
+        Ok((info, tar(&["-tzf"], file)?))
+    });
+    for ((row, file), read) in rows.iter().zip(files).zip(read) {
+        let (info, names) = read?;
         if !info.contains("pkgname = ") {
             bail!("{} holds no .PKGINFO", file.display());
         }
@@ -1431,15 +1395,7 @@ fn apk_universe(rows: &[Row], files: &[PathBuf]) -> Result<(Universe, Meta)> {
                 row.nv
             );
         }
-        let list = Command::new("tar")
-            .arg("-tzf")
-            .arg(file)
-            .stderr(std::process::Stdio::null())
-            .output()
-            .context("running tar")?;
-        let var = String::from_utf8_lossy(&list.stdout)
-            .lines()
-            .any(|l| l.starts_with("var/"));
+        let var = names.lines().any(|l| l.starts_with("var/"));
         meta.insert(row.name.clone(), (fs::metadata(file)?.len(), license, var));
         pkgs.push(p);
     }
