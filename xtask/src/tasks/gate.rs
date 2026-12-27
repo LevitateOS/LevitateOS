@@ -1649,6 +1649,11 @@ fn recipe_e2e(root: &Path, step: &RecipeStep, log: &Path) -> Result<()> {
         worker.display(),
         build_log.display()
     );
+    // The suite runs this checkout's builder (RECIPE_TEST_BUILDER) and the key
+    // below names its content. Build it first, exactly as the products' step
+    // does: a builder left by an older commit would be tested in its place, and
+    // the pass would be keyed to a file that step replaces.
+    crate::util::repo::cargo_bin(root, "distro-builder", "distro-builder")?;
     // Cache the suite's pass by content, not by wall time: the expensive part
     // is running the three suites (about 10 minutes); rebuilding unchanged
     // test binaries is quick. Every input that can change the outcome is in
