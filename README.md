@@ -204,9 +204,8 @@ Work since 1.0 is in source and not in a release:
 None of that has run on a booted image yet, and 1.1 is not published. A
 LevitateOS 1.0 system is behind on Fedora and Firefox fixes, because Firefox's
 own updater is off and the browser and the base change only with a signed
-release. [`docs/production-readiness-audit-levitateos-2026-12-09.md`](docs/production-readiness-audit-levitateos-2026-12-09.md)
-records what is still open, and [`docs/release-readiness.md`](docs/release-readiness.md)
-gives the release procedure.
+release. [`docs/release-readiness.md`](docs/release-readiness.md) gives the
+release procedure.
 
 Not there yet:
 

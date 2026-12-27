@@ -633,8 +633,7 @@ record in this superproject, outside Ginux contributions.
 The user's 2026-11-06 request to commit and push everything for a computer migration
 authorizes origin backups of current development state and recovery artifacts.
 It does not resume the paused implementation goal, approve any Ginux PR, change
-readiness claims or authorize upstream maintainer messages. See
-[the migration recovery record](development-migration/2026-11-06/README.md).
+readiness claims or authorize upstream maintainer messages.
 Earlier no-push instructions continue to govern contribution delivery after this
 specific migration backup.
 

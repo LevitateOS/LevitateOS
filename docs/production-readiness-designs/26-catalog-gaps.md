@@ -414,7 +414,7 @@ When B1-B6 ship, the sentence changes to name `nvidia-driver`.
   - `15-mutable-updates-and-updater`: reaching mutable 1.0 systems;
   - `21-testing-and-ci`: new scenarios, hardware checklist, e2e on push.
 - **Touches:** `07-recipe-catalog-trust` (index contents change; correction to its line 19) and `08-standalone-recipe-distribution` (Recipe release carries D).
-- **Unblocks:** daily-driver item 18 (`production-readiness-audit.md:675`, REC-21/REC-26); REC-27's hardware run of Steam on NVIDIA.
+- **Unblocks:** daily-driver item 18 (REC-21/REC-26); REC-27's hardware run of Steam on NVIDIA.
 - **Size:**
   - REC-32: S;
   - REC-36: S;

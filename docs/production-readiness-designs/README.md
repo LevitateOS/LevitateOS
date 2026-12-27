@@ -1,6 +1,6 @@
 # Production readiness designs
 
-This folder holds design notes only. Nothing in it is built. Nothing was booted, run or committed for it. The notes are dated 2026-12-07. They answer the production readiness audit, [../production-readiness-audit.md](../production-readiness-audit.md), which lists 173 findings. There is one note per topic, 27 in all. Each note reads the code as it is today and cites file and line. An independent Opus reviewer checked each design against the code. Then the designer revised the note. Every note now ends with a "Review response" section. Its "Owner decisions" section was updated in the same pass.
+This folder holds design notes only. Nothing in it is built. Nothing was booted, run or committed for it. The notes are dated 2026-12-07. They answer the production readiness audit of that date, which lists 173 findings. There is one note per topic, 27 in all. Each note reads the code as it is today and cites file and line. An independent Opus reviewer checked each design against the code. Then the designer revised the note. Every note now ends with a "Review response" section. Its "Owner decisions" section was updated in the same pass.
 
 **All decisions are taken.** On 2026-12-07 the owner accepted every recommended answer, X1 route (a) included. The two conflicts are settled below. The owner's stage-0 steps were all done before 2026-12-07.
 
