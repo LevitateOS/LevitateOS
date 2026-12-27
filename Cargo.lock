@@ -3146,7 +3146,7 @@ dependencies = [
 
 [[package]]
 name = "recmcp"
-version = "0.5.1"
+version = "0.5.3"
 dependencies = [
  "anyhow",
  "clap",
@@ -3193,7 +3193,7 @@ dependencies = [
 
 [[package]]
 name = "recstrap"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "anyhow",
  "clap",
