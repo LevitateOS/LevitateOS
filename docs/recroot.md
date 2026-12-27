@@ -268,7 +268,7 @@ All 2,483 packages of the three systems were searched for the word on 2026-12-27
 | System | Who else uses it | Then |
 |---|---|---|
 | **EmberOS** | Nobody. It has neither polkit nor `pkexec` | recroot serves recmcp and recweb |
-| **LevitateOS** | KDE's Info Center, for one page about the memory (`dmidecode`); the crash window's debug script, which calls `dnf` and cannot work here | `pkexec` can go from the image. The memory page then stays empty |
+| **LevitateOS** | KDE's Info Center, for one page about the memory (`dmidecode`); the crash window's debug script, which calls `dnf` and cannot work here | **`pkexec` goes from the image** together with the arrival of recroot (the owner, 2026-12-27). The memory page then stays empty |
 | **AcornOS** | LXQt's screen brightness and its time settings, the file manager's `admin:` places, and the Resources app | `pkexec` stays, or brightness breaks. Our apps no longer use it |
 
 `systemd` on EmberOS and `glib` name it too, in a debug helper and in a list of
@@ -354,12 +354,13 @@ Each is small, and a no changes the design:
 
 ## 12. Decisions for the owner
 
-1. **Does `pkexec` leave LevitateOS?** Advice: yes. The price is one page in KDE's
-   Info Center.
-2. **May an AI without a level have the password window open?** It would ask for one change, and the
+1. **`pkexec` leaves LevitateOS: decided, yes** (the owner, 2026-12-27). It goes in the OS
+   version that brings recroot, not before: until then our apps need it. The price is
+   KDE's page with memory details, which stays empty.
+2. **Open: may an AI without a level have the password window open?** It would ask for one change, and the
    window would say which. Advice: not at first. A person who gets many such windows
    stops reading them, and `sudo recroot allow` exists.
-3. **The name.** `recroot` is a proposal.
+3. **Open: the name.** `recroot` is a proposal.
 
 Not open, because it was decided before: the two levels and their 8 hours, what only a person does, a
 marked AI counts as `change`, no unit tests, and its own public repository.
@@ -372,7 +373,7 @@ marked AI counts as `change`, no unit tests, and its own public repository.
 | `tools/recmcp` | Asks recroot; `rights` comes; its helper stays only for older systems |
 | `tools/recweb` | `recroot relay` in place of its own root helper |
 | `tools/gui` | One client in `kit/`, used by the four apps and the Firewall page; the polkit files of the apps go, recroot brings one |
-| `distro/builder` | The service in the base of all three systems; `pkexec` out of LevitateOS, if decision 1 is yes |
+| `distro/builder` | The service in the base of all three systems; `pkexec` out of LevitateOS (decision 1) |
 | `testing/recroot`, `testing/install-tests` | The tests of section 10 |
 | Documentation | The pages that name `sudo recmcp allow` |
 
