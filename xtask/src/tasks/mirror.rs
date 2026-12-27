@@ -598,13 +598,27 @@ pub fn fetch(args: FetchArgs) -> Result<()> {
 
 /// The closing line of `base lock`, `base groups` and `base kernel-deps`:
 /// how many pinned files the mirror lacks. Prints, never fails.
+///
+/// Nothing is ever deleted from the mirror, so a file seen there is written down in
+/// `.artifacts/mirror-seen` and not asked for after the next relock (asking for all 3,100
+/// took half a minute or more). `mirror check`, `mirror sync` and the release gate ask for every file.
 pub fn after_relock() {
-    let result = crate::util::repo::repo_root()
-        .and_then(|root| collect(&root))
-        .and_then(|files| missing(BASE, &files).map(|lacking| (files.len(), lacking.len())));
+    let result = crate::util::repo::repo_root().and_then(|root| {
+        let seen_file = root.join(".artifacts/mirror-seen");
+        let seen_text = fs::read_to_string(&seen_file).unwrap_or_default();
+        let seen: BTreeSet<&str> = seen_text.lines().collect();
+        let mut files = collect(&root)?;
+        let known: String = files.keys().filter(|hex| seen.contains(hex.as_str())).map(|hex| format!("{hex}\n")).collect();
+        files.retain(|hex, _| !seen.contains(hex.as_str()));
+        let lacking = missing(BASE, &files)?;
+        let found: String = files.keys().filter(|hex| !lacking.contains(hex)).map(|hex| format!("{hex}\n")).collect();
+        // Only a memory: without it the next relock asks again.
+        let _ = fs::write(&seen_file, format!("{known}{found}"));
+        Ok(lacking.len())
+    });
     match result {
-        Ok((_, 0)) => println!("every pinned file is in the mirror"),
-        Ok((_, lacking)) => {
+        Ok(0) => println!("every pinned file is in the mirror"),
+        Ok(lacking) => {
             println!("{lacking} new files are not in the mirror yet; run cargo xtask mirror sync")
         }
         Err(error) => println!("the mirror could not be checked ({error:#}); run cargo xtask mirror check"),
