@@ -1,13 +1,13 @@
-//! `queue`: run any command in a turn (`util::turn`), so jobs that are not xtask commands
+//! `queue`: run any command in a turn ([`turn`]), so jobs that are not xtask commands
 //! wait with the others; without a command, say who has the turn.
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::Command;
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::util::turn;
+use crate::turn;
 
 /// How long a command over its `--limit` has between SIGTERM and SIGKILL.
 const GRACE: Duration = Duration::from_secs(10);
@@ -24,9 +24,7 @@ extern "C" fn on_signal(signal: libc::c_int) {
 pub fn run(limit: Option<Duration>, command: &[String]) -> Result<()> {
     let Some((program, args)) = command.split_first() else {
         if limit.is_some() {
-            return Err(crate::util::exit::usage(
-                "--limit needs a command: cargo xtask queue --limit MINUTES -- COMMAND ARG...",
-            ));
+            bail!("--limit needs a command: --limit MINUTES -- COMMAND ARG...");
         }
         println!("{}", turn::status()?);
         return Ok(());
@@ -105,4 +103,13 @@ pub fn run(limit: Option<Duration>, command: &[String]) -> Result<()> {
             .code()
             .unwrap_or_else(|| 128 + status.signal().unwrap_or(0)),
     );
+}
+
+/// A `--limit` value.
+pub fn parse_minutes(text: &str) -> Result<Duration, String> {
+    text.parse::<f64>()
+        .ok()
+        .filter(|minutes| *minutes > 0.0)
+        .and_then(|minutes| Duration::try_from_secs_f64(minutes * 60.0).ok())
+        .ok_or_else(|| format!("'{text}' is not a number of minutes above 0"))
 }

@@ -15,6 +15,7 @@ anyhow = { workspace = true }
 clap = { workspace = true }
 distro-contract = { path = "../distro/contract" }
 distro-builder = { path = "../distro/builder" }
+levitate-queue = { path = "queue" }
 install-split-pane = { path = "../distro/builder/install-split-pane" }
 recinit = { path = "../tools/recinit" }
 which = { workspace = true }

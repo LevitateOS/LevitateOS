@@ -71,7 +71,10 @@ pub fn run(cli: crate::cli::Cli) -> Result<()> {
             crate::tasks::tui::run(app, line)
         }
         Cmd::Inspect(args) => crate::tasks::tui::inspect::run(args),
-        Cmd::Queue { limit, command } => crate::tasks::queue::run(limit, &command),
+        Cmd::Queue { limit: Some(_), command } if command.is_empty() => {
+            Err(crate::util::exit::usage("--limit needs a command: cargo xtask queue --limit MINUTES -- COMMAND ARG..."))
+        }
+        Cmd::Queue { limit, command } => levitate_queue::queue::run(limit, &command),
     }
 }
 

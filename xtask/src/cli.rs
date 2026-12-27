@@ -355,6 +355,8 @@ pub enum Cmd {
     /// `prebuilt build|get|publish|publish-runtime`, `test`, `gate run` and `release recipe`
     /// wait for their turn by themselves. `queue` puts any other command in the same line.
     /// The exit status is the command's. XTASK_NO_QUEUE=1 starts without waiting.
+    /// `cargo queue` is the same command from a small program of its own, which does not
+    /// compile the builder and every tool first.
     ///
     /// Examples:
     ///   cargo xtask queue
@@ -364,20 +366,12 @@ pub enum Cmd {
     Queue {
         /// End the command (SIGTERM to its process group, SIGKILL 10 s later, exit 124)
         /// this many minutes after its turn came.
-        #[arg(long, value_name = "MINUTES", value_parser = parse_minutes)]
+        #[arg(long, value_name = "MINUTES", value_parser = levitate_queue::queue::parse_minutes)]
         limit: Option<std::time::Duration>,
         /// The command and its arguments, after `--`.
         #[arg(last = true, value_name = "COMMAND")]
         command: Vec<String>,
     },
-}
-
-fn parse_minutes(text: &str) -> Result<std::time::Duration, String> {
-    text.parse::<f64>()
-        .ok()
-        .filter(|minutes| *minutes > 0.0)
-        .and_then(|minutes| std::time::Duration::try_from_secs_f64(minutes * 60.0).ok())
-        .ok_or_else(|| format!("'{text}' is not a number of minutes above 0"))
 }
 
 #[derive(Subcommand)]

@@ -2161,6 +2161,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
+name = "levitate-queue"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "libc",
+ "serde_json",
+]
+
+[[package]]
 name = "levitate-recipe"
 version = "0.5.0"
 dependencies = [
@@ -2204,6 +2213,7 @@ dependencies = [
  "flate2",
  "install-split-pane",
  "install-tests",
+ "levitate-queue",
  "libc",
  "md-5",
  "portable-pty",

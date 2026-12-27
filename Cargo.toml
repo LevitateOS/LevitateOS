@@ -6,6 +6,7 @@ members = [
     "distro/builder",
     "distro/builder/install-split-pane",
     "xtask",
+    "xtask/queue",
     "tools/recipe",
     "tools/recinit",
     "tools/recstrap",
