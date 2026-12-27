@@ -17,6 +17,7 @@
 //! an old release's ISO and boot part once the channel names a newer one.
 
 mod app_update;
+mod group_update;
 mod keys;
 mod publish;
 mod remote;
@@ -79,8 +80,10 @@ pub const USAGE: &str = "usage:
   cargo xtask release app-update DISTRO firefox [--package URL] [--notes URL] [--recipe-from-tree]
         [SIGNING] [--token FILE] [--dry-run] [--prepare DIR | --signatures DIR]
   cargo xtask release app-update DISTRO recab|recab-gui|updater-gui|recagent|recboot|recipe|recmcp|recupdate [--from-serial N]
-        [--works-with-release-ginux] [--notes URL] [SIGNING] [--token FILE] [--dry-run]
+        [--works-with-release-ginux] [--leave-out SOURCE[,SOURCE]] [--notes URL] [SIGNING] [--token FILE] [--dry-run]
         [--prepare DIR | --signatures DIR]
+  cargo xtask release app-update DISTRO rec-apps|web-console|login-screen|firewall [--from-serial N]
+        [--notes URL] [SIGNING] [--token FILE] [--dry-run] [--prepare DIR | --signatures DIR]
   cargo xtask release status [OS|all]
   cargo xtask release resign TAG [SIGNING] [--token FILE] [--replace NAME [--bridge]]
         [--prepare DIR | --signatures DIR]
@@ -174,10 +177,18 @@ verify, mirror (uploads the package to LevitateOS/mirror when it lacks it, with 
 login), channel and read back. --notes URL is the advisory. --dry-run stops before sign and prints
 what would be published. A bad update is replaced by a newer one; there is no way to take one
 back. With the name of a rec* tool it publishes that tool alone: the archive LevitateOS/prebuilt has
-for this tree's source, when its version is higher than what systems have. It brings the programs
-only, so it is refused when the files beside them changed since the release: that needs a system
-release. --works-with-release-ginux: Recipe was tried with the release's Ginux. --from-serial N offers it to systems
-still on the releases from N on too. status prints each channel's serial,
+for this tree's source, when its version is higher than what systems have. It brings the programs, and
+the tool's own files under /usr that changed since the release (a service file, a menu entry, an
+icon). It is refused, with the case named, when it needs a system release: a changed file under
+/etc, a new service, another runtime or other libraries. --leave-out SOURCE: the program works on
+the release without this change, which then waits for the system release.
+--works-with-release-ginux: Recipe was tried with the release's Ginux. --from-serial N offers it to
+systems still on the releases from N on too. rec-apps (Recipe and Recdirstat), web-console (recweb),
+login-screen (reclogin) and firewall (recfirewall) are groups: the update is this tree's recipe of
+the group with that archive and the release's distribution packages, for systems that have the
+group. Recipe makes the release's tree and the new one, and a difference in /etc, in what starts
+with the computer or in the accounts refuses it. These, and a tool that brings more than its programs, go
+into the list `more`, which a recupdate before 0.4.0 does not read. status prints each channel's serial,
 signer, app updates, issued, expires and days left (exit 1 below 10 days), and the bridge URL for 1.0 systems
 once a cut-off is set in distro/keys/release/README.md.
 resign adds one signature line to a published release's release.json.sig (the bytes of release.json

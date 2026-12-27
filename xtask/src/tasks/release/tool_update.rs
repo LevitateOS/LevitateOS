@@ -4,21 +4,23 @@
 //!
 //! The program is the archive published in `LevitateOS/prebuilt` for exactly this tree's source.
 //! Systems never look there for something newer: the signed recipe names the one archive, with its
-//! SHA-256. An update brings the tool's programs only (and an app's polkit policy). When the
-//! files a system has beside them (services, settings, launchers, Recipe's runtime, the Qt an app
-//! is built for) changed since a release it is for, it is refused: they come with a system release.
+//! SHA-256. An update brings the tool's programs (and an app's polkit policy), and those of its
+//! other files under /usr that changed since a release it is for: a service file, a menu entry, an
+//! icon. A file under /etc, a new service, Recipe's runtime or the Qt an app is built for come
+//! with a system release: the update is refused, and the refusal names the case ([`Case`]).
+//! `--leave-out` publishes without such a change, when the program works on the release without it.
 //!
 //! A tool that needs a newer version of another one says so in the file `UPDATE-NEEDS` of its
 //! folder, a line `NAME VERSION` each. What a release does not have itself becomes a dependency of
 //! the signed recipe on the other's update, so Recipe installs both in one change or neither.
-//! A tool that only comes with a release ([`WITH_RELEASE`]) has no update to depend on: every
-//! release the update is for has to install it in that version already.
+//! It can name the tools of the base only. The programs that are a group (`group_update`) are not
+//! on every computer, and a dependency would install them.
 
 use anyhow::{Context, Result, bail, ensure};
 use distro_contract::profile::PackageBackend;
 use serde_json::Value;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::{remote, status, time};
@@ -37,8 +39,55 @@ pub struct Tool {
     part: &'static str,
     /// Where each program of the archive goes.
     programs: &'static [(&'static str, &'static str)],
-    /// Paths in the submodule that decide what else a system has of the tool.
-    beside: &'static [&'static str],
+    /// Its other files on a system.
+    own: &'static [Own],
+    /// Folders and files of the submodule that may hold more than `own` names: a change there that
+    /// `own` does not name needs a system release.
+    watched: &'static [&'static str],
+}
+
+/// A file of a tool beside its programs. Recipe has the same paths for those under /usr.
+struct Own {
+    /// In the submodule.
+    source: &'static str,
+    /// On the systems with this package format (systemd with RPM, OpenRC with apk); None for both.
+    on: Option<PackageBackend>,
+    path: &'static str,
+}
+
+const fn own(source: &'static str, path: &'static str) -> Own {
+    Own { source, on: None, path }
+}
+
+const fn systemd(source: &'static str, path: &'static str) -> Own {
+    Own { source, on: Some(PackageBackend::Rpm), path }
+}
+
+const fn openrc(source: &'static str, path: &'static str) -> Own {
+    Own { source, on: Some(PackageBackend::Apk), path }
+}
+
+/// The three cases in which a change needs a system release (docs/release-engineering.md).
+#[derive(Clone, Copy)]
+pub enum Case {
+    Distribution,
+    Part,
+    Release,
+}
+
+impl Case {
+    fn text(self) -> &'static str {
+        match self {
+            Self::Distribution => "case 1, it changes what we take from the distribution, the kernel or the start of the computer",
+            Self::Part => "case 2, it adds, replaces or removes a part of the system itself",
+            Self::Release => "case 3, it cannot work on the installed release",
+        }
+    }
+}
+
+/// The refusal of an update that needs a system release: `what` says why, a line each.
+pub fn needs_release(name: &str, version: &str, case: Case, what: &[String]) -> anyhow::Error {
+    anyhow::anyhow!("{name} {version} needs a system release ({}):\n  {}", case.text(), what.join("\n  "))
 }
 
 /// A desktop app that every system's base has.
@@ -56,16 +105,24 @@ macro_rules! app {
                     concat!("usr/share/polkit-1/actions/org.levitateos.", $part, ".policy"),
                 ),
             ],
-            beside: &[
-                concat!($part, "/data/org.levitateos.", $part, ".desktop"),
-                concat!("icons/org.levitateos.", $part, ".svg"),
+            own: &[
+                own(
+                    concat!($part, "/data/org.levitateos.", $part, ".desktop"),
+                    concat!("usr/share/applications/org.levitateos.", $part, ".desktop"),
+                ),
+                own(
+                    concat!("icons/org.levitateos.", $part, ".svg"),
+                    concat!("usr/share/icons/hicolor/scalable/apps/org.levitateos.", $part, ".svg"),
+                ),
             ],
+            watched: &[],
         }
     };
 }
 
 pub const TOOLS: [Tool; 8] = [
-    Tool { name: "recab", package: Some("recab"), folder: "tools/recab", part: "", programs: &[("recab", "usr/bin/recab")], beside: &["src/services", "src/package.rs"] },
+    // recab writes its service into the other root itself, from its own program.
+    Tool { name: "recab", package: Some("recab"), folder: "tools/recab", part: "", programs: &[("recab", "usr/bin/recab")], own: &[], watched: &[] },
     app!("recab-gui", "recab"),
     app!("updater-gui", "updater"),
     Tool {
@@ -78,41 +135,81 @@ pub const TOOLS: [Tool; 8] = [
             ("recagent-launcher", "usr/libexec/recagent/recagent-launcher"),
             ("recagent-start", "usr/libexec/recagent/recagent-start"),
         ],
-        beside: &["dist"],
+        own: &[
+            systemd("dist/recagent.socket", "usr/lib/systemd/system/recagent.socket"),
+            systemd("dist/recagent@.service", "usr/lib/systemd/system/recagent@.service"),
+            systemd("dist/recagent-stop.socket", "usr/lib/systemd/system/recagent-stop.socket"),
+            systemd("dist/recagent-stop@.service", "usr/lib/systemd/system/recagent-stop@.service"),
+            systemd("dist/recagent-rules.socket", "usr/lib/systemd/system/recagent-rules.socket"),
+            systemd("dist/recagent-watch.path", "usr/lib/systemd/system/recagent-watch.path"),
+            systemd("dist/recagent-watch.service", "usr/lib/systemd/system/recagent-watch.service"),
+            systemd("dist/recagent.conf", "usr/lib/tmpfiles.d/recagent.conf"),
+            openrc("dist/recagent.openrc", "etc/init.d/recagent"),
+            own("dist/recagent-notice.sh", "etc/profile.d/recagent-notice.sh"),
+            own("dist/recagent-notice.desktop", "etc/xdg/autostart/recagent-notice.desktop"),
+        ],
+        watched: &["dist"],
     },
-    Tool { name: "recboot", package: Some("recboot"), folder: "tools/recboot", part: "", programs: &[("recboot", "usr/bin/recboot")], beside: &["dist"] },
+    Tool {
+        name: "recboot",
+        package: Some("recboot"),
+        folder: "tools/recboot", part: "",
+        programs: &[("recboot", "usr/bin/recboot")],
+        own: &[
+            systemd("dist/recboot-refresh.service", "usr/lib/systemd/system/recboot-refresh.service"),
+            openrc("dist/recboot-refresh.openrc", "etc/init.d/recboot-refresh"),
+        ],
+        watched: &["dist"],
+    },
     Tool {
         name: "recipe",
         package: Some("levitate-recipe"),
         folder: "tools/recipe", part: "",
         programs: &[("recipe", "usr/bin/recipe"), ("recipe-ginux-guard", "usr/libexec/recipe/recipe-ginux-guard")],
-        beside: &["src/bin/recipe/runtime.rs", "bootstrap/ginux-build-image.json", "bootstrap/minimal-runtime.json"],
+        own: &[
+            own("data/environment.conf", "usr/lib/environment.d/50-recipe.conf"),
+            own("data/profile.sh", "etc/profile.d/recipe.sh"),
+            own("data/sudoers-recipe-ginux", "etc/sudoers.d/recipe-ginux"),
+        ],
+        // What it sets up of the runtime it runs programs with, which is the release's.
+        watched: &["src/bin/recipe/runtime.rs", "bootstrap/ginux-build-image.json", "bootstrap/minimal-runtime.json"],
     },
-    Tool { name: "recmcp", package: Some("recmcp"), folder: "tools/recmcp", part: "", programs: &[("recmcp", "usr/bin/recmcp")], beside: &["system"] },
+    Tool {
+        name: "recmcp",
+        package: Some("recmcp"),
+        folder: "tools/recmcp", part: "",
+        programs: &[("recmcp", "usr/bin/recmcp")],
+        own: &[
+            systemd("system/usr/lib/systemd/user/recmcp-connect.path", "usr/lib/systemd/user/recmcp-connect.path"),
+            systemd("system/usr/lib/systemd/user/recmcp-connect.service", "usr/lib/systemd/user/recmcp-connect.service"),
+            openrc("system/etc/profile.d/recmcp-connect.sh", "etc/profile.d/recmcp-connect.sh"),
+            own("system/etc/codex/config.toml.in", "etc/codex/config.toml"),
+        ],
+        watched: &["system/etc", "system/usr"],
+    },
     Tool {
         name: "recupdate",
         package: Some("recupdate"),
         folder: "tools/recupdate", part: "",
         programs: &[("recupdate", "usr/bin/recupdate")],
-        beside: &["dist"],
+        own: &[
+            systemd("dist/recupdate-notice.service", "usr/lib/systemd/system/recupdate-notice.service"),
+            systemd("dist/recupdate-notice.timer", "usr/lib/systemd/system/recupdate-notice.timer"),
+            systemd("dist/recupdate-after-update.service", "usr/lib/systemd/system/recupdate-after-update.service"),
+            openrc("dist/recupdate-notice.periodic", "etc/periodic/daily/recupdate-notice"),
+            openrc("dist/recupdate-after-update.openrc", "etc/init.d/recupdate-after-update"),
+            own("dist/recupdate-notify.desktop", "etc/xdg/autostart/recupdate-notify.desktop"),
+        ],
+        watched: &["dist"],
     },
 ];
 
-/// Tools an update may need but cannot bring, each with the group recipe that installs it.
-const WITH_RELEASE: [(&str, &str); 1] = [("recfirewall", "firewall")];
-
-/// What a line of [`NEEDS`] names.
-enum Needed {
-    Update(&'static Tool),
-    Release { name: &'static str, group: &'static str },
-}
-
-const GUI: &str = "tools/gui";
+pub const GUI: &str = "tools/gui";
 const GINUX: &str = "tools/ginux";
 /// Where a tool says which others it needs.
 const NEEDS: &str = "UPDATE-NEEDS";
 /// The inputs of an app's prebuilt that say which Qt and system libraries it is built for.
-const LIBRARIES: [&str; 2] = ["apps_build_lock", "base_lock"];
+pub const LIBRARIES: [&str; 2] = ["apps_build_lock", "base_lock"];
 
 impl Tool {
     /// The prebuilt it is in, as family and name.
@@ -140,15 +237,22 @@ pub fn named(name: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|tool| tool.name == name)
 }
 
-/// What the channel gets for a tool.
+/// What the channel gets for a tool or a group.
 pub struct Update {
+    /// The program's version.
     pub version: String,
+    /// The package's, where it is another one and no pins file has it.
+    pub package: Option<String>,
     pub recipe: String,
+    pub pins: Option<String>,
     pub url: String,
     pub sha256: String,
+    /// Whether the recupdate and Recipe of 1.3 cannot take it, so that it goes where they do not
+    /// look (`more` in the channel's `app_updates`).
+    pub more: bool,
 }
 
-fn git(repo: &Path, args: &[&str]) -> Result<String> {
+pub fn git(repo: &Path, args: &[&str]) -> Result<String> {
     let out = Command::new("git").arg("-C").arg(repo).args(args).output().context("running git")?;
     ensure!(
         out.status.success(),
@@ -181,35 +285,53 @@ fn cargo_toml(repo: &Path, commit: &str, folder: &str) -> Result<toml::Value> {
     toml::from_str(&git(repo, &["show", &format!("{commit}:{folder}Cargo.toml")])?).context("reading Cargo.toml")
 }
 
-/// The version of `tool` in the source of the superproject's `commit`, whose submodule is at
-/// `module`: its Cargo.toml's, or the workspace's when it takes that one.
+/// Where `folder` is in git, as the release `manifest` is of has it (this tree's commits without
+/// one): the repository, the commit, and the folder in that repository.
+pub fn place(root: &Path, folder: &str, manifest: Option<&Value>) -> Result<(PathBuf, String, String)> {
+    let module = root.join(folder).join(".git").exists();
+    let at = match manifest {
+        None => "HEAD".to_owned(),
+        Some(manifest) if module => commit(&manifest["source"]["submodules"][folder], folder)?.to_owned(),
+        Some(manifest) => commit(&manifest["source"]["commit"], "its source")?.to_owned(),
+    };
+    Ok(if module { (root.join(folder), at, String::new()) } else { (root.to_owned(), at, format!("{folder}/")) })
+}
+
+/// The version of the program in `folder`, as the release `manifest` is of has it (this tree's
+/// commits without one): its Cargo.toml's, or the workspace's when it takes that one.
 ///
-/// The apps have no version of their own: theirs is the time of the last commit that changed them.
-fn version_at(root: &Path, tool: &Tool, commit: &str, module: &str) -> Result<String> {
-    if tool.package.is_none() {
-        let time = git(
-            &root.join(tool.folder),
-            &["log", "-1", "--format=%ct", module, "--", tool.part, "kit", "icons", "CMakeLists.txt"],
-        )?;
-        let time = time::format(time.parse().with_context(|| format!("no commit of {} changed {}", tool.folder, tool.part))?);
+/// The desktop apps have none of their own: theirs is the time of the last commit that changed
+/// one of their `parts`.
+pub fn program_version(root: &Path, folder: &str, parts: &[&str], manifest: Option<&Value>) -> Result<String> {
+    let (repo, at, prefix) = place(root, folder, manifest)?;
+    if folder == GUI {
+        let mut args = vec!["log", "-1", "--format=%ct", &at, "--"];
+        args.extend(parts);
+        args.extend(["kit", "icons", "CMakeLists.txt"]);
+        let time = git(&repo, &args)?;
+        let time = time::format(time.parse().with_context(|| format!("no commit of {folder} changed {}", parts.join(", ")))?);
         return Ok(time[..16].replace(['-', 'T', ':'], "."));
     }
-    cargo_version(root, &cargo_toml(&root.join(tool.folder), module, "")?, commit)
+    let workspace = match manifest {
+        None => "HEAD",
+        Some(manifest) => commit(&manifest["source"]["commit"], "its source")?,
+    };
+    cargo_version(root, &cargo_toml(&repo, &at, &prefix)?, workspace)
 }
 
 /// The version of `tool` this tree's commits have.
 pub fn version_here(root: &Path, tool: &Tool) -> Result<String> {
-    version_at(root, tool, "HEAD", "HEAD")
+    program_version(root, tool.folder, &[tool.part], None)
 }
 
-fn commit<'a>(value: &'a Value, what: &str) -> Result<&'a str> {
+pub fn commit<'a>(value: &'a Value, what: &str) -> Result<&'a str> {
     value
         .as_str()
         .filter(|c| c.len() == 40 && c.bytes().all(|b| b.is_ascii_hexdigit()))
         .with_context(|| format!("the release names no commit of {what}"))
 }
 
-fn fetch_manifest(place: &str) -> Result<Option<distro_builder::prebuilt::Manifest>> {
+pub fn fetch_manifest(place: &str) -> Result<Option<distro_builder::prebuilt::Manifest>> {
     let bytes = remote::fetch_url(&format!("{place}/prebuilt.json"))?;
     bytes.map(|bytes| serde_json::from_slice(&bytes).with_context(|| format!("{place}/prebuilt.json"))).transpose()
 }
@@ -226,122 +348,121 @@ fn released_apps(root: &Path, manifest: &Value, distro: &str) -> Result<distro_b
     fetch_manifest(place)?.with_context(|| format!("{place}/prebuilt.json is gone"))
 }
 
-/// The version of `name` the release `manifest` is of installs: its source's, when its `group`
-/// recipe takes the archive. The source alone can have a tool that nothing installs yet.
-fn installed_by(root: &Path, name: &str, group: &str, manifest: &Value) -> Result<Option<String>> {
-    let recipes = root.join("recipes");
-    let revision = commit(&manifest["recipes"]["revision"], "its recipes")?;
-    let file = format!("{group}.rhai");
-    let archive = format!("/tools-{name}.tar.gz\"");
-    if git(&recipes, &["ls-tree", "--name-only", revision, "--", &file])?.is_empty()
-        || !git(&recipes, &["show", &format!("{revision}:{file}")])?.contains(&archive)
-    {
-        return Ok(None);
-    }
-    let source = commit(&manifest["source"]["commit"], "its source")?;
-    let own = cargo_toml(root, source, &format!("tools/{name}/"))?;
-    cargo_version(root, &own, source).map(Some)
-}
-
-/// What `tool` needs a newer version of, as [`NEEDS`] says.
-fn needs(root: &Path, tool: &Tool) -> Result<Vec<(Needed, String)>> {
-    let file = root.join(tool.folder).join(tool.part).join(NEEDS);
-    if !file.exists() {
-        return Ok(Vec::new());
-    }
-    let text = fs::read_to_string(&file)?;
-    text.lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .map(|line| {
-            let mut words = line.split_whitespace();
-            let (Some(name), Some(version), None) = (words.next(), words.next(), words.next()) else {
-                bail!("{}: not a line `NAME VERSION`: {line}", file.display());
-            };
-            let update = named(name).filter(|other| other.name != tool.name).map(Needed::Update);
-            let release = WITH_RELEASE.iter().find(|(with, _)| *with == name);
-            let needed = update.or_else(|| release.map(|&(name, group)| Needed::Release { name, group }));
-            let needed = needed.with_context(|| format!("{}: {name} is not another rec* tool", file.display()))?;
-            Ok((needed, version.to_owned()))
-        })
-        .collect()
-}
-
-/// The tools whose update `tool`'s must bring along on `releases`, oldest first. What only comes
-/// with a release has to be in each of them.
-fn dependencies(root: &Path, tool: &Tool, current: &Value, releases: &[(u64, Value)]) -> Result<Vec<&'static str>> {
-    let (from, oldest) = releases.first().context("no release to check")?;
-    let os = current["os"].as_str().context("the channel names no OS")?;
-    let mut needed = needs(root, tool)?;
-    // What no update can bring is said first, before another tool's update is asked for.
-    needed.sort_by_key(|(needed, _)| matches!(needed, Needed::Update(_)));
+/// What the program in the folders `at` needs a newer version of, as [`NEEDS`] says.
+fn needs(root: &Path, name: &str, at: &[PathBuf]) -> Result<Vec<(&'static Tool, String)>> {
     let mut found = Vec::new();
-    for (needed, version) in needed {
-        let other = match needed {
-            Needed::Update(other) => other,
-            Needed::Release { name, group } => {
-                let mut lacking = None;
-                for (release, manifest) in releases {
-                    let has = installed_by(root, name, group, manifest)?;
-                    if has.as_deref().is_none_or(|has| newer(&version, has)) {
-                        lacking = Some((*release, has));
-                    }
-                }
-                let Some((release, has)) = lacking else { continue };
-                let has = has.map_or_else(|| "does not have it".to_owned(), |has| format!("has {has}"));
-                let way = if releases.last().is_some_and(|(newest, _)| release < *newest) {
-                    format!("this update can only go to the releases from {os}-{} on: pass --from-serial {0}", release + 1)
-                } else {
-                    format!("this update can only go to releases from the first one that has it on, and {os}-{release} is the newest")
-                };
-                bail!(
-                    "{} needs {name} {version}, which only comes with a system release, and {os}-{release} {has}; {way}",
-                    tool.name
-                );
-            }
-        };
-        let source = &oldest["source"];
-        let released = version_at(
-            root,
-            other,
-            commit(&source["commit"], "its source")?,
-            commit(&source["submodules"][other.folder], other.folder)?,
-        )?;
-        if !newer(&version, &released) {
+    for folder in at {
+        let file = root.join(folder).join(NEEDS);
+        if !file.exists() {
             continue;
         }
-        let apps = current["app_updates"]["apps"].as_array();
-        let update = apps.into_iter().flatten().find(|app| app["name"].as_str() == Some(other.name));
-        let there = update.is_some_and(|app| {
-            app["app_version"].as_str().is_some_and(|has| !newer(&version, has))
-                && app["min_serial"].as_u64().is_some_and(|min| min <= *from)
-        });
-        ensure!(
-            there,
-            "{} needs {} {version}, and release {from} has {released}: publish the update of {} for the releases from {from} on first",
-            tool.name,
-            other.name,
-            other.name
-        );
-        found.push(other.name);
+        for line in fs::read_to_string(&file)?.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with('#')) {
+            let mut words = line.split_whitespace();
+            let (Some(other), Some(version), None) = (words.next(), words.next(), words.next()) else {
+                bail!("{}: not a line `NAME VERSION`: {line}", file.display());
+            };
+            let needed = named(other).filter(|tool| tool.name != name).with_context(|| {
+                format!(
+                    "{}: {other} is not another tool of the base; a program that is not on every computer cannot be needed, \
+                     because the update would install it: let the program do without it",
+                    file.display()
+                )
+            })?;
+            found.push((needed, version.to_owned()));
+        }
     }
     Ok(found)
 }
 
-/// What changed beside the tool's programs since the release `manifest` is of.
-fn changed_beside(root: &Path, tool: &Tool, manifest: &Value) -> Result<Vec<String>> {
-    let modules = &manifest["source"]["submodules"];
-    let then = commit(&modules[tool.folder], tool.folder)?;
-    let mut changed = Vec::new();
-    if !tool.beside.is_empty() {
-        let mut args = vec!["diff", "--name-only", then, "HEAD", "--"];
-        args.extend(tool.beside);
-        // A file that moved away counts as well.
-        args.insert(1, "--no-renames");
-        let files = git(&root.join(tool.folder), &args)?;
-        changed.extend(files.lines().map(|file| format!("{}/{file}", tool.folder)));
+/// The tools whose update that of `name` (in the folders `at`) must bring along on the releases
+/// from `oldest` on. `more` says where the update goes: one that 1.3 takes needs others it takes.
+pub fn dependencies(root: &Path, name: &str, at: &[PathBuf], current: &Value, oldest: &(u64, Value), more: bool) -> Result<Vec<&'static str>> {
+    let (from, oldest) = oldest;
+    let mut found = Vec::new();
+    for (other, version) in needs(root, name, at)? {
+        let released = program_version(root, other.folder, &[other.part], Some(oldest))?;
+        if !newer(&version, &released) {
+            continue;
+        }
+        let there = ["more", "apps"]
+            .iter()
+            .filter(|list| more || **list == "apps")
+            .flat_map(|list| current["app_updates"][*list].as_array().into_iter().flatten())
+            .any(|app| {
+                app["name"].as_str() == Some(other.name)
+                    && app["app_version"].as_str().is_some_and(|has| !newer(&version, has))
+                    && app["min_serial"].as_u64().is_some_and(|min| min <= *from)
+            });
+        ensure!(
+            there,
+            "{name} needs {} {version}, and release {from} has {released}: publish the update of {} for the releases from {from} on first",
+            other.name,
+            other.name
+        );
+        if !found.contains(&other.name) {
+            found.push(other.name);
+        }
     }
-    Ok(changed)
+    Ok(found)
+}
+
+/// What an update of `tool` must bring besides its programs, as places in [`Tool::own`]: what
+/// changed since the release `manifest` is of. Refuses what only a release can bring.
+fn changed_own(
+    root: &Path,
+    tool: &Tool,
+    version: &str,
+    backend: PackageBackend,
+    since: &str,
+    manifest: &Value,
+    left_out: &[&str],
+) -> Result<Vec<usize>> {
+    let (repo, then, _) = place(root, tool.folder, Some(manifest))?;
+    let mut args = vec!["diff", "--no-renames", "--name-status", &then, "HEAD", "--"];
+    args.extend(tool.own.iter().map(|own| own.source).chain(tool.watched.iter().copied()));
+    if args.last() == Some(&"--") {
+        return Ok(Vec::new());
+    }
+    let (mut brought, mut part, mut release) = (Vec::new(), Vec::new(), Vec::new());
+    for line in git(&repo, &args)?.lines() {
+        let (kind, source) = line.split_once('\t').context("git diff printed no name")?;
+        if left_out.contains(&source) {
+            continue;
+        }
+        let named = tool.own.iter().position(|own| own.source == source);
+        let Some((at, own)) = named.map(|at| (at, &tool.own[at])) else {
+            if tool.name == "recipe" {
+                release.push(format!("{source} changed since {since}: Recipe runs programs with the runtime the release has"));
+            } else {
+                part.push(format!("{source} changed since {since}, and it is none of the files an update knows"));
+            }
+            continue;
+        };
+        if own.on.is_some_and(|on| on != backend) {
+            continue;
+        }
+        let service = own.path.contains("/systemd/");
+        if own.path.starts_with("etc/") {
+            part.push(format!("/{} changed since {since} ({source}): what is under /etc is for people to edit", own.path));
+        } else if kind == "D" {
+            part.push(format!("/{} is gone since {since} ({source})", own.path));
+        } else if kind == "A" && service {
+            part.push(format!("/{} is a new service since {since} ({source})", own.path));
+        } else {
+            brought.push(at);
+        }
+    }
+    let advice = |mut what: Vec<String>| {
+        what.push("if the program works on the release without one of these, publish it without: --leave-out SOURCE[,SOURCE]".into());
+        what
+    };
+    if !part.is_empty() {
+        return Err(needs_release(tool.name, version, Case::Part, &advice(part)));
+    }
+    if !release.is_empty() {
+        return Err(needs_release(tool.name, version, Case::Release, &advice(release)));
+    }
+    Ok(brought)
 }
 
 /// Whether the release `manifest` is of has another Ginux than this tree, which Recipe runs.
@@ -350,63 +471,19 @@ fn other_ginux(root: &Path, tool: &Tool, manifest: &Value) -> Result<bool> {
         && commit(&manifest["source"]["submodules"][GINUX], GINUX)? != git(&root.join(GINUX), &["rev-parse", "HEAD"])?)
 }
 
-/// Find and check the tool's archive and write its recipe. `now` is the version systems have from
-/// an earlier update; `from` the oldest release it is for.
-pub fn prepare(
-    root: &Path,
-    distro: &Distro,
-    tool: &Tool,
-    current: &Value,
-    now: Option<&str>,
-    from: u64,
-    ginux_checked: bool,
-) -> Result<Update> {
-    let folder = root.join(tool.folder);
-    let dirty = git(&folder, &["status", "--porcelain"])?;
-    ensure!(dirty.is_empty(), "{} has uncommitted changes:\n{dirty}", tool.folder);
-    let source = &current["source"];
-    let released = version_at(
-        root,
-        tool,
-        commit(&source["commit"], "its source")?,
-        commit(&source["submodules"][tool.folder], tool.folder)?,
-    )?;
-    let have = now.unwrap_or(&released);
-    let version = version_here(root, tool)?;
-    ensure!(
-        newer(&version, have),
-        "{} is {version} here, and systems have {have}; give it a higher version in {}/Cargo.toml",
-        tool.name,
-        tool.folder
-    );
+/// An archive of `LevitateOS/prebuilt`, downloaded, checked and unpacked.
+pub struct Published {
+    pub manifest: distro_builder::prebuilt::Manifest,
+    pub url: String,
+    pub sha256: String,
+    pub bytes: u64,
+    /// Where it is unpacked.
+    pub files: PathBuf,
+}
 
-    let os = current["os"].as_str().context("the channel names no OS")?;
-    let serial = current["serial"].as_u64().context("the channel has no serial")?;
-    ensure!((1..=serial).contains(&from), "--from-serial {from}: the published release is {serial}");
-    let releases: Vec<(u64, Value)> = (from..=serial)
-        .map(|release| Ok((release, if release == serial { current.clone() } else { status::release_asset(os, release)? })))
-        .collect::<Result<_>>()?;
-    let deps = dependencies(root, tool, current, &releases)?;
-    for (release, manifest) in &releases {
-        if other_ginux(root, tool, manifest)? {
-            let text = format!("{os}-{release} has another Ginux than this tree, and Recipe runs the one the release has");
-            ensure!(
-                ginux_checked,
-                "{text}; publish it with a system release, or try it with that Ginux and pass --works-with-release-ginux"
-            );
-            eprintln!("[warn] {text}");
-        }
-        let changed = changed_beside(root, tool, manifest)?;
-        ensure!(
-            changed.is_empty(),
-            "{} {version} needs a system release: more than its programs changed since {os}-{release}, and an update brings only those\n  {}",
-            tool.name,
-            changed.join("\n  ")
-        );
-    }
-
-    let (family, package) = tool.prebuilt(distro.id());
-    let command = distro_builder::cli::Command::PrebuiltKey { family: family.into(), name: package.clone(), distro: None };
+/// The archive for exactly this tree's source, unpacked below `work`.
+pub fn published(root: &Path, name: &str, version: &str, family: &str, package: &str, work: &Path) -> Result<Published> {
+    let command = distro_builder::cli::Command::PrebuiltKey { family: family.into(), name: package.into(), distro: None };
     let text = crate::util::distro_builder::run_capture(root, &command)?;
     let key = text
         .split_whitespace()
@@ -416,8 +493,7 @@ pub fn prepare(
     let place = format!("https://github.com/{}/releases/download/{family}-{}", distro_builder::prebuilt::repository()?, &key[..16]);
     let manifest = fetch_manifest(&place)?.with_context(|| {
         format!(
-            "{} {version} is not in LevitateOS/prebuilt; run cargo xtask prebuilt build {family} {package} and cargo xtask prebuilt publish {family} {package}",
-            tool.name
+            "{name} {version} is not in LevitateOS/prebuilt; run cargo xtask prebuilt build {family} {package} and cargo xtask prebuilt publish {family} {package}"
         )
     })?;
     ensure!(
@@ -426,17 +502,7 @@ pub fn prepare(
         manifest.name,
         manifest.key
     );
-    if tool.package.is_none() {
-        for (release, then) in &releases {
-            let theirs = released_apps(root, then, distro.id())?;
-            ensure!(
-                LIBRARIES.iter().all(|input| manifest.inputs.contains_key(*input) && manifest.inputs.get(*input) == theirs.inputs.get(*input)),
-                "{} {version} needs a system release: it is built for other libraries (Qt) than {os}-{release} has",
-                tool.name
-            );
-        }
-    }
-    let archive = manifest.archive.context("prebuilt.json names no archive")?;
+    let archive = manifest.archive.as_ref().context("prebuilt.json names no archive")?;
     ensure!(
         archive.sha256.len() == 64
             && archive.sha256.bytes().all(|b| b.is_ascii_hexdigit())
@@ -445,68 +511,186 @@ pub fn prepare(
         archive.name
     );
     let url = format!("{place}/{}", archive.name);
-    let work = tempfile::tempdir()?;
-    let file = work.path().join("archive.tar.gz");
+    let file = work.join("archive.tar.gz");
     base::curl(&url, &file)?;
     let found = base::sha256_file(&file)?;
     ensure!(found == archive.sha256, "{url} has the SHA-256 {found}, not {}", archive.sha256);
-    let files: Vec<&str> = tool.programs.iter().map(|(file, _)| *file).chain(tool.notices().iter().copied()).collect();
-    let unpacked = work.path().join("unpacked");
-    fs::create_dir(&unpacked)?;
+    let files = work.join("unpacked");
+    fs::create_dir(&files)?;
     // The apps' archives name their files ./usr/..., the tools' without the dot.
-    let status = Command::new("tar").arg("-xzf").arg(&file).arg("-C").arg(&unpacked).status().context("running tar")?;
+    let status = Command::new("tar").arg("-xzf").arg(&file).arg("-C").arg(&files).status().context("running tar")?;
     ensure!(status.success(), "{url} cannot be unpacked");
-    let missing: Vec<&str> = files.iter().copied().filter(|name| !unpacked.join(name).is_file()).collect();
-    ensure!(missing.is_empty(), "{url} does not hold {}", missing.join(", "));
-    if tool.package.is_some() {
-        let out = Command::new(unpacked.join(tool.name)).arg("--version").output().context("running the program")?;
-        let said = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-        ensure!(
-            out.status.success() && said.split_whitespace().nth(1) == Some(version.as_str()),
-            "the published {} says {said:?}, not version {version}",
-            tool.name
-        );
-    }
+    let (sha256, bytes) = (archive.sha256.clone(), archive.bytes);
+    Ok(Published { manifest, url, sha256, bytes, files })
+}
 
-    let backend = distro_contract::load(root, distro.id())?.contract.profile.packages;
-    let recipe = recipe(tool, &version, os, backend, &url, &archive.sha256, archive.bytes, &deps);
-    let written = work.path().join(format!("{}.rhai", tool.name));
-    fs::write(&written, &recipe)?;
-    // The other updates it depends on, which a system keeps beside it.
-    for app in current["app_updates"]["apps"].as_array().into_iter().flatten() {
+/// The published program says it is this version.
+pub fn says_version(program: &Path, version: &str) -> Result<()> {
+    let out = Command::new(program).arg("--version").output().context("running the program")?;
+    let said = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    ensure!(
+        out.status.success() && said.split_whitespace().nth(1) == Some(version),
+        "the published {} says {said:?}, not version {version}",
+        program.display()
+    );
+    Ok(())
+}
+
+/// `folder` is committed, and the version here is above what systems have.
+pub fn newer_here(root: &Path, name: &str, folder: &str, version: &str, have: &str) -> Result<()> {
+    let dirty = git(&root.join(folder), &["status", "--porcelain", "--", "."])?;
+    ensure!(dirty.is_empty(), "{folder} has uncommitted changes:\n{dirty}");
+    ensure!(
+        newer(version, have),
+        "{name} is {version} here, and systems have {have}; give it a higher version in {folder}/Cargo.toml"
+    );
+    Ok(())
+}
+
+/// The releases an update from `from` on is for, oldest first, each with its channel file.
+pub fn releases(current: &Value, from: u64) -> Result<Vec<(u64, Value)>> {
+    let os = current["os"].as_str().context("the channel names no OS")?;
+    let serial = current["serial"].as_u64().context("the channel has no serial")?;
+    ensure!((1..=serial).contains(&from), "--from-serial {from}: the published release is {serial}");
+    (from..=serial)
+        .map(|release| Ok((release, if release == serial { current.clone() } else { status::release_asset(os, release)? })))
+        .collect()
+}
+
+/// Write the signed recipes of `deps` from the channel into `folder`, as a system keeps them.
+pub fn write_deps(current: &Value, deps: &[&str], folder: &Path) -> Result<()> {
+    for app in super::app_update::updates_of(current) {
         for file in app["files"].as_array().into_iter().flatten() {
             if let (Some(path), Some(text)) = (file["path"].as_str(), file["text"].as_str())
                 && deps.iter().any(|dep| path == format!("{dep}.rhai"))
             {
-                fs::write(work.path().join(path), text)?;
+                fs::write(folder.join(path), text)?;
             }
         }
     }
-    let bin = crate::util::repo::cargo_bin(root, "levitate-recipe", "recipe")?;
-    let out = Command::new(bin)
-        .arg("info")
-        .arg(&written)
-        .env_remove("GINUX_BIN")
-        .env_remove("GINUX_ROOT")
-        .env_remove("RECIPE_WORKER_BIN")
-        .output()
-        .context("running recipe info")?;
-    ensure!(out.status.success(), "Recipe does not read the recipe: {}", String::from_utf8_lossy(&out.stderr).trim());
-    Ok(Update { version, recipe, url, sha256: archive.sha256 })
+    Ok(())
 }
 
-/// The recipe that puts the programs of the archive in their places.
-#[allow(clippy::too_many_arguments)]
+/// How the one who publishes says what the checks here cannot know.
+#[derive(Default)]
+pub struct Said<'a> {
+    pub ginux_checked: bool,
+    /// Sources of the tool whose change the update goes out without.
+    pub left_out: Vec<&'a str>,
+}
+
+/// Find and check the tool's archive and write its recipe. `now` is the version systems have from
+/// an earlier update; `from` the oldest release it is for.
+pub fn prepare(root: &Path, distro: &Distro, tool: &Tool, current: &Value, now: Option<&str>, from: u64, said: &Said<'_>) -> Result<Update> {
+    let version = version_here(root, tool)?;
+    let released = program_version(root, tool.folder, &[tool.part], Some(current))?;
+    newer_here(root, tool.name, tool.folder, &version, now.unwrap_or(&released))?;
+
+    let os = current["os"].as_str().context("the channel names no OS")?;
+    let releases = releases(current, from)?;
+    let backend = distro_contract::load(root, distro.id())?.contract.profile.packages;
+    for source in &said.left_out {
+        let known = tool.own.iter().any(|own| own.source == *source) || tool.watched.iter().any(|path| source.starts_with(path));
+        ensure!(known, "--leave-out {source}: {} has no such file that decides anything", tool.name);
+        eprintln!("[warn] this update goes out without the change of {}/{source}; it comes with the next system release", tool.folder);
+    }
+    // What an earlier update brought, this one brings too.
+    let before = super::app_update::text_of(current, tool.name, "rhai").unwrap_or("");
+    let mut brought: Vec<usize> =
+        (0..tool.own.len()).filter(|at| before.contains(&format!("\"{}\"", tool.own[*at].path))).collect();
+    for (release, manifest) in &releases {
+        let since = format!("{os}-{release}");
+        if other_ginux(root, tool, manifest)? {
+            let text = format!("{since} has another Ginux than this tree, and Recipe runs the one the release has");
+            if !said.ginux_checked {
+                let what = [text, "try it with that Ginux and pass --works-with-release-ginux, or publish it with a system release".into()];
+                return Err(needs_release(tool.name, &version, Case::Release, &what));
+            }
+            eprintln!("[warn] {text}");
+        }
+        brought.extend(changed_own(root, tool, &version, backend, &since, manifest, &said.left_out)?);
+    }
+    brought.sort_unstable();
+    brought.dedup();
+    let more = !brought.is_empty();
+    let deps = dependencies(root, tool.name, &[Path::new(tool.folder).join(tool.part)], current, &releases[0], more)?;
+
+    let (family, package) = tool.prebuilt(distro.id());
+    let work = tempfile::tempdir()?;
+    let archive = published(root, tool.name, &version, family, &package, work.path())?;
+    if tool.package.is_none() {
+        for (release, then) in &releases {
+            same_libraries(tool.name, &version, &archive.manifest, &released_apps(root, then, distro.id())?, &format!("{os}-{release}"))?;
+        }
+    }
+    let mut files: Vec<&str> = tool.programs.iter().map(|(file, _)| *file).chain(tool.notices().iter().copied()).collect();
+    if tool.package.is_none() {
+        files.extend(brought.iter().map(|at| tool.own[*at].path));
+    }
+    let missing: Vec<&str> = files.iter().copied().filter(|name| !archive.files.join(name).is_file()).collect();
+    ensure!(missing.is_empty(), "{} does not hold {}", archive.url, missing.join(", "));
+    if tool.package.is_some() {
+        says_version(&archive.files.join(tool.name), &version)?;
+    }
+
+    let mut own = Vec::new();
+    for at in brought {
+        let Own { source, path, .. } = tool.own[at];
+        eprintln!("[info] it brings /{path} too");
+        // An app's archive has them; a tool's has only the programs.
+        let text = match tool.package {
+            Some(_) => Some(fs::read_to_string(root.join(tool.folder).join(source)).with_context(|| format!("reading {source}"))?),
+            None => None,
+        };
+        own.push((path, text));
+    }
+    let recipe = recipe(tool, &version, os, backend, &archive, &own, &deps);
+    let written = work.path().join(format!("{}.rhai", tool.name));
+    fs::write(&written, &recipe)?;
+    write_deps(current, &deps, work.path())?;
+    read_by_recipe(root, &written)?;
+    Ok(Update { version, package: None, recipe, pins: None, url: archive.url, sha256: archive.sha256, more })
+}
+
+/// An app's build is for the Qt and the system libraries of the release whose own build is `theirs`.
+pub fn same_libraries(
+    name: &str,
+    version: &str,
+    ours: &distro_builder::prebuilt::Manifest,
+    theirs: &distro_builder::prebuilt::Manifest,
+    release: &str,
+) -> Result<()> {
+    if LIBRARIES.iter().all(|input| ours.inputs.contains_key(*input) && ours.inputs.get(*input) == theirs.inputs.get(*input)) {
+        return Ok(());
+    }
+    Err(needs_release(name, version, Case::Release, &[format!("it is built for other libraries (Qt) than {release} has")]))
+}
+
+/// Recipe's own command on this computer.
+pub fn recipe_command(root: &Path) -> Result<Command> {
+    let mut command = Command::new(crate::util::repo::cargo_bin(root, "levitate-recipe", "recipe")?);
+    command.env_remove("GINUX_BIN").env_remove("GINUX_ROOT").env_remove("RECIPE_WORKER_BIN");
+    Ok(command)
+}
+
+fn read_by_recipe(root: &Path, recipe: &Path) -> Result<()> {
+    let out = recipe_command(root)?.arg("info").arg(recipe).output().context("running recipe info")?;
+    ensure!(out.status.success(), "Recipe does not read the recipe: {}", String::from_utf8_lossy(&out.stderr).trim());
+    Ok(())
+}
+
+/// The recipe that puts the programs of the archive in their places, and the `own` files: those
+/// with a text here, the others from the archive.
 fn recipe(
     tool: &Tool,
     version: &str,
     os: &str,
     backend: PackageBackend,
-    url: &str,
-    sha256: &str,
-    bytes: u64,
+    archive: &Published,
+    own: &[(&str, Option<String>)],
     deps: &[&str],
 ) -> String {
+    let Published { url, sha256, bytes, .. } = archive;
     let libc = match backend {
         PackageBackend::Rpm => "glibc",
         PackageBackend::Apk => "musl",
@@ -524,6 +708,22 @@ fn recipe(
         let file = notice.rsplit('/').next().unwrap_or(notice);
         placed.push_str(&format!("    [\"{notice}\", \"usr/share/licenses/{name}/{file}\", 0o644],\n"));
     }
+    for (path, _) in own.iter().filter(|(_, text)| text.is_none()) {
+        placed.push_str(&format!("    [\"{path}\", \"{path}\", 0o644],\n"));
+    }
+    // A JSON string is one of Rhai's too.
+    let texts: String = own
+        .iter()
+        .filter_map(|(path, text)| Some(format!("    [\"{path}\", {}],\n", Value::from(text.as_deref()?))))
+        .collect();
+    let (texts, put) = match texts.is_empty() {
+        true => (String::new(), ""),
+        false => (
+            format!("const OWN = [\n{texts}];\n"),
+            "    for file in OWN { put(out, file[0], file[1], 0o644); }\n",
+        ),
+    };
+    let what = if own.is_empty() { "programs" } else { "programs and changed files" };
     let deps = deps.iter().map(|dep| format!("\"{dep}\"")).collect::<Vec<_>>().join(", ");
     let homepage = tool.folder.rsplit('/').next().filter(|_| tool.package.is_some()).unwrap_or("desktop-apps");
     // Room for the redirects of the download.
@@ -548,7 +748,7 @@ const ABOUT = #{{
     steps: #{{
         download: "Downloads the archive the signed update names and checks its SHA-256.",
         build: "Unpacks it.",
-        install: "Replaces the programs of {name} in the system.",
+        install: "Replaces the {what} of {name} in the system.",
     }},
     keeps: [],
 }};
@@ -564,7 +764,7 @@ const SOURCES = #{{
 }};
 const PLACED = [
 {placed}];
-fn build(src, out) {{
+{texts}fn build(src, out) {{
     for file in PLACED {{
         let from = join_path(src.{libc}, file[0]);
         if !is_file(from) {{ throw "the archive lacks " + file[0]; }}
@@ -573,7 +773,7 @@ fn build(src, out) {{
         copy_file(from, dest);
         target_mode(out, file[1], file[2]);
     }}
-}}
+{put}}}
 "#,
         date = &time::format(time::now())[..10]
     )

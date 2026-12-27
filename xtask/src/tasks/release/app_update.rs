@@ -1,6 +1,7 @@
-//! `release app-update`: a newer Firefox, or one of the system's own tools (`tool_update`), for the release that is published now, signed inside its
-//! channel file (`app_updates` in `channels/<os>/stable.json`). Design:
-//! docs/release-engineering.md, sections 4 and 8 (item 7).
+//! `release app-update`: a newer Firefox, one of the system's own tools (`tool_update`) or one of
+//! our programs that is a group (`group_update`), for the release that is published now, signed
+//! inside its channel file (`app_updates` in `channels/<os>/stable.json`). Design:
+//! docs/release-engineering.md, sections 4 and 8 (items 7 to 9).
 //!
 //! The update must fit the published release, not this tree: everything is compared with the
 //! locks, pins and recipes of the commits that release names.
@@ -15,13 +16,13 @@ use std::process::Command;
 
 use super::signer::{self, Signing};
 use super::status::{self, Refresh};
-use super::{SIGNING_FLAGS, SIGNING_VALUED, flag, option, step, time, tool_update};
+use super::{SIGNING_FLAGS, SIGNING_VALUED, flag, group_update, option, step, time, tool_update};
 use crate::cli::Distro;
 use crate::tasks::{apk_lock, base, groups, mirror, package_scripts};
 use distro_contract::profile::PackageBackend;
 
-/// What an app update may change besides the tools of `tool_update` (the owner, 2026-12-21).
-/// recupdate and Recipe have the same names and ignore every other one.
+/// What an app update may change besides the tools of `tool_update` and the groups of
+/// `group_update` (the owner, 2026-12-21). recupdate and Recipe have the same names and ignore every other one.
 const NAMES: [&str; 1] = ["firefox"];
 /// The distribution packages that are Firefox: AcornOS pins Alpine's `firefox-esr` under the
 /// recipe name `firefox`; releases before that pin `firefox`.
@@ -29,6 +30,26 @@ const PACKAGES: [&str; 2] = ["firefox-esr", "firefox"];
 /// recupdate reads no larger channel file, and no larger file in it.
 const CHANNEL_LIMIT: usize = 64 * 1024;
 const FILE_LIMIT: usize = 32 * 1024;
+
+/// One of our own programs.
+#[derive(Clone, Copy)]
+enum Ours {
+    Tool(&'static tool_update::Tool),
+    Group(&'static group_update::Group),
+}
+
+impl Ours {
+    fn named(name: &str) -> Option<Self> {
+        tool_update::named(name).map(Self::Tool).or_else(|| group_update::named(name).map(Self::Group))
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Tool(tool) => tool.name,
+            Self::Group(group) => group.name,
+        }
+    }
+}
 
 /// The source tree of a published release: its variants, locks and recipes.
 struct Tree {
@@ -51,24 +72,29 @@ struct Build {
 }
 
 pub fn run(args: &[String]) -> Result<()> {
-    let mut valued = vec!["--package", "--notes", "--prepare", "--signatures", "--from-serial"];
+    let mut valued = vec!["--package", "--notes", "--prepare", "--signatures", "--from-serial", "--leave-out"];
     valued.extend(SIGNING_VALUED);
     let mut flags = vec!["--dry-run", "--recipe-from-tree", "--works-with-release-ginux"];
     flags.extend(SIGNING_FLAGS);
     let (positional, options) = super::parse(args, &valued, &flags)?;
     let [distro, name] = positional.as_slice() else {
-        bail!("app-update needs a distro and firefox or a rec* tool\n\n{}", super::USAGE);
+        bail!("app-update needs a distro and firefox or one of our programs\n\n{}", super::USAGE);
     };
-    let tool = tool_update::named(name);
-    ensure!(
-        tool.is_some() || NAMES.contains(&name.as_str()),
-        "{name} changes only with a system release; app updates are for {}",
-        NAMES.into_iter().chain(tool_update::TOOLS.iter().map(|t| t.name)).collect::<Vec<_>>().join(", ")
-    );
-    let (firefox_only, tool_only) = (["--package", "--recipe-from-tree"], ["--from-serial", "--works-with-release-ginux"]);
-    for other in if tool.is_some() { firefox_only } else { tool_only } {
+    let ours = Ours::named(name);
+    let all = || {
+        let ours = tool_update::TOOLS.iter().map(|tool| tool.name).chain(group_update::GROUPS.iter().map(|group| group.name));
+        NAMES.into_iter().chain(ours).collect::<Vec<_>>().join(", ")
+    };
+    ensure!(ours.is_some() || NAMES.contains(&name.as_str()), "{name} changes only with a system release; app updates are for {}", all());
+    let name: &str = ours.map_or(name.as_str(), |ours| ours.name());
+    let firefox_only: &[&str] = &["--package", "--recipe-from-tree"];
+    for other in if ours.is_some() { firefox_only } else { &["--from-serial", "--works-with-release-ginux", "--leave-out"] } {
         ensure!(!flag(&options, other), "{other} is not for {name}");
     }
+    let said = tool_update::Said {
+        ginux_checked: flag(&options, "--works-with-release-ginux"),
+        left_out: option(&options, "--leave-out").map(|list| list.split(',').collect()).unwrap_or_default(),
+    };
     let from = option(&options, "--from-serial").map(str::parse::<u64>).transpose().context("--from-serial takes a serial")?;
     let root = crate::util::repo::repo_root()?;
     let distro = Distro::load(distro)?;
@@ -103,14 +129,18 @@ pub fn run(args: &[String]) -> Result<()> {
         );
         None
     } else {
-        let bytes = match tool {
-            Some(tool) => channel_with_tool(&root, &distro, tool, &checked, notes, from, flag(&options, "--works-with-release-ginux"))?,
+        let bytes = match ours {
+            Some(ours) => channel_with_ours(&root, &distro, ours, &checked, notes, from, &said)?,
             None => channel_with_update(&root, &distro, name, &checked, notes, flag(&options, "--recipe-from-tree"), option(&options, "--package"))?,
         };
         if flag(&options, "--dry-run") {
             let channel: Value = serde_json::from_slice(&bytes)?;
             println!("dry run: nothing was signed or published. The channel of {os} would carry\n  {}", summary(&channel));
-            println!("{name}.pins:\n{}", text_of(&channel, name, "pins").unwrap_or(""));
+            for kind in ["rhai", "pins"] {
+                if let Some(text) = text_of(&channel, name, kind) {
+                    println!("{name}.{kind}:\n{text}");
+                }
+            }
             return Ok(());
         }
         fs::create_dir_all(checked.file.parent().unwrap())?;
@@ -139,10 +169,12 @@ pub fn run(args: &[String]) -> Result<()> {
         "mirror",
         (|| {
             let channel: Value = serde_json::from_slice(&fs::read(&checked[0].file)?)?;
-            if tool.is_some() {
+            if ours.is_some() {
                 let recipe = text_of(&channel, name, "rhai").context("the channel file has no recipe")?;
-                let quoted = |key: &str| recipe.split_once(&format!("{key}: \""))?.1.split('"').next();
-                let (url, sha256) = quoted("url").zip(quoted("sha256")).context("the recipe names no archive")?;
+                // A group's recipe can name the archives of two systems.
+                let (url, sha256) = group_update::archive_of(recipe, &format!("-{}.tar.gz", distro.id()))
+                    .or_else(|| group_update::archive_of(recipe, ".tar.gz"))
+                    .context("the recipe names no archive")?;
                 return mirror::hold(&root, url, sha256);
             }
             let backend = distro_contract::load(&root, distro.id())?.contract.profile.packages;
@@ -157,58 +189,67 @@ pub fn run(args: &[String]) -> Result<()> {
     status::push(&root, &checked, &format!("{name} update for"))
 }
 
-/// Everything up to the bytes to sign, for a tool.
-fn channel_with_tool(
+/// Everything up to the bytes to sign, for one of our own programs.
+fn channel_with_ours(
     root: &Path,
     distro: &Distro,
-    tool: &tool_update::Tool,
+    ours: Ours,
     checked: &Refresh,
     notes: &str,
     from: Option<u64>,
-    ginux_checked: bool,
+    said: &tool_update::Said<'_>,
 ) -> Result<Vec<u8>> {
     let current = &checked.current.manifest;
-    let now = updates_of(current).iter().find(|app| app["name"] == json!(tool.name)).and_then(|app| app["app_version"].as_str());
     let from = from.unwrap_or(checked.current.serial());
-    let update = step("tool", tool_update::prepare(root, distro, tool, current, now, from, ginux_checked));
-    eprintln!("[info] {} {} from {} ({})", tool.name, update.version, update.url, update.sha256);
-    Ok(step(
-        "channel size",
-        with_app(current, tool.name, &update.version, notes, &update.recipe, None, Some(from)),
-    ))
+    let name = ours.name();
+    let update = match ours {
+        Ours::Tool(tool) => {
+            let updates = updates_of(current);
+            let now = updates.iter().find(|app| app["name"] == json!(name)).and_then(|app| app["app_version"].as_str());
+            step("tool", tool_update::prepare(root, distro, tool, current, now, from, said))
+        }
+        Ours::Group(group) => step("group", group_update::prepare(root, distro, group, current, from, said)),
+    };
+    eprintln!("[info] {name} {} from {} ({})", update.version, update.url, update.sha256);
+    Ok(step("channel size", with_app(current, name, notes, &update, Some(from))))
 }
 
-/// The channel `current` with this app update in it, in place of an earlier one of `name`.
-fn with_app(
-    current: &Value,
-    name: &str,
-    version: &str,
-    notes: &str,
-    recipe: &str,
-    pins: Option<&str>,
-    min_serial: Option<u64>,
-) -> Result<Vec<u8>> {
-    let mut apps: Vec<Value> = updates_of(current).iter().filter(|app| app["name"] != json!(name)).cloned().collect();
-    let mut files = vec![json!({ "path": format!("{name}.rhai"), "text": recipe })];
-    if let Some(pins) = pins {
+/// The channel `current` with this app update in it, in place of an earlier one of `name`. One
+/// that 1.3 cannot take leaves an earlier one that it can.
+fn with_app(current: &Value, name: &str, notes: &str, update: &tool_update::Update, min_serial: Option<u64>) -> Result<Vec<u8>> {
+    let kept = |list: &str| -> Vec<Value> {
+        current["app_updates"][list].as_array().into_iter().flatten().filter(|app| app["name"] != json!(name)).cloned().collect()
+    };
+    let (mut apps, mut more) = (kept("apps"), kept("more"));
+    if update.more {
+        apps = current["app_updates"]["apps"].as_array().cloned().unwrap_or_default();
+    }
+    let mut files = vec![json!({ "path": format!("{name}.rhai"), "text": update.recipe })];
+    if let Some(pins) = &update.pins {
         files.push(json!({ "path": format!("{name}.pins"), "text": pins }));
     }
     let mut app = json!({
         "name": name,
-        "app_version": version,
+        "app_version": update.version,
         "date": time::format(time::now())[..10],
         "notes": notes,
         "files": files,
     });
+    if let Some(version) = &update.package {
+        app["version"] = json!(version);
+    }
     if let Some(serial) = min_serial {
         app["min_serial"] = json!(serial);
     }
-    apps.push(app);
+    if update.more { &mut more } else { &mut apps }.push(app);
     let mut channel = super::channel_copy(current, &super::new_channel_object())?;
     channel["app_updates"] = json!({ "number": number(current) + 1, "apps": apps });
+    if !more.is_empty() {
+        channel["app_updates"]["more"] = json!(more);
+    }
     let bytes = super::manifest_bytes(&channel)?;
     ensure!(
-        bytes.len() <= CHANNEL_LIMIT && recipe.len() <= FILE_LIMIT && pins.is_none_or(|pins| pins.len() <= FILE_LIMIT),
+        bytes.len() <= CHANNEL_LIMIT && update.recipe.len() <= FILE_LIMIT && update.pins.as_ref().is_none_or(|pins| pins.len() <= FILE_LIMIT),
         "the channel file would be {} bytes; installed systems read at most {CHANNEL_LIMIT}, and {FILE_LIMIT} for each file in it",
         bytes.len()
     );
@@ -299,13 +340,24 @@ fn channel_with_update(
             Ok(())
         })(),
     );
-    let bytes = step("channel size", with_app(current, name, &build.version, notes, &recipe, Some(&pins), None));
-    Ok(bytes)
+    let update = tool_update::Update {
+        version: build.version,
+        package: None,
+        recipe,
+        pins: Some(pins),
+        url: build.url,
+        sha256: build.sha256,
+        more: false,
+    };
+    Ok(step("channel size", with_app(current, name, notes, &update, None)))
 }
 
-/// The app updates a channel file carries.
-fn updates_of(channel: &Value) -> &[Value] {
-    channel["app_updates"]["apps"].as_array().map_or(&[], Vec::as_slice)
+/// The app updates a channel file carries, each program once: `more` has the newer of the two.
+pub fn updates_of(channel: &Value) -> Vec<&Value> {
+    let list = |name: &str| channel["app_updates"][name].as_array().into_iter().flatten();
+    let more: Vec<&Value> = list("more").collect();
+    let apps = list("apps").filter(|app| !more.iter().any(|other| other["name"] == app["name"]));
+    apps.chain(more.iter().copied()).collect()
 }
 
 fn number(channel: &Value) -> u64 {
@@ -313,8 +365,8 @@ fn number(channel: &Value) -> u64 {
 }
 
 /// The text of `NAME.KIND` in the channel's app update of `name`.
-fn text_of<'a>(channel: &'a Value, name: &str, kind: &str) -> Option<&'a str> {
-    let app = updates_of(channel).iter().find(|app| app["name"] == json!(name))?;
+pub fn text_of<'a>(channel: &'a Value, name: &str, kind: &str) -> Option<&'a str> {
+    let app = updates_of(channel).into_iter().find(|app| app["name"] == json!(name))?;
     let file = format!("{name}.{kind}");
     app["files"].as_array()?.iter().find(|f| f["path"] == json!(file))?["text"].as_str()
 }
@@ -339,9 +391,12 @@ pub fn publish_gate(root: &Path, distro: &str, current: &Value, release: &Path, 
     let backend = distro_contract::load(root, distro)?.contract.profile.packages;
     for app in updates_of(current) {
         let name = app["name"].as_str().context("the channel has an app update without a name")?;
-        if let Some(tool) = tool_update::named(name) {
+        if let Some(ours) = Ours::named(name) {
             let updated = app["app_version"].as_str().with_context(|| format!("the app update of {name} has no version"))?;
-            tool_update::publish_gate(root, tool, updated)?;
+            match ours {
+                Ours::Tool(tool) => tool_update::publish_gate(root, tool, updated)?,
+                Ours::Group(group) => group_update::publish_gate(root, group, updated)?,
+            }
             continue;
         }
         let (package, updated) = text_of(current, name, "pins")
@@ -632,6 +687,22 @@ fn requirements(root: &Path, tree: &Tree, distro: &Distro, name: &str, build: &B
     Ok(())
 }
 
+/// A group's version for an update made `today`, above `before`: the date, and for the second one
+/// of a day a count, as in 2026.12.21.1.
+pub fn dated_version(before: &str, today: &str) -> String {
+    let numbers = |version: &str| version.split('.').map(|n| n.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
+    let mut version = numbers(&today.replace('-', "."));
+    if version <= numbers(before) {
+        version = numbers(before);
+        match version.get_mut(3) {
+            Some(count) => *count += 1,
+            None => version.push(1),
+        }
+    }
+    let shown = version.iter().enumerate().map(|(i, n)| if i == 1 || i == 2 { format!("{n:02}") } else { n.to_string() });
+    shown.collect::<Vec<_>>().join(".")
+}
+
 /// The pins with the new build in this distro's section and a version above the one before,
 /// which is how Recipe and recupdate see that there is an update.
 fn render(pins: &str, backend: PackageBackend, name: &str, build: &Build, today: &str) -> Result<String> {
@@ -641,19 +712,8 @@ fn render(pins: &str, backend: PackageBackend, name: &str, build: &Build, today:
     let license = build.license.split_whitespace().collect::<Vec<_>>().join(" ");
     let bytes = fs::metadata(&build.file)?.len();
     let new = format!("{package} {} {bytes} {var} {} {license}", build.sha256, build.url);
-    let numbers = |version: &str| version.split('.').map(|n| n.parse::<u64>().unwrap_or(0)).collect::<Vec<_>>();
     let before = pins.lines().find_map(|l| l.strip_prefix("version ")).context("the pins have no version")?;
-    let mut version = numbers(&today.replace('-', "."));
-    if version <= numbers(before) {
-        // The second build of one day: 2026.12.21.1.
-        version = numbers(before);
-        match version.get_mut(3) {
-            Some(count) => *count += 1,
-            None => version.push(1),
-        }
-    }
-    let shown = version.iter().enumerate().map(|(i, n)| if i == 1 || i == 2 { format!("{n:02}") } else { n.to_string() });
-    let version = shown.collect::<Vec<_>>().join(".");
+    let version = dated_version(before, today);
     let mut replaced = 0;
     let lines: Vec<String> = pins
         .lines()

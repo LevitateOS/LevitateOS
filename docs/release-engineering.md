@@ -137,10 +137,9 @@ true` in the signed manifest; the release notes must then say so). The
   never refuses, when the channel is expired, older than one it saw before,
   dated after its own clock, or has no dates: someone may be hiding newer
   releases from it. `release.json` itself has no `channel` object.
-- `stable.json` may also carry `app_updates`, inside the same signed bytes: a newer
-  recipe and pins for Firefox, for the release the file names and no other (section 8,
-  item 7; the fields are in section 10). `cargo xtask release app-update <distro>
-  firefox` publishes one, `release refresh` keeps it, and the next release drops it.
+- `stable.json` may also carry `app_updates`, inside the same signed bytes: newer
+  recipes of Firefox and of our own programs (section 8, items 7 to 9; the fields are in
+  section 10). `cargo xtask release app-update <distro> NAME` publishes one, `release refresh` keeps it, and the next release drops it.
   `release.json` never has it, and a recupdate from before it ignores it.
 - Withdrawn keys: `channels/revoked.json` (+ `.sig`), `{"kind": "revoked", "schema": 1,
   "serial": N, "date": "YYYY-MM-DD", "revoked": [{"name", "key", "reason"}]}`,
@@ -300,8 +299,9 @@ Recipe, Recdirstat and the recab app each get a "Check for updates" button.
 The button calls `recupdate check` and shows the same answer the system
 updater would. The apps are part of the release (`rec-apps` is a group recipe),
 so a newer app arrives with the release that carries it, through (a) or (b).
-There is no separate app updater. Firefox alone can also change between releases
-(section 8, item 7); `recipe --system update firefox` or the Recipe app installs that.
+There is no separate app updater. Between releases Firefox and our own programs change
+through signed app updates (section 8, items 7 to 9); `recipe --system update NAME` or the
+Recipe app installs those.
 
 On other distributions, where Recipe is installed standalone
 (`docs/recipe-standalone-release.md`), the same button reads a channel file for
@@ -326,7 +326,7 @@ Recipe alone and Recipe replaces its own files.
 4. **Checking: on the button, and once a day with a notice and nothing more.**
 5. **The signing key is one Ed25519 key in a file on the owner's machine.**
 6. **App buttons show the system release** that carries the newer app. Apps
-   are not published or updated on their own (the exceptions: Firefox, item 7, and our own rec* tools, item 8).
+   are not published or updated on their own (the exceptions: Firefox, item 7, and our own programs, items 8 and 9).
 7. **System groups change only with a release.** Each release carries its own
    copy of the recipes pinned to its package snapshot or making up the system
    (every package group for its OS, apps such as konsole included, every other
@@ -336,7 +336,8 @@ Recipe alone and Recipe replaces its own files.
    offered between releases. The public catalog never updates a system group
    on an installed system. Apps and tools keep updating from the catalog.
 
-   *Amended by the owner on 2026-12-21:* Firefox, and only Firefox, may also change
+   *Amended by the owner on 2026-12-21* (and on 2026-12-26 for our own groups, item 9):
+   Firefox, and only Firefox, may also change
    between releases, through an update signed with the release key, because Mozilla
    ships about every two weeks and our releases are monthly. The update is part of the
    signed channel file, so it has the release's checks (signature, withdrawn keys,
@@ -355,7 +356,7 @@ Recipe alone and Recipe replaces its own files.
      in that repository for a newest build: it holds development builds, and their checksums
      come from the same place as the files.
    - **The tool stays a file of the base until its first update.** The update's package then
-     takes exactly the tool's programs over from the base (an app's polkit policy too), and the
+     takes exactly the files it brings over from the base, and the
      base of the next release takes them back. It cannot be removed, which would leave the
      system without the tool.
    - **A version is needed.** The publisher refuses one that is not higher than what systems
@@ -363,20 +364,55 @@ Recipe alone and Recipe replaces its own files.
    - **`min_serial`** says from which release on an update works, so a computer that has not
      taken the newest release still gets it (`--from-serial N`). Without it, only the release
      the channel names.
-   - **When it requires a system release, it is refused.** An update carries the programs
-     alone. When a file beside them changed since a release it is for (service files, settings,
-     a launcher, Recipe's runtime, the libraries an app is built for), the publisher stops.
+   - **Its own files under `/usr` travel with it.** An update brings the programs, and every
+     service file, menu entry or icon of the tool that changed since a release it is for. The
+     text is inside the signed recipe (a menu entry and an icon are in the app's archive). A
+     later update of the tool brings them again. The launcher and icon of the Recab and Updater
+     apps are replaced only where the installer put them. recab has no such files: it writes its
+     service into the other root itself.
+   - **When it requires a system release, it is refused**, and the refusal names which of the three
+     cases below it is: a changed file under `/etc` or a new service (2), Recipe's runtime,
+     another Ginux or the libraries an app is built for (3). When the program works on the
+     release without that change, `--leave-out SOURCE` publishes without it; it then comes
+     with the next system release.
    - **A tool that needs a newer version of another** says so in the file `UPDATE-NEEDS` in its
      folder (the app's folder for an app), a line `NAME VERSION` each. The other's update must
      be published first and becomes a dependency of the signed recipe: Recipe installs both in
      one change, or neither.
-     A need may also name `recfirewall`, which only comes with a release. Every release the
-     update is for must then install it in that version, or the publisher stops.
+     A need names a tool of the base only. A program of item 9 is not on every computer, and
+     a dependency would install it: the tool must do without it where it is absent.
    - A new release may not bring an older tool than an update did (`release publish`).
 
-   Systems have this only from the first release on that carries it. `rec-apps` (the Recipe and
-   Recdirstat apps), `web-console` (recweb) and `firewall` (recfirewall) are group recipes and
-   still change with a release.
+9. **Our programs that are a group update by themselves too** (the owner, 2026-12-26):
+   `rec-apps` (the Recipe and Recdirstat apps, one archive and so one update), `web-console`
+   (recweb), `login-screen` (reclogin) and `firewall` (recfirewall).
+   `cargo xtask release app-update DISTRO GROUP`. It is Firefox's way (item 7), not that of
+   item 8:
+   - **The update is the group's whole recipe**, this tree's, with the archive of
+     `LevitateOS/prebuilt` for this tree's source and the distribution packages the release
+     pins. The package keeps its name, so it owns its files before and after. `remove` takes
+     all of them, `recipe --system install NAME` after it takes the update again while one is
+     kept, and the next release's recipe replaces it.
+   - **A computer without the group is offered nothing**, and `update` does not install it.
+   - **Whether it fits is tried, not read from the text.** The publisher has Recipe make the
+     release's tree and the new one. Other distribution packages or groups below it (case 1),
+     a difference in `/etc`, in what starts with the computer or in the accounts (case 2), or
+     other libraries (case 3) refuse it. A release that does not have the program yet refuses
+     it too: recfirewall comes first with a system release.
+   - **Nothing is restarted.** On an A/B system the change is in the other root and counts
+     after the restart. On a mutable one a running service keeps the program it was started with,
+     and Recipe says so: recweb takes the new one the next time its socket starts it, reclogin
+     and recfirewall with the next start of the computer. So no session ends, and there is
+     no moment without firewall rules.
+
+   **Computers of 1.3 and older.** The names a computer accepts are a list in its own
+   recupdate and Recipe. 1.3's ignore a name they do not know, report it, and take the other
+   updates. But 1.3's Recipe refuses a tool's update that brings more than its programs. So
+   everything those two cannot take is in a second list of the channel, `more`, which they do not
+   read. A new `recupdate` needs a new `recipe` (`UPDATE-NEEDS`), so one update brings
+   both, and from the next daily check on the computer reads `more`. The updates of `recipe`
+   and `recupdate` that teach this must therefore be in `apps`, and an entry in `more`
+   leaves the entry of the same tool in `apps` where it is.
 
 ### When a change needs a system release
 
@@ -404,6 +440,8 @@ and the apps show the firewall only where recfirewall is.
 | a new page in Recab | an update of the Recab app |
 | recfirewall in place of firewalld | a system release, once |
 | later fixes of recfirewall | an update of recfirewall |
+| a changed service file or menu entry of one of our programs, under `/usr` | an update of that program |
+| a changed file under `/etc`, or a new service | a system release |
 
 Never put a change into "the next release" without naming which of the three applies.
 
@@ -431,7 +469,7 @@ Files:
 | Channel pointer | `https://raw.githubusercontent.com/LevitateOS/releases/main/channels/<os>/stable.json` and `.sig` |
 | Fetched release | `/var/cache/recupdate/<serial>/` holding `release.json`, `release.json.sig`, `base.tar.zst`, `boot.tar.zst`, `recipes.tar.zst` |
 | Last daily check | `/var/lib/recupdate/available.json` (world-readable; the answer of the last `check`) |
-| Signed app updates kept for a release | `/var/lib/recupdate/app-updates/<serial>/`: `firefox.rhai`, `firefox.pins` and `update.json` (`{"schema":1,"os","serial","number","signer","apps":[{"name","app_version","version","date","notes","files":{NAME: SHA-256}}]}`). Folders 0755, files 0644, all root's; Recipe reads nothing there that anyone else could have written |
+| Signed app updates kept for a release | `/var/lib/recupdate/app-updates/<serial>/`: `NAME.rhai` of each program, `NAME.pins` of one with distribution packages, and `update.json` (`{"schema":1,"os","serial","number","signer","apps":[{"name","app_version","version","date","notes","files":{NAME: SHA-256}}]}`). Folders 0755, files 0644, all root's; Recipe reads nothing there that anyone else could have written |
 | The release's group recipes | `/usr/lib/recipe/system-recipes/<name>.rhai` (base files; the same recipes as `recipes.tar.zst`). `/usr/lib/recipe/release-recipes/`, their place in 1.0, is an empty folder in every later release (section 6, "Updating from 1.0 takes two steps") |
 
 Manifest additions to section 2: `"schema": 1`, and `recipes` is an archive
@@ -442,9 +480,15 @@ Channel file only, optional, at most 64 KiB with the rest of the file:
 `"app_updates": {"number": N, "apps": [{"name": "firefox", "app_version": "162.0.2",
 "date": "YYYY-MM-DD", "notes": "<advisory URL, or empty>", "files": [{"path":
 "firefox.rhai", "text": "..."}, {"path": "firefox.pins", "text": "..."}]}]}`.
-`number` only goes up for one OS and serial. Exactly those two files, each once, at
-most 32 KiB. An app of another name is left out and reported; any other fault refuses
+`number` only goes up for one OS and serial. Exactly those two files (without the pins for a
+program that pins no packages), each once, at most 32 KiB. `min_serial` is the oldest release
+it is for. A group without pins (`rec-apps`, `web-console`, `login-screen`) also has
+`version`, its recipe's. An app of another name is left out and reported; any other fault refuses
 the whole set, and what a computer kept before stays.
+`"more": [...]`, beside `apps` and written the same way, is read from recupdate 0.4.0 on and
+counts before an entry of the same name in `apps` (section 8, item 9).
+The publisher stops when the file would pass 64 KiB. All 13 names once are about 59 KiB, and a tool in
+both lists counts twice; a system release empties the lists.
 
 Signatures: Ed25519 over the exact bytes of the file. A `.sig` file is one or
 more lines, each a 64-byte signature in base64. 1.0 systems read only the
@@ -549,7 +593,7 @@ has the recipe versions of the programs an app update may change; recupdate comp
 For the names an app update may carry, Recipe takes the recipe kept for the target root's own
 serial before that root's `system-recipes`; what it needs still comes from the release. An app
 update, kept or installed, never makes a release incomplete. A newer release's `apply-release`
-installs that release's Firefox, and applying the same serial again leaves an installed app
+installs that release's own copy, and applying the same serial again leaves an installed app
 update as it is.
 
 JSON lines, the same for `recupdate fetch|apply --json` and

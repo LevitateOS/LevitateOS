@@ -406,6 +406,13 @@ cargo xtask release app-update <distro> firefox --notes <advisory URL> --dry-run
 cargo xtask release app-update <distro> firefox --notes <advisory URL>
 ```
 
+Our own programs go the same way, each by itself: `cargo xtask release app-update <distro> NAME
+--from-serial N --dry-run`, then without `--dry-run`. Build and publish its prebuilt first. The
+names, what an update may bring and what 1.3 can take: `docs/release-engineering.md`, section 8,
+items 8 and 9. For 1.3 the updates of `recipe` and then `recupdate` come before all others.
+Before that `recipe` goes out, try on a 1.3 system one recipe that starts a program inside
+Ginux: the update leaves a change of `src/bin/recipe/runtime.rs` out.
+
 LevitateOS takes the newest build of the Fedora updates repository, AcornOS `firefox-esr` from Alpine's
 community repository (the app update and the recipe keep the name `firefox`). The package comes from the
 published release's pins: a release that pins Alpine's `firefox` stays on it, and only a new release
