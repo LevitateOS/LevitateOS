@@ -19,9 +19,13 @@ many minutes after its turn came. The exit status is the command's. XTASK_NO_QUE
 without waiting.";
 
 fn main() {
+    // Refused, as `cargo xtask queue` does, never run with a changed argument.
     let args: Vec<String> = std::env::args_os()
         .skip(1)
-        .map(|arg| arg.to_string_lossy().into_owned())
+        .map(|arg| {
+            arg.into_string()
+                .unwrap_or_else(|arg| usage(&format!("{} is not valid UTF-8", arg.display())))
+        })
         .collect();
     let (limit, command) = match parse(&args) {
         Ok(Some(parsed)) => parsed,
@@ -29,15 +33,17 @@ fn main() {
             println!("{USAGE}");
             return;
         }
-        Err(message) => {
-            eprintln!("error: {message}\n\n{USAGE}");
-            std::process::exit(2);
-        }
+        Err(message) => usage(&message),
     };
     if let Err(error) = queue::run(limit, command) {
         eprintln!("error: {error:#}");
         std::process::exit(1);
     }
+}
+
+fn usage(message: &str) -> ! {
+    eprintln!("error: {message}\n\n{USAGE}");
+    std::process::exit(2);
 }
 
 type Parsed<'a> = (Option<Duration>, &'a [String]);
