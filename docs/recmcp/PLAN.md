@@ -160,7 +160,7 @@ Recipe's: `[a-z0-9._-]{1,128}`, optionally after `SOURCE:`, never starting with 
 | `show` | `page`: `overview`, `browse`, `program`, `installed`, `run`, `storage`, `sources`, `files`, `processes`, `image`; `name?`, `run?`, `path?` | `{page, container, summary}` | yes / no / yes / no |
 | `container` | `what`: `about`, `storage`, `sources`, `processes` | `about`: name, system, version, account, folders, network in use, runs under way | yes / no / yes / no |
 | `find_recipes` | `words?`, `category?`, `all?`, `after?` | `{found, recipes:[{name,version,description,category,installed,why_not?}], more?}`, 20 at a time | yes / no / yes / no |
-| `read_recipe` | `name`, `source?` | `{name,version,source,sha256,does,programs,keeps,homepage,license,uses:{hosts,download_max,memory,time,starts_programs},new_since_installed?}` | yes / no / yes / no |
+| `read_recipe` | `name`, `source?` | `{name,version,source,sha256,programs,uses:{hosts,download_max,memory,time,starts_programs},new_since_installed?}`; the author's words stand in `message` only, between marked lines | yes / no / yes / no |
 | `installed` | `upstream?` | `{programs:[{name,version,update?,asks_more?:[…],newer_upstream?}]}` | yes / no / yes / yes |
 | `run_status` | `run?`, `after?`, `wait_secs?` (0 to 45) | without `run`: the newest 20. With: `{run,title,command,state,step,progress?,next,result?}` | yes / no / yes / no |
 | `read_file` | `path`, `from_line?`, `lines?` | a file: `{lines,more?}`, with at most 12 KB of it in `message`; a folder: `{entries}`; anything else: what it is | yes / no / yes / no |

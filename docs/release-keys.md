@@ -327,7 +327,8 @@ again.
   `/usr/share/levitate/release-keys/` that is not withdrawn. A `.sig` file may
   hold several lines; one good line is enough.
 - It fetches `channels/revoked.json` on every check, remembers the newest list
-  it verified (`/var/lib/recupdate/revoked.json`), and joins it with the floor
+  it verified (`/var/lib/recupdate/revoked.signed`, the list with its
+  signature), and joins it with the floor
   in the base. <!-- true while distro/keys/release holds no *.root.pub; change when one is added -->
   A base that carries no root key (1.1) counts the
   check as made and says that no list can apply to it. `apply` and `fetch`

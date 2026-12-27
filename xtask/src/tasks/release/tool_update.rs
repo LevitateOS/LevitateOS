@@ -123,8 +123,9 @@ macro_rules! app {
 }
 
 pub const TOOLS: [Tool; 8] = [
-    // recab writes its service into the other root itself, from its own program.
-    Tool { name: "recab", package: Some("recab"), folder: "tools/recab", part: "", programs: &[("recab", "usr/bin/recab")], own: &[], watched: &[] },
+    // recab writes its service into the other root itself, at `recab copy` and `recab update`: no
+    // app update brings a changed one.
+    Tool { name: "recab", package: Some("recab"), folder: "tools/recab", part: "", programs: &[("recab", "usr/bin/recab")], own: &[], watched: &["src/services", "src/package.rs"] },
     app!("recab-gui", "recab"),
     app!("updater-gui", "updater"),
     Tool {

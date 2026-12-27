@@ -97,8 +97,9 @@ Who may have the mark given, which is the real decision:
   is first needed would be sudo again; asking once for all time would give root to
   any program that starts an agent.
 - **After a restart** the mark in memory is gone with the process. An agent that
-  was working for an event is started again by a root-owned unit from the
-  system's own record.
+  a rule had started is not started again from the record: the rule starts it
+  again only if what woke it still holds (section 14). If it no longer does,
+  nothing starts and no "ended" message is sent.
 
 ## 4. Root inside the mark
 
@@ -762,6 +763,8 @@ put the check in.
 
 ### Marks: recagent makes them itself
 
+- The syslog does not name the unit on a line, so each `sudo` in a mark leaves
+  `recagent: sudo of NAME in UNIT` in `/var/log/messages`.
 - One OpenRC service, `recagent`, in the default runlevel. It listens on the same
   three sockets and starts the same launcher, stop switch and watcher for them.
 - A mark has the same name and place, `/agent.slice/agent-<uid>-<n>.service`, in

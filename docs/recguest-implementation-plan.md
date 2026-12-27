@@ -1,8 +1,8 @@
 # recguest Implementation Plan
 
-Last updated: 2026-11-15
+Last updated: 2026-12-27
 
-Status: **planned, not started.** The crate scaffold exists (`tools/recguest`, repo `LevitateOS/recguest`, commit `3c606de`) with only `--help`/`--version`. This document is the task list for implementing the agent. Work task by task, in order, and **commit after each task** — in the recguest repo for crate work, and submodule-first for anything that lands in the superproject (commit inside the submodule, push, then commit the submodule pointer in the superproject).
+Status: **tasks 1 to 4 done; task 5 (proof in real guests) open.** The five commands are in `tools/recguest/src/main.rs`, the protocol check is `tools/recguest/examples/protocol_check.rs`, and LevitateOS, EmberOS and AcornOS start recguest when the machine has its virtio port. This document is the task list for implementing the agent. Work task by task, in order, and **commit after each task** — in the recguest repo for crate work, and submodule-first for anything that lands in the superproject (commit inside the submodule, push, then commit the submodule pointer in the superproject).
 
 Design bounds (from `docs/rec-runtime-ports.md`, do not widen without a new decision):
 

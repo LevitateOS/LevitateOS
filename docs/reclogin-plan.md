@@ -1,6 +1,6 @@
 # reclogin: Implementation Plan
 
-Status: **plan, written 2026-11-15 on the owner's word. All stages are written in `tools/reclogin`, including the guest account; none was built into an image or run. Stage 10 is written too: both prebuilts are published (`login-screen-86d815752d902d81`, LevitateOS; `login-screen-ffd914bc27cad91d`, AcornOS), and the switch from SDDM is written (2026-11-16): `recipes/login-screen.rhai` installs it on both OSes; nothing of it has been built into an image or run.** It builds what these documents settle and changes none of it:
+Status: **plan, written 2026-11-15 on the owner's word. All stages are written in `tools/reclogin`, including the guest account. Stage 10 is done too: it is built, and `recipes/login-screen.rhai` installs it on the desktop systems of both OSes.** It builds what these documents settle and changes none of it:
 
 - `docs/reclogin.md`: what reclogin is, the screens, the owner's decisions.
 - `docs/reclogin-guest.md`: the guest account.

@@ -3,8 +3,10 @@
 Status: approved by the owner on 2026-11-15 (the decisions are in section 8).
 Built and published: LevitateOS 1.0 and AcornOS 1.0 (2026-11-18), with
 recupdate, `recab update`, `cargo xtask release publish` and the release
-channel. Never run by an automated test: `recab update`, `recupdate apply`
-and the Updater. It answers `docs/product-handoff.md` §2.10 ("one
+channel. The release gate has an `update` scenario (`testing/gate.toml`) for
+`recab update` and `recupdate apply`, on LevitateOS and EmberOS with two roots
+and with one; AcornOS joins once an AcornOS release of 1.2 or later is public.
+No automated test drives the Updater. It answers `docs/product-handoff.md` §2.10 ("one
 release-engineering track for all updates").
 
 ## 1. What a release is
@@ -146,7 +148,8 @@ true` in the signed manifest; the release notes must then say so). The
   signed by a root key. The `kind` field separates the list from a release manifest: a
   release manifest is never a revocation list. Systems join three lists: the floor in their base
   (`/usr/share/levitate/release-keys/revoked.json`), the newest list they
-  verified before (`/var/lib/recupdate/revoked.json`), and the published one.
+  verified before (`/var/lib/recupdate/revoked.signed`, the list with its
+  signature), and the published one.
   A list with a lower serial than one already known, or not signed by a root
   key, is ignored and reported; an entry naming a root key is ignored.
 - A release may carry `bridge.json` + `.sig`: a byte copy of its
@@ -195,13 +198,14 @@ The same operation serves both kinds of installation. Only the root differs.
 `recab update`, and a "Check for updates" button on the recab app's one page:
 
 1. `recupdate fetch`.
-2. Make the other root a copy of the booted root (`recab copy`).
+2. Bring the other root up to date with the booted one (`recab copy`); what
+   the other root has of its own is kept.
 3. Recipe applies the update to the other root (the three steps above).
 4. recab writes the new boot files for the other root's boot entry.
 5. `recab boot-other`: the next start uses the other root once.
 
 Nothing touches the booted root. If the download or the apply is interrupted,
-the other root is simply overwritten on the next try. If the updated root does
+the next try starts again with the same copy. If the updated root does
 not start, the machine boots the previous root again: that is the existing
 rule, with nothing added for updates.
 
@@ -564,7 +568,10 @@ it; `fetch-parts --from` and a resumed `apply` use only the lists on disk. A
   the installed release, as `notice` does every day. It installs nothing. A set with a lower
   number than the kept one, or the same number and other content, is refused with a non-zero
   exit. A channel that is refused, out of reach or without `app_updates` leaves what is kept.
-  A set whose signer is withdrawn is dropped.
+  A set whose signer is withdrawn is dropped. While the online list of
+  withdrawn keys cannot be checked, `notice` and `app-updates` keep no new set
+  (the one kept before stays) and `app-updates` exits non-zero;
+  `--skip-revocation-check` keeps it.
 - `recupdate notify-user`: run at session start for each user: reads
   `available.json` and sends one desktop notification per new serial, one for a
   partly installed release, one per new app version kept for this release, and one per

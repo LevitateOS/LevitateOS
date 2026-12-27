@@ -48,7 +48,7 @@ No X server, no Wayland compositor, no Qt, no GPU driver stack.
 - **Drawing library:** pure Rust (`tiny-skia` for shapes and images, `cosmic-text` for text with proper shaping and fallback fonts).
 - **Input:** `libinput`, the same library the desktops use, so touchpads, mice and touchscreens behave as people expect. It asks for each device, and that request goes to `reclogind`, which opens it.
 - **Keyboard layouts:** `libxkbcommon` with the layouts the system is set to. The screen shows the layout in use and switches between the configured ones.
-- **Size:** the design is laid out for 1920×1080 and scaled as a whole to the real screen, using the screen's physical size where the display reports it.
+- **Size:** the design is laid out for 1920×1080 and scaled as a whole to the real screen.
 - **Several monitors:** the login is on the primary one; the others show the background and the mark. Plugging a monitor in or out redraws.
 - **Idle:** the display is switched off after the idle time and wakes on any input. A typed password is cleared after a minute without input.
 - **On-screen keyboard:** a part of the greeter. It types only into the greeter's own fields.
@@ -74,7 +74,7 @@ The session files in `/usr/share/wayland-sessions` and `/usr/share/xsessions` sa
 - **X session (LXQt on AcornOS):** reclogin hands the session's console device to the user, starts the X server for that user on it with the console as its input, waits until it says which display number it took, writes the access key for it, and then runs the session's command. When the session ends, reclogin stops the X server. This replaces what `startx` and SDDM did, in about one small module, with no extra program to ship.
 - **Session bus:** where logind does not provide one (OpenRC), the session is started under `dbus-run-session`.
 
-When the desktop exits, `reclogind` closes the PAM session, ends what is left of that login through logind, switches back to console 7 and starts a fresh greeter.
+When the desktop exits, `reclogind` closes the PAM session, ends a guest's left-over programs (a person's programs left running may run on), switches back to console 7 and starts a fresh greeter.
 
 ## 6. The other things on the screen
 

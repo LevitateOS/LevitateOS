@@ -135,12 +135,13 @@ impl Start {
     /// stand-ins' `TMPDIR`. No run reads what another one, at the same time or cut off
     /// before, left there.
     fn of_story(story: &Story) -> Result<Self> {
-        // In /tmp whatever this xtask's TMPDIR is: apps show paths in it, and a long one
-        // would break the lines stories expect.
+        // In memory: an app that writes and truncates its files on a stalled disk is not
+        // idle until the disk answers. Not this xtask's TMPDIR either: apps show paths in
+        // the folder, and a long one would break the lines stories expect.
         let dir = tempfile::Builder::new()
             .prefix("story-")
-            .tempdir_in("/tmp")
-            .context("making the story's folder in /tmp")?;
+            .tempdir_in("/dev/shm")
+            .context("making the story's folder in /dev/shm")?;
         let mut start = Self {
             args: Vec::new(),
             env: vec![("TMPDIR".to_string(), dir.path().display().to_string())],

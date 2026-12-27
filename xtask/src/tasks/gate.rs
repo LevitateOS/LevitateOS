@@ -1007,8 +1007,12 @@ fn logged_append(mut command: Command, log: &Path) -> Result<()> {
 }
 
 fn xtask(root: &Path) -> Result<Command> {
-    let exe = std::env::current_exe().context("finding the xtask binary")?;
-    let mut command = Command::new(exe);
+    use std::os::unix::process::CommandExt;
+    let mut command = Command::new(crate::util::repo::own_program());
+    // Listed under the name this run was started with, not the `/proc` path.
+    if let Some(name) = std::env::args_os().next() {
+        command.arg0(name);
+    }
     command.current_dir(root);
     Ok(command)
 }

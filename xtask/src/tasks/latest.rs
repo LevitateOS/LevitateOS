@@ -168,13 +168,9 @@ fn kernel_problems(_root: &Path, _distro: &str, variant: &distro_contract::Varia
 }
 
 fn lock_problems(root: &Path, distro: &str) -> Vec<Problem> {
-    let exe = match std::env::current_exe() {
-        Ok(exe) => exe,
-        Err(error) => return vec![problem("locks", format!("locks: cannot find this program: {error}"))],
-    };
     let out = Command::new("timeout")
         .args(["-k", "5", "100"])
-        .arg(&exe)
+        .arg(crate::util::repo::own_program())
         .args(["base", "lock", distro, "--check"])
         .current_dir(root)
         .stdin(Stdio::null())

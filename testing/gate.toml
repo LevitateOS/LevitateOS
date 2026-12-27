@@ -33,8 +33,9 @@ cells = [
   # EmberOS has no desktop or login screen, so those cells are limited to the
   # desktop variants (desktop-boot itself is headless-safe and runs for all).
   # Wanted, not yet a scenario: EmberOS server checks (sshd enabled via the
-  # boot step, port 9090 open on a fresh system and recweb installed with the
-  # group recipe `web-console` (decided 2026-12-14; recweb is not in the base),
+  # boot step, port 9090 closed on a fresh system until opened with
+  # recfirewall, and recweb installed with the group recipe `web-console`
+  # (decided 2026-12-14; recweb is not in the base),
   # wired-only NetworkManager, default server set installs).
   { scenario = "desktop-boot" },
   { scenario = "install",             mode = "ab",      flavour = "desktop", driver = "ui", distro = ["levitate", "acorn"] },

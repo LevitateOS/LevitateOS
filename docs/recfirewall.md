@@ -225,7 +225,9 @@ it**. In recweb this also says when the port is the one this page came in on.
   changes in Recab does: polkit keeps the password for a few minutes for `state`
   and `check`, and asks each time for `change`.
 - *In recweb* reading uses administrator access when it is on, and a change needs
-  it, as for everything else there.
+  it, as for everything else there. Without it the parts "Refused in the last
+  hour" and "Opened by other programs" say "Not looked at: needs administrator
+  access".
 
 **Where it is.** Each system has it in one place: LevitateOS and AcornOS on the
 desktop, EmberOS, which has no desktop, in recweb. No other system has recweb.
@@ -435,7 +437,9 @@ On all three systems, in virtual machines, with a second machine on the network:
 7. **Decided 2026-12-27: finding Windows computers and network scanners stays
    closed**, on all three systems. Their answers come from UDP source port 3702
    (WS-Discovery), and the shipped file does not let them in, as in 1.3. A person
-   or their AI makes an opening when it is needed.
+   or their AI makes an opening when it is needed. The opening that lets the
+   answers in is 32768-60999/udp, for the address of that scanner or computer
+   only: they arrive at a random port, so opening 3702/udp does not help.
 8. **Decided 2026-12-27: recfirewall has its own public repository**, as our other
    tools: github.com/LevitateOS/recfirewall, the submodule `tools/recfirewall`. This
    design and its tests (`testing/recfirewall`) stay in the superproject.

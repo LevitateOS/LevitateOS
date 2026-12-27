@@ -8,6 +8,15 @@ pub fn repo_root() -> Result<PathBuf> {
         .context("xtask is expected at <repo>/xtask")
 }
 
+/// The program that is running, for starting it again: the same file also after a rebuild
+/// has replaced or removed it in `target/`. The path names this process, so that it holds
+/// when another program (`timeout`) runs it, and it ends with the process. The program
+/// started through it finds itself in the same folder, with ` (deleted)` after its name
+/// once the file is gone.
+pub fn own_program() -> PathBuf {
+    PathBuf::from(format!("/proc/{}/exe", std::process::id()))
+}
+
 /// Cargo's target directory for this checkout (`CARGO_TARGET_DIR`, else `<repo>/target`).
 pub fn cargo_target_dir(root: &Path) -> PathBuf {
     std::env::var_os("CARGO_TARGET_DIR")

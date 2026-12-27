@@ -55,11 +55,10 @@ recfirewall (delete this paragraph after the three):
   Firewall page. SSH stays open to everyone when you turn it on. A small service holds the
   rules, so that no other program can change or wipe them." On a desktop: "Plasma's
   firewall page" (LevitateOS) or "firewall-config" (AcornOS) "is gone with firewalld."
-- Updating: "Ports and services you opened permanently in firewalld are taken over at the
-  first start of the new release, for the zone that is the default one. Look at `sudo
-  recfirewall state` after it: it lists what was not taken over, such as rich rules, other
-  zones and port forwards. If you reach this computer over SSH through one of those, open
-  SSH in the default zone before you update."
+- Updating: "The settings of all firewalld zones in use, rich rules included, are taken over
+  at the first start of the new release. A port opens only for those who got in on every
+  network; SSH stays open. `sudo recfirewall state` lists what was not taken over, such as
+  port forwards and rules with a limit."
 - Updating: "If you had turned firewalld off, the new firewall is on after the update."
 - Updating, one root: "The new firewall starts with the restart that ends the update. Until
   then firewalld goes on with its old rules; do not restart it by itself, because its files
