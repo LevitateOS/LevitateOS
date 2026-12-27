@@ -148,11 +148,11 @@ pub fn prepare(root: &Path, distro: &Distro, group: &Group, current: &Value, fro
     if group.package.is_some() {
         tool_update::says_version(&archive.files.join(group.program), &version)?;
     } else {
-        for (release, has) in &then {
+        for ((release, has), (_, manifest)) in then.iter().zip(&releases) {
             let (url, _) = archive_of(&has.recipe, &end).context("the release names no archive")?;
             let place = url.strip_suffix(&end).unwrap_or(url);
             let theirs = tool_update::fetch_manifest(place)?.with_context(|| format!("{place}/prebuilt.json is gone"))?;
-            tool_update::same_libraries(group.program, &version, &archive.manifest, &theirs, release)?;
+            tool_update::same_libraries(root, distro, group.program, &version, &archive.manifest, &theirs, release, manifest)?;
         }
     }
 

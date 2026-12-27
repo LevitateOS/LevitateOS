@@ -180,8 +180,9 @@ back. With the name of a rec* tool it publishes that tool alone: the archive Lev
 for this tree's source, when its version is higher than what systems have. It brings the programs, and
 the tool's own files under /usr that changed since the release (a service file, a menu entry, an
 icon). It is refused, with the case named, when it needs a system release: a changed file under
-/etc, a new service, another runtime or other libraries. --leave-out SOURCE: the program works on
-the release without this change, which then waits for the system release.
+/etc, a new service, another runtime or other libraries, or a change to recinit-boot, recboot's
+program that starts the computer. --leave-out SOURCE: the program works on the release without this
+change, which then waits for the system release.
 --works-with-release-ginux: Recipe was tried with the release's Ginux. --from-serial N offers it to
 systems still on the releases from N on too. rec-apps (Recipe and Recdirstat), web-console (recweb),
 login-screen (reclogin) and firewall (recfirewall) are groups: the update is this tree's recipe of

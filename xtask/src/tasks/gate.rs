@@ -2807,6 +2807,16 @@ pub fn publish_check(
         .to_owned();
     let matrix = load_matrix_at(root, &commit).map_err(|e| refuse(format!("{e:#}")))?;
     report_passed(distro, &report, &matrix).map_err(|e| refuse(format!("{e:#}")))?;
+    // The report's word for each cell is checked against the record of the run it names.
+    for cell in matrix.level("release")?.cells.iter().filter(|c| c.runs_on(distro)) {
+        let run = report["cells"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|c| c["distro"] == distro && c["line"].as_u64() == Some(cell.line as u64))
+            .and_then(|c| c["run"].as_str());
+        passing_run(cell, run).map_err(|e| refuse(format!("{}: {e:#}", cell.label())))?;
+    }
 
     let product = release_product(&report, distro).expect("report_passed checked it");
     let release_dir = match dir {

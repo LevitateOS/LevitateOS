@@ -6,8 +6,9 @@
 //! Systems never look there for something newer: the signed recipe names the one archive, with its
 //! SHA-256. An update brings the tool's programs (and an app's polkit policy), and those of its
 //! other files under /usr that changed since a release it is for: a service file, a menu entry, an
-//! icon. A file under /etc, a new service, Recipe's runtime or the Qt an app is built for come
-//! with a system release: the update is refused, and the refusal names the case ([`Case`]).
+//! icon. A file under /etc, a new service, Recipe's runtime, the Qt an app is built for or
+//! recinit-boot, recboot's program that starts the computer, come with a system release: the
+//! update is refused, and the refusal names the case ([`Case`]).
 //! `--leave-out` publishes without such a change, when the program works on the release without it.
 //!
 //! A tool that needs a newer version of another one says so in the file `UPDATE-NEEDS` of its
@@ -19,6 +20,7 @@
 use anyhow::{Context, Result, bail, ensure};
 use distro_contract::profile::PackageBackend;
 use serde_json::Value;
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -159,7 +161,8 @@ pub const TOOLS: [Tool; 8] = [
             systemd("dist/recboot-refresh.service", "usr/lib/systemd/system/recboot-refresh.service"),
             openrc("dist/recboot-refresh.openrc", "etc/init.d/recboot-refresh"),
         ],
-        watched: &["dist"],
+        // recinit-boot starts the computer: no update brings it.
+        watched: &["dist", RECINIT_BOOT],
     },
     Tool {
         name: "recipe",
@@ -196,7 +199,7 @@ pub const TOOLS: [Tool; 8] = [
             systemd("dist/recupdate-notice.service", "usr/lib/systemd/system/recupdate-notice.service"),
             systemd("dist/recupdate-notice.timer", "usr/lib/systemd/system/recupdate-notice.timer"),
             systemd("dist/recupdate-after-update.service", "usr/lib/systemd/system/recupdate-after-update.service"),
-            openrc("dist/recupdate-notice.periodic", "etc/periodic/daily/recupdate-notice"),
+            openrc("dist/recupdate-notice.periodic", "etc/periodic/hourly/recupdate-notice"),
             openrc("dist/recupdate-after-update.openrc", "etc/init.d/recupdate-after-update"),
             own("dist/recupdate-notify.desktop", "etc/xdg/autostart/recupdate-notify.desktop"),
         ],
@@ -206,12 +209,27 @@ pub const TOOLS: [Tool; 8] = [
 
 pub const GUI: &str = "tools/gui";
 const GINUX: &str = "tools/ginux";
+const BUILDER: &str = "distro/builder";
+/// recupdate and Recipe, from the versions on that read the channel's list `more`.
+const READ_MORE: [(&str, &str); 2] = [("recipe", "0.5.0"), ("recupdate", "0.4.0")];
+/// The source of recboot's program in the initramfs.
+const RECINIT_BOOT: &str = "src/bin/recinit_boot.rs";
 /// Where a tool says which others it needs.
 const NEEDS: &str = "UPDATE-NEEDS";
 /// The inputs of an app's prebuilt that say which Qt and system libraries it is built for.
 pub const LIBRARIES: [&str; 2] = ["apps_build_lock", "base_lock"];
 
 impl Tool {
+    /// Its programs on a system with `backend`.
+    fn programs(&self, backend: PackageBackend) -> Vec<(&'static str, &'static str)> {
+        let mut programs = self.programs.to_vec();
+        // rec-power is in AcornOS's base alone.
+        if self.name == "recboot" && backend == PackageBackend::Apk {
+            programs.push(("rec-power", "usr/bin/rec-power"));
+        }
+        programs
+    }
+
     /// The prebuilt it is in, as family and name.
     fn prebuilt(&self, distro: &str) -> (&'static str, String) {
         match self.package {
@@ -423,7 +441,7 @@ fn changed_own(
     if args.last() == Some(&"--") {
         return Ok(Vec::new());
     }
-    let (mut brought, mut part, mut release) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut brought, mut start, mut part, mut release) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for line in git(&repo, &args)?.lines() {
         let (kind, source) = line.split_once('\t').context("git diff printed no name")?;
         if left_out.contains(&source) {
@@ -431,7 +449,9 @@ fn changed_own(
         }
         let named = tool.own.iter().position(|own| own.source == source);
         let Some((at, own)) = named.map(|at| (at, &tool.own[at])) else {
-            if tool.name == "recipe" {
+            if source == RECINIT_BOOT {
+                start.push(format!("{source} changed since {since}: recinit-boot starts the computer"));
+            } else if tool.name == "recipe" {
                 release.push(format!("{source} changed since {since}: Recipe runs programs with the runtime the release has"));
             } else {
                 part.push(format!("{source} changed since {since}, and it is none of the files an update knows"));
@@ -456,6 +476,9 @@ fn changed_own(
         what.push("if the program works on the release without one of these, publish it without: --leave-out SOURCE[,SOURCE]".into());
         what
     };
+    if !start.is_empty() {
+        return Err(needs_release(tool.name, version, Case::Distribution, &advice(start)));
+    }
     if !part.is_empty() {
         return Err(needs_release(tool.name, version, Case::Part, &advice(part)));
     }
@@ -613,6 +636,15 @@ pub fn prepare(root: &Path, distro: &Distro, tool: &Tool, current: &Value, now: 
     brought.sort_unstable();
     brought.dedup();
     let more = !brought.is_empty();
+    // A computer reads `more` only with both, so until then neither of the two may be there.
+    if more && READ_MORE.iter().any(|(name, _)| *name == tool.name) && !reads_more(root, current, &releases[0])? {
+        let leave: BTreeSet<&str> = said.left_out.iter().copied().chain(brought.iter().map(|at| tool.own[*at].source)).collect();
+        bail!(
+            "{} must go into the list the installed release reads. Leave these out: --leave-out {}",
+            tool.name,
+            leave.into_iter().collect::<Vec<_>>().join(",")
+        );
+    }
     let deps = dependencies(root, tool.name, &[Path::new(tool.folder).join(tool.part)], current, &releases[0], more)?;
 
     let (family, package) = tool.prebuilt(distro.id());
@@ -620,10 +652,11 @@ pub fn prepare(root: &Path, distro: &Distro, tool: &Tool, current: &Value, now: 
     let archive = published(root, tool.name, &version, family, &package, work.path())?;
     if tool.package.is_none() {
         for (release, then) in &releases {
-            same_libraries(tool.name, &version, &archive.manifest, &released_apps(root, then, distro.id())?, &format!("{os}-{release}"))?;
+            let theirs = released_apps(root, then, distro.id())?;
+            same_libraries(root, distro, tool.name, &version, &archive.manifest, &theirs, &format!("{os}-{release}"), then)?;
         }
     }
-    let mut files: Vec<&str> = tool.programs.iter().map(|(file, _)| *file).chain(tool.notices().iter().copied()).collect();
+    let mut files: Vec<&str> = tool.programs(backend).into_iter().map(|(file, _)| file).chain(tool.notices().iter().copied()).collect();
     if tool.package.is_none() {
         files.extend(brought.iter().map(|at| tool.own[*at].path));
     }
@@ -652,18 +685,72 @@ pub fn prepare(root: &Path, distro: &Distro, tool: &Tool, current: &Value, now: 
     Ok(Update { version, package: None, recipe, pins: None, url: archive.url, sha256: archive.sha256, more })
 }
 
+/// Whether the computers of the release `from` read `more`: that release, or an update in `apps`
+/// for it, has each of [`READ_MORE`].
+fn reads_more(root: &Path, current: &Value, from: &(u64, Value)) -> Result<bool> {
+    let (serial, manifest) = from;
+    for (name, first) in READ_MORE {
+        let tool = named(name).with_context(|| format!("{name} is not a tool"))?;
+        let released = program_version(root, tool.folder, &[tool.part], Some(manifest))?;
+        let updated = current["app_updates"]["apps"].as_array().into_iter().flatten().any(|app| {
+            app["name"].as_str() == Some(name)
+                && app["app_version"].as_str().is_some_and(|has| !newer(first, has))
+                && app["min_serial"].as_u64().is_some_and(|min| min <= *serial)
+        });
+        if newer(first, &released) && !updated {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// An app's build is for the Qt and the system libraries of the release whose own build is `theirs`.
+#[allow(clippy::too_many_arguments)]
 pub fn same_libraries(
+    root: &Path,
+    distro: &Distro,
     name: &str,
     version: &str,
     ours: &distro_builder::prebuilt::Manifest,
     theirs: &distro_builder::prebuilt::Manifest,
     release: &str,
+    manifest: &Value,
 ) -> Result<()> {
     if LIBRARIES.iter().all(|input| ours.inputs.contains_key(*input) && ours.inputs.get(*input) == theirs.inputs.get(*input)) {
         return Ok(());
     }
-    Err(needs_release(name, version, Case::Release, &[format!("it is built for other libraries (Qt) than {release} has")]))
+    // A lock also changes when a package is added to it. What counts is that every package the
+    // release had is still the same one.
+    let backend = distro_contract::load(root, distro.id())?.contract.profile.packages;
+    let (repo, at, _) = place(root, BUILDER, Some(manifest))?;
+    let (mut then, mut now) = (BTreeSet::new(), BTreeSet::new());
+    for layer in [base::Layer::Base, base::Layer::AppsBuild] {
+        let lock = base::lock_path(root, distro, backend, layer);
+        let inside = lock.strip_prefix(root.join(BUILDER))?;
+        then.extend(locked_packages(&git(&repo, &["show", &format!("{at}:{}", inside.display())])?));
+        now.extend(locked_packages(&fs::read_to_string(&lock).with_context(|| format!("reading {}", lock.display()))?));
+    }
+    ensure!(!then.is_empty(), "the package locks of {release} name no package");
+    let differ: Vec<&str> = then.difference(&now).map(|(package, ..)| package.as_str()).collect();
+    if differ.is_empty() {
+        return Ok(());
+    }
+    let what = format!("it is built with other libraries (Qt) than {release} has: {}", differ.join(", "));
+    Err(needs_release(name, version, Case::Release, &[what]))
+}
+
+/// The packages a lock file names: name, version and SHA-256.
+fn locked_packages(lock: &str) -> Vec<(String, String, String)> {
+    lock.lines()
+        .skip_while(|line| !line.starts_with("fn packages()"))
+        .filter(|line| line.trim_start().starts_with("[\""))
+        .filter_map(|line| {
+            // ["name", "version", "URL", "SHA-256"]
+            let fields: Vec<&str> = line.split('"').skip(1).step_by(2).collect();
+            let [package, id, _, sha256] = fields[..] else { return None };
+            Some((package.to_owned(), id.to_owned(), sha256.to_owned()))
+        })
+        .collect()
 }
 
 /// Recipe's own command on this computer.
@@ -697,8 +784,8 @@ fn recipe(
     };
     let name = tool.name;
     let mut placed: String = tool
-        .programs
-        .iter()
+        .programs(backend)
+        .into_iter()
         .map(|(file, path)| {
             let mode = if path.ends_with(".policy") { "0o644" } else { "0o755" };
             format!("    [\"{file}\", \"{path}\", {mode}],\n")

@@ -503,7 +503,8 @@ fn take_signatures(dir: &Path, manifest: &Value, release_bytes: &[u8], release: 
     Ok(())
 }
 
-/// Step 2: the manifest's `source` names committed, pushed source. `--allow-unpushed` is
+/// Step 2: the manifest's `source` names committed, pushed source, and each submodule commit is
+/// the one the release commit records. `--allow-unpushed` is
 /// recorded in the signed manifest as `source.unpushed`, like the other overrides.
 fn provenance(root: &Path, manifest: &mut Value, allow_dirty: bool, allow_unpushed: bool) -> Result<()> {
     let source = &manifest["source"];
@@ -541,6 +542,13 @@ fn provenance(root: &Path, manifest: &mut Value, allow_dirty: bool, allow_unpush
         if let Err(error) = remote::exec("gh", &["api", &format!("repos/{slug}/commits/{sha}"), "--jq", ".sha"], None, 60) {
             missing.push(format!("{path} {sha} is not on {slug}: {}", first_line(&error)));
         }
+        match recorded_commit(root, &source["submodules"], commit, path) {
+            Some(recorded) if recorded == sha => {}
+            recorded => missing.push(format!(
+                "{path} is at {sha}, but the release commit records {}",
+                recorded.as_deref().unwrap_or("no readable commit for it")
+            )),
+        }
     }
     if !missing.is_empty() {
         ensure!(
@@ -553,6 +561,24 @@ fn provenance(root: &Path, manifest: &mut Value, allow_dirty: bool, allow_unpush
         eprintln!("[warn] publishing with unpushed source because of --allow-unpushed: {}", missing.join("; "));
     }
     Ok(())
+}
+
+/// The commit recorded for the submodule at `path`: by the release commit, or, for a submodule
+/// inside a submodule, by the commit `submodules` names for the one around it.
+fn recorded_commit(root: &Path, submodules: &Value, commit: &str, path: &str) -> Option<String> {
+    let parent = submodules
+        .as_object()?
+        .iter()
+        .filter_map(|(dir, sha)| Some((dir, sha.as_str()?, path.strip_prefix(dir.as_str())?.strip_prefix('/')?)))
+        .max_by_key(|(dir, ..)| dir.len());
+    let (dir, commit, path) = match parent {
+        Some((dir, sha, rest)) => (root.join(dir), sha, rest),
+        None => (root.to_path_buf(), commit, path),
+    };
+    let output = Command::new("git").arg("-C").arg(dir).args(["ls-tree", commit, "--", path]).output().ok()?;
+    let line = String::from_utf8(output.stdout).ok()?;
+    let mut fields = line.split_whitespace();
+    (fields.next()? == "160000").then(|| fields.nth(1).map(str::to_owned))?
 }
 
 fn first_line(error: &anyhow::Error) -> String {
@@ -687,9 +713,18 @@ fn upload(ctx: &Ctx, files: &[PathBuf], channel_serial: Option<u64>, body: &str,
     Ok(())
 }
 
-/// Step 7: every asset's digest matches the local file.
+/// Step 7: the release holds these files and no other, each with the local file's digest.
 fn check_assets(ctx: &Ctx, files: &[PathBuf]) -> Result<()> {
     let assets = remote::assets(&ctx.tag)?.with_context(|| format!("the release {} is gone", ctx.tag))?;
+    if let Some(extra) = assets.iter().find(|a| !files.iter().any(|f| f.file_name().unwrap().to_string_lossy() == a.name)) {
+        bail!(
+            "the release {tag} holds {name}, which this publish does not upload; delete it (gh release delete-asset \
+             {tag} {name} -R {repo}) and run publish again",
+            tag = ctx.tag,
+            name = extra.name,
+            repo = remote::REPO
+        );
+    }
     for file in files {
         let name = file.file_name().unwrap().to_string_lossy().into_owned();
         let sha = super::sha256_file(file)?;

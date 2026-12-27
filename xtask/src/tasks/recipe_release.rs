@@ -529,7 +529,7 @@ fn stage(recipe: &Path, guard: &Path, dir: &Path, prefix: &str, group: &str, gin
     for (file, section) in [("recipe.1", "man1"), ("recipe-recipe.5", "man5"), ("recipe-helpers.7", "man7")] {
         copy_into(&recipe_dir.join("docs/man").join(file), &p.join("share/man").join(section).join(file))?;
     }
-    for file in ["README.md", "WRITING_RECIPES.md"] {
+    for file in ["README.md", "WRITING_RECIPES.md", "docs/manual.md", "docs/helpers.md", "docs/recipe-format.md", "docs/runtime-limits.md", "docs/setup-linux.md"] {
         copy_into(&recipe_dir.join(file), &p.join("share/doc/recipe-pm").join(file))?;
     }
     for file in ["LICENSE-MIT", "LICENSE-APACHE"] {
@@ -1179,8 +1179,8 @@ whichever of the two exists for `install.sh`). The guard allows only Recipe's in
 on instances named `recipe-<uid>-*`, re-renders the instance config, accepts for non-root callers only
 images listed in the root-owned `/usr/libexec/recipe/runtime-images` (no `import-image`: the installer
 imports the image as root) and clears the environment, then runs the helper: a passwordless sandbox
-for group members from trusted images, which is not unconditionally harmless (see Recipe's
-`docs/runtime-limits.md`, "What a shared host still exposes").
+for group members from trusted images. Give the rule only to people you would also trust with root
+(see Recipe's `docs/runtime-limits.md`, "Privileges").
 Other users run only recipes that start no program; root needs no rule. The package installs
 the guard at `/usr/libexec/recipe` and Ginux's root-run tools at `/usr/libexec/ginux` and
 `/usr/lib64/ginux` whatever its prefix.
