@@ -146,6 +146,7 @@ pub const TOOLS: [Tool; 8] = [
             systemd("dist/recagent-watch.path", "usr/lib/systemd/system/recagent-watch.path"),
             systemd("dist/recagent-watch.service", "usr/lib/systemd/system/recagent-watch.service"),
             systemd("dist/recagent.conf", "usr/lib/tmpfiles.d/recagent.conf"),
+            own("dist/org.levitateos.recagent.policy", "usr/share/polkit-1/actions/org.levitateos.recagent.policy"),
             openrc("dist/recagent.openrc", "etc/init.d/recagent"),
             own("dist/recagent-notice.sh", "etc/profile.d/recagent-notice.sh"),
             own("dist/recagent-notice.desktop", "etc/xdg/autostart/recagent-notice.desktop"),

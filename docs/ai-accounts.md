@@ -82,6 +82,20 @@ Who may have the mark given, which is the real decision:
   start anything: what the client says counts for nothing. Without a terminal
   nothing starts. Inside the mark nothing more is asked. A rule starts its agent
   without the socket and asks nothing.
+- **Nobody types `recagent run`** (the owner, 2026-12-27: no launcher app, no icons of
+  our own, the same on a server). The person types `claude`, or clicks the agent app's own
+  menu entry, and it starts in a mark. A recipe says which of its commands are agents
+  (`ABOUT.agents`); there is no list of agents anywhere else. Recipe puts a start script
+  in the profile in place of such a command, and the script calls `recagent open`. From
+  the menu there is no terminal, so the launcher has polkit ask in a window of the
+  desktop. Where nobody can be asked (a script, an editor), or the launcher refuses
+  before it asked, the program starts without root, as it would without recagent. After
+  `recagent stop` it does not start. An agent that was installed without Recipe still
+  needs `recagent run`.
+- **This moment is settled** (the owner, 2026-12-27): once at each start, nothing in the
+  middle of the work, and rules (section 14) for when nobody is there. Asking when root
+  is first needed would be sudo again; asking once for all time would give root to
+  any program that starts an agent.
 - **After a restart** the mark in memory is gone with the process. An agent that
   was working for an event is started again by a root-owned unit from the
   system's own record.
@@ -124,14 +138,16 @@ Who may have the mark given, which is the real decision:
 
 ## 6. The ways an AI shows up
 
-- **A terminal program** (Claude Code, Codex, OpenCode): started through the
-  launcher. The person's sign-in and settings are their own, as now.
+- **A terminal program** (Claude Code, Codex, OpenCode): typed by its own name, and
+  started through the launcher (`recagent open`, section 3). The person's sign-in and
+  settings are their own, as now.
 - **An event:** started by the system (section 3).
 - **A desktop app** (Claude Code's desktop app, Antigravity): started through a
-  launcher entry, so the app and everything it runs carry the mark. To check per
+  menu entry, so the app and everything it runs carry the mark. A second click while it
+  runs in a mark asks nothing and hands over to it. To check per
   app: an app that is already running unmarked takes over a new start (many
   allow one copy only), and then nothing is marked.
-- **Over SSH:** `recagent run …` in a terminal after signing in. EmberOS works the
+- **Over SSH:** `claude` in a terminal after signing in. EmberOS works the
   same as the others.
 - **AI in a web browser** is not supported.
 
@@ -402,7 +418,8 @@ Each step names the fixes of section 11 it carries.
    own file, and root can change that too.
 5. **recmcp** takes a call from inside a mark as given, instead of a grant.
 6. **The agent programs** installed by Recipe start through the launcher: their
-   command and their desktop entry.
+   command and their desktop entry. **Written 2026-12-27** (recagent 0.6.0, Recipe 0.5.0;
+   `ABOUT.agents`). Not run on an installed system yet, nor has the window been seen.
 7. **Event agents** (section 14): in the next images too (the owner,
    2026-12-22). **Later:** desktop apps (hole 12).
 8. **AcornOS and AcornOCI** (section 15): written 2026-12-24.
