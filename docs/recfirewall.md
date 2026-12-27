@@ -435,3 +435,6 @@ On all three systems, in virtual machines, with a second machine on the network:
    closed**, on all three systems. Their answers come from UDP source port 3702
    (WS-Discovery), and the shipped file does not let them in, as in 1.3. A person
    or their AI makes an opening when it is needed.
+8. **Decided 2026-12-27: recfirewall has its own public repository**, as our other
+   tools: github.com/LevitateOS/recfirewall, the submodule `tools/recfirewall`. This
+   design and its tests (`testing/recfirewall`) stay in the superproject.

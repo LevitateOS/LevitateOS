@@ -102,3 +102,7 @@
 	path = tools/recagent
 	url = https://github.com/LevitateOS/recagent.git
 	branch = main
+[submodule "tools/recfirewall"]
+	path = tools/recfirewall
+	url = https://github.com/LevitateOS/recfirewall.git
+	branch = main
