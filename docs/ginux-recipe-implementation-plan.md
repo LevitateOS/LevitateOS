@@ -284,7 +284,7 @@ continue authorized implementation.
 Ownership update 2026-11-05: the user stopped the previous Ginux implementation
 agent and authorized this chat to continue local Recipe/Ginux integration and
 edit the local LevitateOS Ginux fork. Upstream PR creation belongs to
-[review and fix for ginux before PR · infra](codex://threads/01a1aa2b-ee57-7c51-9c42-cd34e76998db?hostId=remote-ssh-codex-managed%3Ainfra).
+a separate review thread.
 Prepare concrete local changes and runtime evidence for that thread to review;
 this chat does not create or publish upstream PRs. Preserve its review checkouts,
 the unfinished I04-M7 edits, and unrelated work. Existing branch restrictions

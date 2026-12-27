@@ -100,7 +100,7 @@ published preview).
 - Deploy the website from the `master` branch. A detached submodule HEAD
   deploys a Preview instead of Production.
 - Run `cargo xtask gate run --level published <distro>` after every publish,
-  then verify assets, channel, sources, live site and the `ssh infra` copy.
+  then verify assets, channel, sources, live site and the copy on the test computer.
 
 ## Bugs found on an installed LevitateOS 1.2 (2026-12-24)
 

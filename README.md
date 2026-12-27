@@ -2,8 +2,14 @@
 
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](LICENSE)
 
-This repository builds four operating systems, LevitateOS, EmberOS, AcornOCI
-and AcornOS, and the tools they are made with.
+Operating systems that your own AI agent runs, maintains and administers: you
+say what you want, and it does the work, with tools made so that its mistakes
+can be undone. You bring the agent (Claude Code, Codex, OpenCode or another);
+none of our tools calls a model.
+
+This repository builds them, LevitateOS, EmberOS, AcornOCI and AcornOS, and the
+tools they are made with. Releases are on the
+[releases page](https://github.com/LevitateOS/releases/releases).
 
 ## 1. What this is
 
@@ -55,6 +61,11 @@ system until you decide to bring it up to date with `recab copy`.
 twice: files in your home folder and settings in `/etc` are shared by both roots, so
 it protects the system, not your documents.
 
+On LevitateOS and EmberOS, `recagent run` ([`tools/recagent`](tools/recagent)) starts
+your agent with root, and `recagent stop` ends every agent of yours at once.
+[`recmcp`](tools/recmcp) gives an agent tools to install software and look after the
+system.
+
 ## 2. Recipe
 
 Software is acquired, built, installed and removed through Recipe
@@ -84,7 +95,7 @@ and [`docs/package-recipe-format.md`](docs/package-recipe-format.md).
 
 Software that ships above the minimal base, the desktop included, is
 installed through Recipe too, so it can be removed or swapped like any other.
-The installer installs the default set; see section 7 for the state of things.
+The installer installs the default set.
 
 ## 3. The two roots
 
@@ -92,13 +103,16 @@ An A/B installation has two root filesystems, root A and root B
 ([`tools/recab`](tools/recab)).
 
 - The booted root is locked: it is mounted read-only.
-- The other root is unlocked. System changes are written there.
+- The other root is open. You or your agent can change it at any time.
 - Boot into the other root and the roles swap.
 
-`recab copy` makes the other root a copy of the booted root, which discards
-whatever was in it. `recab boot-other` starts the other root once. The boot
-default is the root that last finished starting, so a root that fails to start
-is left behind and the machine boots the previous one.
+`recab copy` brings the other root up to date with the booted one and keeps the
+changes the other root has of its own; where both changed the same thing
+differently, it asks first. `recab copy --fresh` makes a clean copy, which
+throws away what was only in the other root. `recab boot-other` starts the other
+root at the next restart. The boot default is the root that last finished
+starting, so if the other root fails to start, the machine goes back to the
+previous one.
 
 A mutable installation has one root. `recab` is installed there, but its A/B
 commands and services do not run; the system is updated by the Updater app
@@ -124,15 +138,21 @@ and on the website.
 | [`distro/builder`](distro/builder) | Builds products: rootfs, EROFS images, ISOs. Holds `os-recipes/` and the install screen's split pane. |
 | [`distro/contract`](distro/contract) | The variant contract: its types, the loader and the product and scenario registry. |
 | [`distro/variants`](distro/variants) | `levitate`, `acorn` and `ember`: one `distro.toml`, kernel config and branding each. |
+| [`distro/profile`](distro/profile) | What the builder, the installer and the `rec*` tools know about each system. |
 | [`tools/recipe`](tools/recipe) | Recipe. |
 | [`tools/ginux`](tools/ginux) | Ginux, the isolation Recipe runs programs in (upstream's project, our fork). |
 | [`tools/recab`](tools/recab) | The two roots. |
+| [`tools/recagent`](tools/recagent), [`tools/recmcp`](tools/recmcp) | Start and stop your agent with root; the tools it uses (MCP). |
+| [`tools/recfirewall`](tools/recfirewall) | A firewall your agent can manage (not in a release yet). |
+| [`tools/recweb`](tools/recweb) | The web console. |
 | [`tools/recstrap`](tools/recstrap), [`tools/recpart`](tools/recpart) | Install tools: extract the system and configure boot; plan and apply partitions. |
 | [`tools/recinit`](tools/recinit), [`tools/recuki`](tools/recuki), [`tools/reciso`](tools/reciso) | Build the initramfs, unified kernel images and the ISO. |
+| [`tools/recboot`](tools/recboot) | The boot loader and its entries. |
 | [`tools/recqemu`](tools/recqemu), [`tools/recguest`](tools/recguest), [`tools/recshuttle`](tools/recshuttle) | Scenario VMs under libvirt, the guest agent, and the SSH transport to a guest. |
-| [`tools/reclogin`](tools/reclogin) | The login screen of the desktop OSes, installed by the `login-screen` group recipe (written, not built into an image yet; see [`docs/reclogin.md`](docs/reclogin.md)). EmberOS has no login screen. |
+| [`tools/reclogin`](tools/reclogin) | The login screen of LevitateOS and AcornOS, installed with the desktop. |
 | [`tools/gui`](tools/gui) | The Qt desktop apps: Recipe, Recab, Recdirstat (in `disk/`) and Updater. |
 | [`tools/recupdate`](tools/recupdate) | Checks for, downloads and (on a mutable installation) applies a release. |
+| [`tools/release-key`](tools/release-key) | Signs and checks releases. |
 | [`tools/tui`](tools/tui) | The terminal apps of the live ISO and installer. |
 | [`testing/install-tests`](testing/install-tests) | Boot and install scenarios. |
 | [`testing/ginux-boot`](testing/ginux-boot) | Boots an OS root under Ginux and judges its startup. |
@@ -144,6 +164,15 @@ Several of these are Git submodules (see `.gitmodules`); each has its own
 README.
 
 ## 6. Working here
+
+To get the code and build one of the tools, you need x86_64 Linux, Rust 1.93 or
+newer and a C compiler:
+
+```sh
+git clone --recurse-submodules https://github.com/LevitateOS/LevitateOS.git
+cd LevitateOS
+cargo build --release -p recab
+```
 
 Everything runs through `cargo xtask`; `just` has a short alias for each
 command. `cargo xtask --help` lists them. The ones you will use:
@@ -161,58 +190,35 @@ cargo xtask status <distro>               # which scenarios pass, fail or are st
 `<distro>` is `levitate`, `acorn` or `ember`. With `just`: `just check`, `just build
 ...`, `just test ...`, `just website-dev`.
 
-Image, kernel and ISO builds take hours. They happen only when the owner asks
-for one; a change to a declaration is done when it is edited and committed.
-Read [`AGENTS.md`](AGENTS.md) for the working rules, and
-[`docs/product-handoff.md`](docs/product-handoff.md) before changing the
-installer, recab, Recipe, the desktop apps or public wording about the OSes.
-[`xtask/README.md`](xtask/README.md) says what xtask owns.
+Image, kernel and ISO builds take hours, and building an image needs
+passwordless `sudo`. [`AGENTS.md`](AGENTS.md) has the rules for working in the
+repository, [`docs/product-handoff.md`](docs/product-handoff.md) the product
+design, and [`xtask/README.md`](xtask/README.md) says what xtask owns.
 
 ## 7. State of things
 
-EmberOS and AcornOCI are in development in source (not yet published).
-LevitateOS 1.0 and AcornOS 1.0 were published on 2026-11-18 at
-[`LevitateOS/releases`](https://github.com/LevitateOS/releases), systems have
-been installed from them, the source store
-[`LevitateOS/sources`](https://github.com/LevitateOS/sources) exists (the 1.0
-source backfill is incomplete), and the website is live at
-[levitateos.org](https://levitateos.org). 1.0 is a preview: on the
-default A/B install `/etc` is read-only, so Wi-Fi networks, passwords, users,
-printers, the time zone and the host name cannot be saved from the running
-system; guest login without a password is on; and there is no CPU microcode,
-disk encryption, Secure Boot, swap or zram. The
-[1.0 release notes](https://levitateos.org/releases/levitateos/1.0/) list every
-limit.
+| System | Newest release | Status |
+| --- | --- | --- |
+| LevitateOS | [1.3](https://levitateos.org/releases/levitateos/1.3/) | preview |
+| EmberOS | [1.3](https://levitateos.org/releases/emberos/1.3/) | production release, tested in virtual machines only |
+| AcornOS | [1.1](https://levitateos.org/releases/acornos/1.1/) | preview, behind the other two |
+| AcornOCI | 1.1 (`acornoci.oci.tar` in the AcornOS 1.1 release) | published with AcornOS |
 
-Work since 1.0 is in source and not in a release:
+The source on the main branch can be ahead of these releases.
+[`docs/support-policy.md`](docs/support-policy.md) says what is supported, and
+[`SECURITY.md`](SECURITY.md) how to report a vulnerability.
 
-- `/etc` is writable on A/B: one shared settings layer stored on `/var`, a
-  "shipped settings" boot entry per root, and `recab settings restore`.
-- Guest login is off by default, and the guest's polkit rule sorts before
-  every other rule.
-- The release-media gate keeps the test SSH hook and the forced `video=`
-  token out of release images.
-- The update chain has signed channel freshness and expiry, a list of
-  withdrawn keys, `recab` guards against overwriting the other root, a publish
-  gate that refuses without a clean gate report, and provenance checks.
-- `recab`, the Recab app and the Updater app are in the base, so updates
-  deliver them; `recab` is present on both kinds of installation and its A/B
-  commands run only on an A/B one.
-- [`docs/support-policy.md`](docs/support-policy.md) states the support period,
-  the release cadence and the target time to fix a problem.
+Before you rely on one of them:
 
-None of that has run on a booted image yet, and 1.1 is not published. A
-LevitateOS 1.0 system is behind on Fedora and Firefox fixes, because Firefox's
-own updater is off and the browser and the base change only with a signed
-release. [`docs/release-readiness.md`](docs/release-readiness.md) gives the
-release procedure.
+- They have been tested in virtual machines, not on a range of real hardware.
+  Wi-Fi, graphics, suspend, audio and server hardware are unverified.
+- x86_64 and UEFI only, and Secure Boot must be off.
+- There is no recipe for NVIDIA's proprietary driver.
+- Back up your files. The two roots protect the system, not your documents.
 
-Not there yet:
-
-- LevitateOS 1.1 and AcornOS 1.1, and no process that schedules the next
-  release.
-- Disk encryption, Secure Boot, swap or zram.
-- A recipe for NVIDIA's proprietary driver.
+Each release's notes list its other limits. AcornOS 1.1 does not have what is
+newer in LevitateOS and EmberOS, `recagent` among it, and much of what was new
+in it had not been run on an installed system when it was released.
 
 ## 8. Credits and licences
 
