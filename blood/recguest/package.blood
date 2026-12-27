@@ -1,7 +1,0 @@
-Package {
-    name: "recguest"
-    entry: "recguest.main"
-    version: "0.3.1"
-    caps: [.Fs, .Net, .Process, .Env, .Stdio, .Clock]
-    ffi: Ffi {}
-}

@@ -106,3 +106,7 @@
 	path = tools/recfirewall
 	url = https://github.com/LevitateOS/recfirewall.git
 	branch = main
+[submodule "blood"]
+	path = blood
+	url = https://github.com/LevitateOS/blood.git
+	branch = main
