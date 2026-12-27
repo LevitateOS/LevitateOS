@@ -34,10 +34,10 @@ Design bounds (from `docs/rec-runtime-ports.md`, do not widen without a new deci
 - `guest-sync` → echo the integer `arguments.id` as `{"return": id}`.
 - `guest-sync-delimited` → write byte `0xFF`, then `{"return": id}`.
 - `guest-info` → `{"return": {"version": <crate version>, "supported_commands": [...]}}` listing exactly the implemented commands with `enabled: true`, and anything else either omitted or `enabled: false` (match upstream's shape).
-- `guest-shutdown` → flush `{"return": {}}` to the port first, then power off via the `reboot` syscall (`LINUX_REBOOT_CMD_POWER_OFF`) so behavior is identical under systemd and OpenRC/busybox. If the syscall fails, log to stderr; the process then exits nonzero.
+- `guest-shutdown` → run the system's own `poweroff` command, which stops the services first (`systemctl` under systemd, `rec-power` on AcornOS). No reply on success, as in the QEMU reference. If `poweroff` cannot start or fails, log to stderr, reply with an error and keep serving.
 - Any other `execute` value → error reply (`CommandNotFound` class). Wrong argument types → error reply (`InvalidParameter`), never a panic.
 
-**Done when:** each command's response matches the QEMU reference examples, and `guest-shutdown` issued against a test double (see Task 3) is observable as “response flushed before poweroff was attempted” (in tests, intercept: run with a flag/env that substitutes a marker print for the syscall — name it `--dry-run-shutdown` and document it as test-only).
+**Done when:** each command's response matches the QEMU reference examples, and `guest-shutdown` issued against a test double (see Task 3) gets no reply (in tests, intercept: run with a flag that substitutes a marker print for `poweroff` — `--dry-run-shutdown`, test-only).
 
 **Commit:** `recguest: implement ping, sync, info and shutdown commands` (crate repo).
 
@@ -50,7 +50,7 @@ Design bounds (from `docs/rec-runtime-ports.md`, do not widen without a new deci
   - `guest-sync` and `guest-sync-delimited` echo the id (and the delimited reply starts with byte `0xFF`);
   - `guest-info` lists the five commands;
   - an unknown command and a malformed JSON line each produce an `{"error": ...}` reply and the agent keeps serving;
-  - `guest-shutdown --dry-run-shutdown` flushes its reply and prints the marker instead of powering off.
+  - `guest-shutdown` under `--dry-run-shutdown` sends no reply and prints the marker instead of powering off.
 - Document how to run the check in `tools/recguest/README.md`.
 
 **Done when:** the check passes from a clean checkout with `cargo build -p recguest` and shows the full transcript.
