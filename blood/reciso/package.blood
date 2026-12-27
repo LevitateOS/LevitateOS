@@ -1,0 +1,18 @@
+Package {
+    name: "reciso"
+    entry: "reciso.main"
+    version: "0.3.0"
+    caps: [.Fs, .Process, .Env, .Stdio, .Scheduler]
+    ffi: Ffi {
+        symbols: [
+            "link",
+            "mkdtemp",
+            "getpid",
+            "open",
+            "write",
+            "close",
+            "rename",
+            "unlink",
+        ]
+    }
+}

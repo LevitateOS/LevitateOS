@@ -1,0 +1,260 @@
+/// recuki: Unified Kernel Image (UKI) builder, PE section reader, and EFI signer.
+/// Blood rewrite with parity to tools/recuki/src/lib.rs.
+namespace reciso
+
+pub struct SecureBootSign {
+    private_key: str,
+    certificate: str,
+}
+
+pub struct OsRelease {
+    name: str,
+    id: str,
+    version: str,
+}
+
+pub fn OsRelease.to_content(o: OsRelease) -> str {
+    "NAME=\"${o.name}\"\nID=${o.id}\nVERSION=\"${o.version}\"\nPRETTY_NAME=\"${o.name} ${o.version}\"\n"
+}
+
+pub struct UkiConfig {
+    kernel: str,
+    initrd: str,
+    cmdline: str,
+    output: str,
+    stub: str,
+    secure_boot: Option<SecureBootSign> = .None,
+    os_release: Option<OsRelease> = .None,
+}
+
+pub struct IsoErr { msg: str }
+
+fn is_regular_file(path: str) -> bool needs { std.sys.Fs } {
+    let st = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch { _ => return false }
+    st.kind is .File
+}
+
+fn format_exit(status: std.sys.Exit) -> str {
+    match status {
+        .Code { code } => "exit code $code",
+        .Signal { number } => "killed by signal $number",
+        .Unknown => "unknown status",
+    }
+}
+
+pub fn build_uki(config: UkiConfig, scratch_dir: str) needs { std.sys.Fs, std.sys.Process } fails { IsoErr } {
+    if config.secure_boot is .Some(sign) {
+        if !is_regular_file(sign.private_key) {
+            fail IsoErr { msg: "cannot sign the UKI: the private key ${sign.private_key} does not exist" }
+        }
+        if !is_regular_file(sign.certificate) {
+            fail IsoErr { msg: "cannot sign the UKI: the certificate ${sign.certificate} does not exist" }
+        }
+    }
+    if !is_regular_file(config.kernel) {
+        fail IsoErr { msg: "Kernel not found: ${config.kernel}" }
+    }
+    if !is_regular_file(config.initrd) {
+        fail IsoErr { msg: "Initrd not found: ${config.initrd}" }
+    }
+    if !is_regular_file(config.stub) {
+        fail IsoErr { msg: "the EFI stub ${config.stub} does not exist, so the UKI ${config.output} cannot be built." }
+    }
+
+    let parent = parent_dir(config.output)
+    if !parent.is_empty() && parent != "." {
+        std.sys.Fs.make_dir_all(parent) catch { e => {
+            fail IsoErr { msg: "Failed to create output directory $parent: ${e.kind}" }
+        } }
+    }
+
+    std.sys.Fs.make_dir_all(scratch_dir) catch { e => {
+        fail IsoErr { msg: "creating ukify scratch directory $scratch_dir: ${e.kind}" }
+    } }
+    defer {
+        std.sys.Fs.remove_tree(scratch_dir) catch { _ => () }
+    }
+
+    let cmdline_file = "$scratch_dir/cmdline"
+    std.sys.write_text(cmdline_file, config.cmdline) catch { e => {
+        fail IsoErr { msg: "Failed to write cmdline file $cmdline_file: ${e.kind}" }
+    } }
+
+    let cmd = std.sys.command("ukify")
+    std.sys.arg(mut cmd, "build")
+    std.sys.arg(mut cmd, "--linux")
+    std.sys.arg(mut cmd, config.kernel)
+    std.sys.arg(mut cmd, "--initrd")
+    std.sys.arg(mut cmd, config.initrd)
+    std.sys.arg(mut cmd, "--stub")
+    std.sys.arg(mut cmd, config.stub)
+    std.sys.arg(mut cmd, "--cmdline")
+    std.sys.arg(mut cmd, "@$cmdline_file")
+    std.sys.arg(mut cmd, "--output")
+    std.sys.arg(mut cmd, config.output)
+
+    if config.os_release is .Some(os_rel) {
+        let os_file = "$scratch_dir/os-release"
+        std.sys.write_text(os_file, os_rel.to_content()) catch { e => {
+            fail IsoErr { msg: "Failed to write os-release file $os_file: ${e.kind}" }
+        } }
+        std.sys.arg(mut cmd, "--os-release")
+        std.sys.arg(mut cmd, "@$os_file")
+    }
+
+    if config.secure_boot is .Some(sign) {
+        std.sys.arg(mut cmd, "--secureboot-private-key")
+        std.sys.arg(mut cmd, sign.private_key)
+        std.sys.arg(mut cmd, "--secureboot-certificate")
+        std.sys.arg(mut cmd, sign.certificate)
+    }
+
+    let out = std.sys.Process.run_status(cmd) catch { e => {
+        fail IsoErr { msg: "Failed to execute 'ukify' (systemd's UKI builder); is it installed?: ${e.kind}" }
+    } }
+    match out.status {
+        .Code { code: 0u8 } => (),
+        st => {
+            fail IsoErr { msg: "ukify failed (${format_exit(st)}):\n${out.stderr}" }
+        },
+    }
+}
+
+pub fn sign_efi(input: str, output: str, key: SecureBootSign) needs { std.sys.Fs, std.sys.Process } fails { IsoErr } {
+    if !is_regular_file(input) {
+        fail IsoErr { msg: "cannot sign: the PE binary $input does not exist" }
+    }
+    if !is_regular_file(key.private_key) {
+        fail IsoErr { msg: "cannot sign: the private key ${key.private_key} does not exist" }
+    }
+    if !is_regular_file(key.certificate) {
+        fail IsoErr { msg: "cannot sign: the certificate ${key.certificate} does not exist" }
+    }
+    let parent = parent_dir(output)
+    if !parent.is_empty() && parent != "." {
+        std.sys.Fs.make_dir_all(parent) catch { e => {
+            fail IsoErr { msg: "Failed to create output directory $parent: ${e.kind}" }
+        } }
+    }
+
+    // Try systemd-sbsign first, then sbsign.
+    let c1 = std.sys.command("systemd-sbsign")
+    std.sys.arg(mut c1, "sign")
+    std.sys.arg(mut c1, "--private-key=${key.private_key}")
+    std.sys.arg(mut c1, "--certificate=${key.certificate}")
+    std.sys.arg(mut c1, "--output=$output")
+    std.sys.arg(mut c1, input)
+    let r1 = std.sys.Process.run_status(c1) catch { e => {
+        if e.kind is .NotFound {
+            let c2 = std.sys.command("sbsign")
+            std.sys.arg(mut c2, "--key")
+            std.sys.arg(mut c2, key.private_key)
+            std.sys.arg(mut c2, "--cert")
+            std.sys.arg(mut c2, key.certificate)
+            std.sys.arg(mut c2, "--output")
+            std.sys.arg(mut c2, output)
+            std.sys.arg(mut c2, input)
+            let r2 = std.sys.Process.run_status(c2) catch { e2 => {
+                if e2.kind is .NotFound {
+                    fail IsoErr { msg: "cannot sign $input: neither signer is installed (missing: systemd-sbsign, sbsign)" }
+                }
+                fail IsoErr { msg: "failed to run 'sbsign': ${e2.kind}" }
+            } }
+            match r2.status {
+                .Code { code: 0u8 } => {
+                    if !is_regular_file(output) {
+                        fail IsoErr { msg: "'sbsign' said it signed $input, but $output is missing" }
+                    }
+                    return
+                },
+                st => fail IsoErr { msg: "'sbsign' failed (${format_exit(st)}):\n${r2.stderr}" },
+            }
+        }
+        fail IsoErr { msg: "failed to run 'systemd-sbsign': ${e.kind}" }
+    } }
+    match r1.status {
+        .Code { code: 0u8 } => {
+            if !is_regular_file(output) {
+                fail IsoErr { msg: "'systemd-sbsign' said it signed $input, but $output is missing" }
+            }
+        },
+        st => fail IsoErr { msg: "'systemd-sbsign' failed (${format_exit(st)}):\n${r1.stderr}" },
+    }
+}
+
+fn read_u16_le(data: [u8], at: u64) -> Option<u64> {
+    if at + 2u64 > data.len() { return .None }
+    .Some(data[at].to_u64() | (data[at + 1u64].to_u64() << 8u64))
+}
+
+fn read_u32_le(data: [u8], at: u64) -> Option<u64> {
+    if at + 4u64 > data.len() { return .None }
+    .Some(
+        data[at].to_u64()
+        | (data[at + 1u64].to_u64() << 8u64)
+        | (data[at + 2u64].to_u64() << 16u64)
+        | (data[at + 3u64].to_u64() << 24u64)
+    )
+}
+
+pub fn read_section(uki_path: str, name: str) -> Option<Vec<u8>> needs { std.sys.Fs } fails { IsoErr } {
+    let data = std.sys.Fs.read(uki_path) catch { e => {
+        fail IsoErr { msg: "reading $uki_path: ${e.kind}" }
+    } }
+    let view = data.view_of()
+    if view.len() < 64u64 || view[0] != 77u8 || view[1] != 90u8 { // "MZ"
+        fail IsoErr { msg: "$uki_path is not a PE image" }
+    }
+    let .Some(pe) = read_u32_le(view, 60u64) else {
+        fail IsoErr { msg: "$uki_path is not a PE image" }
+    }
+    if pe + 24u64 > view.len() || view[pe] != 80u8 || view[pe + 1u64] != 69u8 || view[pe + 2u64] != 0u8 || view[pe + 3u64] != 0u8 {
+        fail IsoErr { msg: "$uki_path is not a PE image" }
+    }
+    if name.len() > 8u64 {
+        fail IsoErr { msg: "PE section names have at most 8 bytes; '$name' has ${name.len()}" }
+    }
+    let wanted = [0u8; 8]
+    for i in 0..name.len() {
+        wanted[i] = name.byte(i)
+    }
+    let .Some(sections) = read_u16_le(view, pe + 6u64) else { fail IsoErr { msg: "$uki_path is not a PE image" } }
+    let .Some(opt_sz) = read_u16_le(view, pe + 20u64) else { fail IsoErr { msg: "$uki_path is not a PE image" } }
+    let table = pe + 24u64 + opt_sz
+
+    for idx in 0..sections {
+        let hdr = table + idx * 40u64
+        if hdr + 40u64 > view.len() { fail IsoErr { msg: "$uki_path is not a PE image" } }
+        let matched = true
+        for j in 0..8u64 {
+            if view[hdr + j] != wanted[j] { matched = false; break }
+        }
+        if !matched { continue }
+        let .Some(vsize) = read_u32_le(view, hdr + 8u64) else { fail IsoErr { msg: "$uki_path is not a PE image" } }
+        let .Some(rsize) = read_u32_le(view, hdr + 16u64) else { fail IsoErr { msg: "$uki_path is not a PE image" } }
+        let .Some(start) = read_u32_le(view, hdr + 20u64) else { fail IsoErr { msg: "$uki_path is not a PE image" } }
+        let sz = if vsize < rsize { vsize } else { rsize }
+        if start + sz > view.len() { fail IsoErr { msg: "$uki_path is not a PE image" } }
+        let out = std.bytes.Bytes.with_capacity(sz)
+        out.push_bytes(view[start..start + sz])
+        return .Some(std.bytes.Bytes.into_vec(move out))
+    }
+    .None
+}
+
+pub fn read_cmdline(uki_path: str) -> str needs { std.sys.Fs } fails { IsoErr } {
+    let .Some(raw) = read_section(uki_path, ".cmdline")? else { return "" }
+    let view = raw.view_of()
+    let end = loop (n: u64 = view.len()) {
+        if n == 0u64 { break 0u64 }
+        let b = view[n - 1u64]
+        if b == 0u8 || b == 32u8 || b == 10u8 || b == 13u8 || b == 9u8 {
+            continue(n - 1u64)
+        }
+        break n
+    }
+    if end == 0u64 { return "" }
+    let out = std.bytes.Bytes.with_capacity(end)
+    out.push_bytes(view[0..end])
+    out.to_str() catch { _ => "" }
+}

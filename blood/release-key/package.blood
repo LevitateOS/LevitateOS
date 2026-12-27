@@ -1,0 +1,22 @@
+Package {
+    name: "release-key"
+    entry: "release_key.main"
+    version: "0.3.0"
+    caps: [.Fs, .Env, .Stdio, .Tty, .Random]
+    ffi: Ffi {
+        symbols: [
+            "prctl",
+            "getrandom",
+            "isatty",
+            "tcgetattr",
+            "tcsetattr",
+            "open",
+            "read",
+            "write",
+            "close",
+            "fsync",
+            "rename",
+            "getpid",
+        ]
+    }
+}

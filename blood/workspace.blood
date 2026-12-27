@@ -1,0 +1,5 @@
+/// Blood OS rewrite of the 5 simplest standalone LevitateOS tools,
+/// built for full feature parity and Rust-vs-Blood performance comparison.
+Workspace {
+    members: ["rec-power", "recguest", "release-key", "recfstab", "reciso"]
+}

@@ -1,0 +1,334 @@
+/// rec-power: fast shutdown/reboot/halt helper for OpenRC (AcornOS).
+///
+/// Blood rewrite with full CLI and syscall parity to tools/recboot/src/bin/rec_power.rs.
+namespace rec_power
+
+const VERSION: str = "0.3.3"
+
+const LINUX_REBOOT_CMD_RESTART: i32 = 0x01234567i32
+const LINUX_REBOOT_CMD_HALT: i32 = -839974621i32 // 0xcdef0123 as i32
+const LINUX_REBOOT_CMD_POWER_OFF: i32 = 1126301404i32 // 0x4321fedc as i32
+
+const SIGHUP: i32 = 1i32
+const SIGINT: i32 = 2i32
+const SIGPIPE: i32 = 13i32
+const SIGTERM: i32 = 15i32
+const SIG_IGN: u64 = 1u64
+
+const O_RDWR: i32 = 2i32
+const O_CREAT: i32 = 64i32
+const O_CLOEXEC: i32 = 524288i32
+const LOCK_EX: i32 = 2i32
+const LOCK_NB: i32 = 4i32
+const EWOULDBLOCK: i32 = 11i32
+const SEEK_SET: i32 = 0i32
+
+extern service SysLibc {
+    fn geteuid() -> u32 = "geteuid"
+    fn sync() = "sync"
+    fn reboot(cmd: i32) -> i32 fails { std.os.Errno } = "reboot"
+    fn fork() -> i32 fails { std.os.Errno } = "fork"
+    fn setsid() -> i32 fails { std.os.Errno } = "setsid"
+    fn signal(sig: i32, handler: u64) -> u64 = "signal"
+    fn open(path: std.ffi.CStr, flags: i32, mode: u32) -> i32 fails { std.os.Errno } = "open"
+    fn flock(fd: i32, operation: i32) -> i32 fails { std.os.Errno } = "flock"
+    fn ftruncate(fd: i32, length: i64) -> i32 fails { std.os.Errno } = "ftruncate"
+    fn lseek(fd: i32, offset: i64, whence: i32) -> i64 fails { std.os.Errno } = "lseek"
+    fn write(fd: i32, buf: [u8]) -> i64 fails { std.os.Errno } = "write"
+    fn close(fd: i32) -> i32 fails { std.os.Errno } = "close"
+    fn chdir(path: std.ffi.CStr) -> i32 fails { std.os.Errno } = "chdir"
+    fn getpid() -> i32 = "getpid"
+    fn sleep(seconds: u32) -> u32 = "sleep"
+}
+
+@derive(Copy, Eq)
+enum Action {
+    PowerOff,
+    Reboot,
+    Halt,
+}
+
+fn Action.reboot_cmd(a: Action) -> i32 {
+    match a {
+        .PowerOff => LINUX_REBOOT_CMD_POWER_OFF,
+        .Reboot => LINUX_REBOOT_CMD_RESTART,
+        .Halt => LINUX_REBOOT_CMD_HALT,
+    }
+}
+
+fn basename(path: str) -> str {
+    loop (i: u64 = path.len()) {
+        if i == 0u64 {
+            break path.clone()
+        }
+        let idx = i - 1u64
+        if path.byte(idx) == 47u8 { // '/'
+            break path[i..path.len()].clone()
+        }
+        continue(idx)
+    }
+}
+
+fn action_from_name(name: str) -> Option<Action> {
+    let base = basename(name)
+    match base {
+        "poweroff" => .Some(.PowerOff),
+        "reboot" => .Some(.Reboot),
+        "halt" => .Some(.Halt),
+        _ => .None,
+    }
+}
+
+/// Reads exact argv[0] from /proc/self/cmdline (Blood's std.os.args()[0] is argv[1]).
+fn read_argv0() -> str needs { std.sys.Fs } {
+    let raw = std.sys.Fs.read("/proc/self/cmdline") catch { _ => { return "" } }
+    let n = raw.len()
+    let end = loop (i: u64 = 0u64) {
+        if i >= n { break n }
+        if raw[i] == 0u8 { break i }
+        continue(i + 1u64)
+    }
+    if end == 0u64 { return "" }
+    let b = std.bytes.Bytes.with_capacity(end)
+    b.push_bytes(raw.view_of()[0..end])
+    b.to_str() catch { _ => "" }
+}
+
+struct ShutdownParseErr { msg: str }
+
+fn parse_shutdown_args(args: Vec<str>) -> (Action, u64) fails { ShutdownParseErr } {
+    let action: Action = .PowerOff
+    let has_delay: bool = false
+    let delay_secs: u64 = 0u64
+    for arg in args {
+        if arg == "-r" || arg == "--reboot" {
+            action = .Reboot
+        } else if arg == "-h" || arg == "-P" || arg == "--poweroff" {
+            action = .PowerOff
+        } else if arg.starts_with("-") {
+            fail ShutdownParseErr { msg: "$arg is not supported; use -h or -P (power off) or -r (restart)" }
+        } else if has_delay {
+            // Message ignored
+        } else if arg == "now" {
+            has_delay = true
+            delay_secs = 0u64
+        } else if arg.starts_with("+") {
+            let digits = arg[1..arg.len()]
+            let mins = std.num.parse_u64(digits) catch { _ => {
+                fail ShutdownParseErr { msg: "the time $arg is not supported; use now or +MINUTES" }
+            } }
+            if mins > 4294967295u64 {
+                fail ShutdownParseErr { msg: "the time $arg is not supported; use now or +MINUTES" }
+            }
+            has_delay = true
+            delay_secs = mins * 60u64
+        } else {
+            fail ShutdownParseErr { msg: "the time $arg is not supported; use now or +MINUTES" }
+        }
+    }
+    (action, delay_secs)
+}
+
+fn print_out(line: str) needs { std.sys.Stdio } {
+    let v = std.bytes.of_str("$line\n")
+    std.sys.Stdio.write_out(v.view_of()) catch { _ => () }
+}
+
+fn print_err(line: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(line)
+}
+
+fn print_help(name: str) needs { std.sys.Stdio } {
+    if name == "shutdown" {
+        print_out("usage: shutdown [-h|-P|-r] [now|+MINUTES] [message]")
+        print_out("  -h, -P  power off (the default)")
+        print_out("  -r      restart")
+    } else {
+        print_out("usage: $name [options]")
+        print_out("  -f, --force    restart or stop at once, without stopping the services")
+        print_out("  -n, --no-sync  do not write the disks first")
+        print_out("  -d SECONDS     wait this long first")
+        print_out("  -p             power off")
+        print_out("  --poweroff, --reboot, --halt  do this instead of what the name says")
+    }
+}
+
+fn parse_delay(name: str, value: str) -> Option<u64> needs { std.sys.Stdio } {
+    let parsed = std.num.parse_u64(value) catch { _ => {
+        print_err("$name: -d takes a number of seconds, not '$value'; see $name --help")
+        return .None
+    } }
+    .Some(parsed)
+}
+
+fn run_main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, SysLibc } {
+    let prog = read_argv0()
+    let name = basename(prog)
+    let args = std.os.args()
+
+    let action: Option<Action> = action_from_name(prog)
+    let force: bool = false
+    let no_sync: bool = false
+    let delay_secs: u64 = 0u64
+
+    let first_is_info = args.len() > 0u64 && (args[0] == "--version" || args[0] == "--help")
+    if name == "shutdown" && !first_is_info {
+        let parsed = parse_shutdown_args(args) catch { ShutdownParseErr { msg } => {
+            print_err("shutdown: $msg")
+            return 2u8
+        } }
+        action = .Some(parsed.0)
+        delay_secs = parsed.1
+    } else {
+        loop (i: u64 = 0u64) {
+            if i >= args.len() { break }
+            let arg = args[i]
+            if arg == "--version" || arg == "-V" {
+                print_out("rec-power $VERSION")
+                return 0u8
+            } else if arg == "--help" || arg == "-h" {
+                print_help(name)
+                return 0u8
+            } else if arg == "--poweroff" || arg == "-p" {
+                action = .Some(.PowerOff)
+                continue(i + 1u64)
+            } else if arg == "--reboot" {
+                action = .Some(.Reboot)
+                continue(i + 1u64)
+            } else if arg == "--halt" {
+                action = .Some(.Halt)
+                continue(i + 1u64)
+            } else if arg == "-f" || arg == "--force" {
+                force = true
+                continue(i + 1u64)
+            } else if arg == "-n" || arg == "--no-sync" {
+                no_sync = true
+                continue(i + 1u64)
+            } else if arg == "-i" || arg == "--no-wall" || arg == "--no-wtmp" || arg == "now" {
+                continue(i + 1u64)
+            } else if arg == "-d" {
+                let val = if i + 1u64 < args.len() { args[i + 1u64] } else { "" }
+                let .Some(d) = parse_delay(name, val) else { return 2u8 }
+                delay_secs = d
+                continue(i + 2u64)
+            } else if arg.starts_with("-d") {
+                let .Some(d) = parse_delay(name, arg[2..arg.len()]) else { return 2u8 }
+                delay_secs = d
+                continue(i + 1u64)
+            } else if arg.starts_with("-") && arg.len() > 1u64 && !arg.starts_with("--") {
+                loop (j: u64 = 1u64) {
+                    if j >= arg.len() { break }
+                    let ch = arg.byte(j)
+                    if ch == 102u8 { // 'f'
+                        force = true
+                    } else if ch == 110u8 { // 'n'
+                        no_sync = true
+                    } else if ch == 112u8 { // 'p'
+                        action = .Some(.PowerOff)
+                    } else if ch == 105u8 { // 'i'
+                        ()
+                    } else if ch == 104u8 { // 'h'
+                        print_help(name)
+                        return 0u8
+                    } else {
+                        let cb = std.bytes.Bytes.with_capacity(1u64)
+                        cb.push_byte(ch)
+                        let cs = cb.to_str() catch { _ => "?" }
+                        print_err("$name: -$cs is not supported; see $name --help")
+                        return 2u8
+                    }
+                    continue(j + 1u64)
+                }
+                continue(i + 1u64)
+            } else {
+                print_err("$name: $arg is not supported; see $name --help")
+                return 2u8
+            }
+        }
+    }
+
+    let .Some(act) = action else {
+        print_err("rec-power: invoke as poweroff/reboot/halt/shutdown or pass --poweroff/--reboot/--halt")
+        return 2u8
+    }
+
+    if SysLibc.geteuid() != 0u32 {
+        print_err("rec-power: must be run as root")
+        return 1u8
+    }
+
+    if delay_secs > 0u64 {
+        let secs = if delay_secs > 4294967295u64 { 4294967295u32 } else { delay_secs.to_u32() }
+        let _ = SysLibc.sleep(secs)
+    }
+
+    if force {
+        if !no_sync {
+            SysLibc.sync()
+        }
+        SysLibc.reboot(act.reboot_cmd()) catch { e => {
+            let msg = e.message()
+            print_err("rec-power: reboot syscall failed: $msg")
+            return 1u8
+        } }
+        return 0u8
+    }
+
+    // Detach into a new session so closing the calling shell or SSH session
+    // never interrupts `/sbin/openrc shutdown`.
+    let pid = SysLibc.fork() catch { e => {
+        let msg = e.message()
+        print_err("rec-power: fork failed: $msg")
+        return 1u8
+    } }
+    if pid > 0i32 {
+        return 0u8
+    }
+
+    let _ = SysLibc.setsid() catch { _ => 0i32 }
+    let _ = SysLibc.signal(SIGHUP, SIG_IGN)
+    let _ = SysLibc.signal(SIGTERM, SIG_IGN)
+    let _ = SysLibc.signal(SIGINT, SIG_IGN)
+    let _ = SysLibc.signal(SIGPIPE, SIG_IGN)
+
+    let pid_fd = SysLibc.open(c"/run/rec-power.pid", O_CREAT | O_RDWR | O_CLOEXEC, 420u32) catch { _ => -1i32 }
+    if pid_fd >= 0i32 {
+        let lock_res = SysLibc.flock(pid_fd, LOCK_EX | LOCK_NB) catch { e => {
+            if e.code == EWOULDBLOCK {
+                let _ = SysLibc.close(pid_fd) catch { _ => 0i32 }
+                return 0u8
+            }
+            -1i32
+        } }
+        if lock_res >= 0i32 {
+            let _ = SysLibc.ftruncate(pid_fd, 0i64) catch { _ => 0i32 }
+            let _ = SysLibc.lseek(pid_fd, 0i64, SEEK_SET) catch { _ => 0i64 }
+            let my_pid = SysLibc.getpid()
+            let line = "$my_pid\n"
+            let line_bytes = std.bytes.of_str(line)
+            let _ = SysLibc.write(pid_fd, line_bytes.view_of()) catch { _ => 0i64 }
+        }
+        // Keep pid_fd open so the flock holds for the entire shutdown.
+    }
+
+    let _ = SysLibc.chdir(c"/") catch { _ => 0i32 }
+    let cmd = std.sys.command("/sbin/openrc")
+    std.sys.arg(mut cmd, "shutdown")
+    let _ = std.sys.Process.run_status(cmd) catch { _ => std.sys.Output { status: .Unknown, stdout: "", stderr: "" } }
+
+    if !no_sync {
+        SysLibc.sync()
+    }
+    SysLibc.reboot(act.reboot_cmd()) catch { e => {
+        let msg = e.message()
+        print_err("rec-power: reboot syscall failed: $msg")
+        return 1u8
+    } }
+    0u8
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, SysLibc } {
+        run_main()
+    }
+}

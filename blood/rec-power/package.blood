@@ -1,0 +1,25 @@
+Package {
+    name: "rec-power"
+    entry: "rec_power.main"
+    version: "0.3.3"
+    caps: [.Fs, .Process, .Env, .Stdio, .Clock]
+    ffi: Ffi {
+        symbols: [
+            "geteuid",
+            "sync",
+            "reboot",
+            "fork",
+            "setsid",
+            "signal",
+            "open",
+            "flock",
+            "ftruncate",
+            "lseek",
+            "write",
+            "close",
+            "chdir",
+            "getpid",
+            "sleep",
+        ]
+    }
+}
