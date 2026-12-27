@@ -70,10 +70,18 @@ Who may have the mark given, which is the real decision:
   or a desktop launcher, asks the root launcher over its socket. The launcher is
   a small root service of LevitateOS's own, never a polkit rule on systemd
   (section 11, hole 1). It checks that the caller is the person and could have
-  run sudo itself (section 11, hole 2), records the mark, starts the agent in it
-  with its own session and terminal, and shows a notice. A program running as the person could ask
-  too. That is the level the owner accepted (section 9): as safe as the sudo
-  password is today, which such a program can already capture, and loud.
+  run sudo itself (section 11, hole 2), has the person give their password,
+  records the mark, starts the agent in it with its own session and terminal, and
+  shows a notice. A program running as the person could ask too, and gets nothing
+  without the password (the owner, 2026-12-27): as safe as the sudo password is
+  today, and loud.
+- **The password, once at each start** (the owner, 2026-12-27). The launcher
+  answers a request with a number of its own. The client runs `sudo -k --
+  recagent-launcher --yes NUMBER`, so sudo asks on the terminal also right after it
+  was given. Root leaves a file for that number, and only with it does the launcher
+  start anything: what the client says counts for nothing. Without a terminal
+  nothing starts. Inside the mark nothing more is asked. A rule starts its agent
+  without the socket and asks nothing.
 - **After a restart** the mark in memory is gone with the process. An agent that
   was working for an event is started again by a root-owned unit from the
   system's own record.
@@ -123,7 +131,7 @@ Who may have the mark given, which is the real decision:
   launcher entry, so the app and everything it runs carry the mark. To check per
   app: an app that is already running unmarked takes over a new start (many
   allow one copy only), and then nothing is marked.
-- **Over SSH:** `recagent run …` after signing in, as in a terminal. EmberOS works the
+- **Over SSH:** `recagent run …` in a terminal after signing in. EmberOS works the
   same as the others.
 - **AI in a web browser** is not supported.
 
@@ -168,12 +176,15 @@ a root agent can reach what root reaches. How they hold is open (section 10).
 ## 8. What this does not protect
 
 - **Steering the agent.** Malware running as the person cannot pass as the
-  agent or join its mark, but it can steer the real agent. It can ask the
-  launcher for a mark, and it can change what the agent reads and runs: the
-  person's `PATH`, shell start files, git hooks, the agent program's settings and
+  agent or join its mark, and since 2026-12-27 it cannot get a mark by itself:
+  the launcher wants the password. It can still wait for the person's next start,
+  put up a prompt that looks like sudo's and keep what is typed, or steer the
+  real agent by what it reads and runs: the person's `PATH`, shell start files, git hooks, the agent program's settings and
   plug-ins in the home, and project instruction files (`CLAUDE.md`,
   `AGENTS.md`). This is a tripwire, not a wall: each mark is logged and shown,
   and the kill switch ends it.
+- **An account that sudo asks nothing** (`NOPASSWD` in sudoers) is asked nothing
+  at a start either.
 - **No trusted channel inside the desktop session.** Terminals and shortcuts can
   be driven by any program of the person (`tmux send-keys`, D-Bus, start-up
   files in `~/.config`). Nothing inside the session tells the person's key press
@@ -189,9 +200,10 @@ a root agent can reach what root reaches. How they hold is open (section 10).
 ## 9. Choices and the walls left out
 
 - **Chosen (the owner, 2026-12-21):** the AI runs as the person, and the system
-  marks it when it starts it. Against malware in the person's own account this
-  is as safe as the sudo password is today, and loud. The AI is used on the same
-  computer; reaching it from another device is optional.
+  marks it when it starts it, after their password (2026-12-27). Against malware
+  in the person's own account this is as safe as the sudo password is today, and
+  loud. The AI is used on the same computer; reaching it from another device is
+  optional.
 - **An account of its own for each AI** (`<person>-ai`, the earlier version of
   this design) is a wall instead of a tripwire: its own home, `PATH` and
   settings, entered only through the launcher, so the person's other programs
@@ -360,6 +372,8 @@ Each step names the fixes of section 11 it carries.
    no to a mark without it, so nothing gets root without those settings.
 3. **The launcher: written 2026-12-22,** `recagent run PROGRAM`
    (`tools/recagent`, its README has the refusals, files and exit statuses).
+   Since 2026-12-27 (recagent 0.5.0, in no image yet) it asks for the person's
+   password at each start (section 3).
    LevitateOS's own root service with a path socket in a
    root-owned folder; checks the caller (hole 2) and `ptrace_scope` (hole 9);
    writes the record before the start (hole 5); asks systemd for a transient
@@ -732,6 +746,7 @@ put the check in.
 - A mark has the same name and place, `/agent.slice/agent-<uid>-<n>.service`, in
   the cgroup tree that OpenRC mounts. So the check, `list` and `stop` find it in
   the same way.
+- `run` asks for the person's password here too (2026-12-27, section 3).
 - The program starts inside its control group. When it ends, or the command does,
   the rest gets SIGTERM, and ten seconds later `cgroup.kill`.
 - The ledger (hole 7) compares OpenRC's services in place of units: those that
@@ -777,7 +792,7 @@ A container has no init, no sign-in and one account, `acorn`, without a password
 | | In the container |
 | --- | --- |
 | The service | recagent is the container's own command, in place of `sleep infinity`. It listens, starts and watches as on AcornOS, and collects ended processes. |
-| `run` | `podman exec -it acornoci recagent run codex`. An `exec` is root; recagent becomes `acorn` first, as recmcp does. The AI gets root of the container without a password. |
+| `run` | `podman exec -it acornoci recagent run codex`. An `exec` is root; recagent becomes `acorn` first, as recmcp does. The AI gets root of the container without a password, and the start asks for none (2026-12-27): `acorn` has none, and the command comes from outside. |
 | The person's own terminal | `sudo` as `acorn` asks for a password, and there is none to give. The person is root through `exec`, as now. For this `acorn` joins `wheel`. |
 | An AI that comes in through recmcp | Is in no mark and gets no root, as now. |
 | `list`, `stop`, `resume` | The same. |
