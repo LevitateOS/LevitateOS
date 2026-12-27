@@ -14,7 +14,6 @@ pub mod package_scripts;
 pub mod pins;
 pub mod prebuilt;
 pub mod progress;
-pub mod queue;
 pub mod recipe_release;
 pub mod scenarios;
 pub mod setup;

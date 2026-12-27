@@ -1,0 +1,16 @@
+[package]
+name = "levitate-queue"
+version = "0.1.0"
+edition = "2024"
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+description = "The turn heavy jobs take on this computer, small enough to compile in seconds"
+
+# Keep this list short: `cargo queue` must not compile the builder (the reason this is not
+# only a module of xtask).
+[dependencies]
+anyhow = { workspace = true }
+libc = { workspace = true }
+serde_json = { workspace = true }

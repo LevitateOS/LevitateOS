@@ -1,3 +1,6 @@
 [alias]
 xtask = "run -p levitate-xtask --"
+# `cargo xtask queue` without compiling xtask. Its own target folder, so that it does not
+# wait for a build that holds target/.
+queue = "run -q --manifest-path xtask/queue/Cargo.toml --target-dir target/queue --"
 

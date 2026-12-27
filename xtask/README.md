@@ -47,7 +47,7 @@ Everything is under `.artifacts/kernel/<distro>/<release>/`. `state.json` record
 
 ## One heavy job at a time
 
-The SSD stalls when several sessions build and test at once, so `build`, `kernel publish`, `prebuilt build`, `get`, `publish` and `publish-runtime`, `test`, `gate run` and `release recipe` take turns on the whole computer. A command that finds the turn taken says what has it, waits, and starts in order. `cargo xtask queue [--limit MINUTES] -- COMMAND ARG...` puts any other command in the same line, and `cargo xtask queue` says who has the turn. `XTASK_NO_QUEUE=1` starts without waiting. The turn is an flock on `/run/user/<uid>/heavy-job.lock` (`src/util/turn.rs`); it ends with the process, so nothing has to be cleaned up.
+The SSD stalls when several sessions build and test at once, so `build`, `kernel publish`, `prebuilt build`, `get`, `publish` and `publish-runtime`, `test`, `gate run` and `release recipe` take turns on the whole computer. A command that finds the turn taken says what has it, waits, and starts in order. `cargo xtask queue [--limit MINUTES] -- COMMAND ARG...` puts any other command in the same line, and `cargo xtask queue` says who has the turn. `cargo queue`, from the repository's root, is the same command in a crate of its own (`queue/`): it does not compile the builder and every tool before it prints a line or starts to wait. `XTASK_NO_QUEUE=1` starts without waiting. The turn is an flock on `/run/user/<uid>/heavy-job.lock` (`queue/src/turn.rs`); it ends with the process, so nothing has to be cleaned up.
 
 ## Other commands
 
