@@ -30,7 +30,7 @@ Out of scope, explicitly: no agent integration, no embedded agent workflows, no 
 
 ## Questions that were open before implementation
 
-All four are settled under "Decisions" below: the rendering stack (Rust, straight to the screen), how much is profile data (name, mark, colours, background art; nothing else), the crash fallback (three crashes in a minute), and multi-seat and remote logins (out of scope).
+All four are settled under "Decisions" below: the rendering stack (Rust, straight to the screen), how much is profile data (name, mark, colours, background art; nothing else), the crash fallback (three crashes in three minutes), and multi-seat and remote logins (out of scope).
 
 ## What the user sees (design research, 2026-11-15)
 
@@ -84,12 +84,12 @@ Must be identical: the greeter binary and interaction model; avatar list + last-
 
 1. **What draws the screen: reclogin itself, in Rust, straight to the display.** No X server, no Wayland compositor and no Qt under the login screen, so it depends on nothing a user can remove through Recipe and is one program on both OSes. Not tried on either OS yet; the first piece of work is to show that it draws, takes keyboard and pointer input and hands the display to a session on both.
 2. **Automatic login: reclogin's own setting**, written by the installer. Nothing of SDDM stays, its configuration included.
-3. **Crashes: give up after three within a minute.** reclogin then stops, frees the screen and a text login appears there with one line saying the login screen failed.
+3. **Crashes: give up after three within three minutes.** reclogin then stops, frees the screen and a text login appears there with one line saying the login screen failed.
 4. **Root: only by typing the name.** Root is never in the list; "Other user…" accepts it.
 5. **On-screen keyboard: on both OSes.** It is part of reclogin (nothing ready-made exists without a toolkit).
 6. **Clock: follows the system** (12- or 24-hour by language and region), with the date under it.
 7. **Last session: remembered per user.**
-8. **Switch user: logged-in users are marked in the list.** Choosing one returns to their running session, where their desktop's own lock screen asks for the password. reclogin never draws an unlock prompt.
+8. **Switch user: logged-in users are marked in the list.** Choosing one returns to their running session, where their desktop's own lock screen asks for the password. reclogin never draws an unlock prompt. Not yet: while a desktop reclogin started is open, no login screen runs and Ctrl+Alt+F7 goes back to that desktop, so a second person cannot log in there. Log out first, or use a text login.
 9. **Sign-in: password only in the first version.** Whatever PAM asks is still shown, so a method an administrator sets up gets its prompts; only the password is shipped and checked.
 10. **Guest session: yes.** One fixed account `guest` with a home in memory that is thrown away at logout, no password, started only by reclogin. Its design and the owner's seven decisions on it are in `docs/reclogin-guest.md`.
 11. **Several monitors: the login on the primary one;** the others show the same background without controls (the picture chosen at random when the greeter started, see `docs/reclogin-design/backgrounds.md`).
@@ -102,7 +102,7 @@ Must be identical: the greeter binary and interaction model; avatar list + last-
 - Two session files with the same name: the Wayland one is offered.
 - Automatic login has no countdown. If it fails, the login screen appears. After a logout the login screen appears; it does not log in again.
 - The cursor theme is profile branding, like the colours.
-- The screen blanks when idle as the system is set to; a key or the pointer wakes it. A typed password is cleared after a minute without input.
+- The screen blanks after 10 minutes without input (`idle_seconds` in `/etc/reclogin.conf`; 0 never); a key or the pointer wakes it. A typed password is cleared after a minute without input.
 - NumLock is left as the firmware set it.
 - Network accounts (LDAP and the like) work through "Other user…" if PAM is set up for them; nothing is built for them.
 - Multi-seat and remote logins are out of scope. Hibernate is never offered.

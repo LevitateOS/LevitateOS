@@ -28,7 +28,7 @@ Design only. Nothing here was built, booted or run. Every "works" below is a cla
 - The shipped file says "Default: on" and has no active `guest` line (`tools/reclogin/dist/reclogin.conf:22-23`).
 - The installer asks nothing. The request has `autologin` but no guest field (`tools/recstrap/src/bin/recsetup/request.rs:31-34`). The setup program writes only `autologin` and `autologin_session` into `/etc/reclogin.conf` (`distro/builder/guest/installed/system-setup.sh:77-99`). The system-setup TUI asks only the autologin question on the User page (`tools/tui/apps/install/system-setup/src/presentation/pages.tsx:668-680`; `src/domain/setup.ts:62-63`).
 - This is what the owner chose on 2026-11-15: decision 2, "The Guest entry is on after installation. The installer asks nothing." (`docs/reclogin-guest.md:308`). This design asks the owner to change it (**D1**).
-- None of the guest code has run. The reclogin README lists stage 7 (the guest) and stage 6 (automatic login) as written and compile-checked, never run (`tools/reclogin/README.md:1027-1043`). The Login scenario checks only that reclogind and the greeter run (`testing/install-tests/test-scripts/login.sh:60-83`). So 1.0 ships a passwordless entry whose limits were never tested, and the first defect found in it (above) is a security hole.
+- When this was written, none of the guest code had run: stage 7 (the guest) and stage 6 (automatic login) were written and compile-checked only. The Login scenario checks only that reclogind and the greeter run (`testing/install-tests/test-scripts/login.sh:60-83`). So 1.0 ships a passwordless entry whose limits were never tested, and the first defect found in it (above) is a security hole.
 - On A/B, an owner who wants the guest off today must edit the other root's `/etc/reclogin.conf` and reboot (`docs/content/src/content/01-getting-started/07-post-installation.ts:33`). The default matters more because changing it is hard.
 - The 1.0 release notes do not mention the guest (`docs/website/src/releases/levitateos-1.0.ts`, `acornos-1.0.ts`; that part is LEV-16, another topic).
 
@@ -124,7 +124,7 @@ Each time, reclogind (root) reads the base names in the four polkit rule folders
 | `tools/reclogin/src/config.rs` | `guest` default `false`; new key `guest_rules_check` (bool, default `true`); module doc updated |
 | `tools/reclogin/src/bin/reclogind/guest.rs` | Rule-order check in `at_start` (result folded into `Setting::Unavailable`) and again in `worker_login` before PAM opens; its own log lines |
 | `tools/reclogin/dist/reclogin.conf` | "Default: off"; new key documented |
-| `tools/reclogin/README.md` | File table (`:667`), settings table (`:33`), stage notes |
+| `tools/reclogin/docs/how-it-works.md` | File table, settings table |
 | `distro/builder/os-recipes/reclogin.rhai:144`, `distro/builder/src/login_screen.rs:68` | New file name |
 | `recipes/login-screen.rhai:116` and `SOURCES` | New file name; new prebuilt keys for both C libraries (`prebuilt publish login-screen levitate` and `acorn`), sources moved by hand as the recipe's comment says |
 | `tools/recstrap/src/bin/recsetup/request.rs`, `plan.rs` | `guest` field, `--guest` flag, `Section::Guest` step |

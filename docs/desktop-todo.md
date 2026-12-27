@@ -360,8 +360,9 @@ The desktop adds no other package manager, store or bundle format.
   plugdev, lpadmin, scanner, camera) where the system has them; the live
   overlay's user takes the same list.
 - [x] **L A** recsetup's keymap on a desktop system also sets the X11 layout
-  that matches it (systemd's `kbd-model-map` on L, a short table checked
-  against XKB's layouts on A; a warning when none matches):
+  that matches it (systemd's `kbd-model-map` on L, recsetup's own copy of it
+  on A; a name outside the table is checked against XKB's layouts; a warning
+  when none matches):
   `/etc/X11/xorg.conf.d/00-keyboard.conf`, and `/etc/xdg/kxkbrc` on Plasma.
 - [ ] **L A** recsetup's locale step: Plasma and LXQt take the language from
   it; check both read `/etc/locale.conf` / the profile on their init.

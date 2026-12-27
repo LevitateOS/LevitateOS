@@ -2,13 +2,12 @@
 
 **Update 2026-11-23.** Everything below was measured on the retired downstream
 `ginux launch` runtime. Recipe now runs on Ginux's public lifecycle (the
-cutover, `tools/recipe/docs/ginux-cutover-design.md`); the cutover is written and
+cutover); the cutover is written and
 **has never been run**, so none of the results below certifies it. The
 reproduction section after this note is the current way to run the suites; the
-verification pass (derive the catalog and two digests with a built fork binary,
+verification pass is: derive the catalog and two digests with a built fork binary,
 the e2e suites, a catalog install, one OS part build, standalone installs on
-Fedora 44 and Ubuntu 24.04) is described in
-`tools/recipe/docs/ginux-public-lifecycle-migration.md`, section 6.
+Fedora 44 and Ubuntu 24.04.
 
 These results belong to the exact historical sources and artifacts named below.
 The [consolidated production-readiness queue](ginux-contribution-task-list.md)

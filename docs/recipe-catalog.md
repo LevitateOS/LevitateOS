@@ -62,8 +62,11 @@ section 2a, `dev-tools`, `dev-c`, `dev-rust` and `dev-node`; the rows below
 
 Group recipes of the same kind as `spelling` and `libreoffice`: the packages
 are the distribution's own builds, pinned by `cargo xtask base lock` and
-`base groups`, installed into the system root with a receipt. Both systems,
-LevitateOS from Fedora 45 (glibc) and AcornOS from Alpine v3.25 (musl).
+`base groups`, installed into the system root with a receipt. All three systems:
+LevitateOS from Fedora 45 (glibc), AcornOS from Alpine v3.25 (musl) and EmberOS
+from Rocky Linux 10.3 (glibc). On EmberOS `dev-tools` comes without the libsecret
+credential helper, and the plain `pkg-config` command works from its next release
+on.
 
 | Recipe | In the default set | What it adds | Download (Fedora / Alpine) |
 |---|---|---|---|

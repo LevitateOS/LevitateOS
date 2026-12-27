@@ -3,11 +3,8 @@
 Status of 2026-11-23: this describes the **public-lifecycle cutover**, written
 and never run. Recipe no longer calls the downstream `ginux launch`; it runs each
 recipe that starts programs as an instance of Ginux on the public lifecycle.
-The design is `tools/recipe/docs/ginux-cutover-design.md` (fixed record), the
-plan and its status are `tools/recipe/docs/ginux-public-lifecycle-migration.md`
-(section 6), and the limits Recipe states are
-`tools/recipe/docs/runtime-limits.md`. The [production-readiness
-queue](ginux-contribution-task-list.md) owns remaining work. Recipe API 1, the
+The limits Recipe states are in `tools/recipe/docs/runtime-limits.md`. The
+[production-readiness queue](ginux-contribution-task-list.md) owns remaining work. Recipe API 1, the
 worker records version and the Ginux instance schema 1 are independent
 contracts; coordinator, worker and retained records use one current interface
 and mismatched versions fail before recipe setup. This record does not authorize
@@ -54,7 +51,7 @@ and stop-on-failure policy. Recipe validates the complete derived contract
 (`ginux validate`, whose printed digest is checked against Recipe's pin; the
 compiled-in catalog it also prints is not trusted) before creating the instance.
 The digests are placeholders until the verification pass derives them from a
-built fork binary (design section 6), so until then every Ginux validation
+built fork binary, so until then every Ginux validation
 fails by design and names the digest Ginux reported.
 
 ## Caller and release boundaries

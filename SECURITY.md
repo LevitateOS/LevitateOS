@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-The latest release of each operating system, LevitateOS, AcornOS and EmberOS, is supported. Releases are listed at https://github.com/LevitateOS/releases/releases and described at https://levitateos.org. LevitateOS 1.2 and AcornOS 1.2 are previews; EmberOS 1.2 is the first production release, tested in virtual machines only, with no records from real servers and no root key. Releases marked preview receive fixes only by moving to the latest release. EmberOS 1.2 declares a support end of 2027-07-01 and updating from 1.1 is tested; the published EmberOS 1.0 installer could not finish the default server set, so a 1.0 system may need a reinstall from 1.2. Older releases get a fix only by moving to the latest one. The support period of a release line, the release cadence and the target time to fix a problem are in [`docs/support-policy.md`](docs/support-policy.md).
+The latest release of each operating system, LevitateOS, EmberOS and AcornOS, is supported. An older release gets a fix by updating to the latest one. Releases are listed at https://github.com/LevitateOS/releases/releases and described at https://levitateos.org. LevitateOS and AcornOS are previews. EmberOS is a production release that has been tested in virtual machines only. How long a release is supported, how often releases come and how fast problems are fixed is in [`docs/support-policy.md`](docs/support-policy.md).
 
 ## Reporting a vulnerability
 
@@ -28,7 +28,7 @@ Problems in software we package but do not write (the Linux kernel, Fedora, Alpi
 
 ## Signing keys
 
-Releases are signed with Ed25519 keys. Their public halves are committed in `distro/keys/release/` and every image carries them under `/usr/share/levitate/release-keys/`. `recupdate`, `recab update` and the installer accept a release only when its `release.json` (and the channel file `stable.json`) has a valid signature from a key in that folder that is not withdrawn. The private keys are never in CI or in a repository. Today there is one key, the release key `2026-11`, and it is a plain file on the owner's machine; releases 1.1 and 1.2 are signed with it and carry no other key. The planned step to encrypt it with a passphrase and sign only through a separate signer program has not happened as of 1.2, and every later key must be made encrypted from the start. How the keys are made, kept, used and replaced is in [`docs/release-keys.md`](docs/release-keys.md).
+Releases are signed with Ed25519 keys. Their public halves are committed in `distro/keys/release/` and every image carries them under `/usr/share/levitate/release-keys/`. `recupdate`, `recab update` and the installer accept a release only when its `release.json` (and the channel file `stable.json`) has a valid signature from a key in that folder that is not withdrawn. The private keys are never in CI or in a repository. Today there is one key, the release key `2026-11`, and it is a plain file on the owner's machine; releases from 1.1 on are signed with it and carry no other key. The planned step to encrypt it with a passphrase and sign only through a separate signer program has not happened yet, and every later key must be made encrypted from the start. How the keys are made, kept, used and replaced is in [`docs/release-keys.md`](docs/release-keys.md).
 
 There are two kinds of key:
 
@@ -46,7 +46,7 @@ What revocation cannot do:
 
 - It cannot help a system that never fetches the list, for example one kept offline.
 - Systems still on 1.0 have no revocation check at all. They trust exactly the keys their base carries (`2026-11`) until they update. While a 1.0 bridge exists (see `docs/release-keys.md`), a thief of `2026-11` could sign a release those systems accept. The bridge ends on the cut-off date written in `distro/keys/release/README.md`.
-- Systems on 1.1 and 1.2 carry no root key, so no list can apply to them either. They trust the keys their base carries (`2026-11`) until they update to a release that carries a root key. <!-- true while distro/keys/release holds no *.root.pub; change when one is added -->
+- Systems on 1.1 and later carry no root key, so no list can apply to them either. They trust the keys their base carries (`2026-11`) until they update to a release that carries a root key. <!-- true while distro/keys/release holds no *.root.pub; change when one is added -->
 - It cannot withdraw a root key. A lost root key is replaced through a release.
 
 If a release key is stolen: the owner re-signs every release on offer with another key (`cargo xtask release resign`), publishes a list that withdraws the stolen key (`cargo xtask release revoke`), signs a new channel, and announces it here and in the release notes. The step-by-step runbook is in `docs/release-keys.md`.

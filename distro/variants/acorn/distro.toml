@@ -131,6 +131,10 @@ packages = [
   "tzdata",
   "util-linux",
   "e2fsprogs",
+  # resize2fs and dumpe2fs, which Alpine keeps apart from e2fsprogs, and
+  # ntfsresize: recpart resizes ext4 and NTFS with them.
+  "e2fsprogs-extra",
+  "ntfs-3g-progs",
   "dosfstools",
   # Disk encryption (LUKS2): the installed initramfs unlocks the roots and
   # /var from this binary, copied into it with its libraries.

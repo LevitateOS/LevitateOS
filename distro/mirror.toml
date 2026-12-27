@@ -1,7 +1,7 @@
 # The LevitateOS mirror: GitHub release assets in LevitateOS/mirror, one per
 # pinned file, at https://github.com/LevitateOS/mirror/releases/download/
 # sha256-<first two hex digits>/<sha256>. Recipe falls over to it when a pinned
-# URL no longer serves its file (tools/recipe/README.md, "Mirror").
+# URL no longer serves its file (tools/recipe/docs/manual.md, "Mirror").
 # `cargo xtask mirror check|sync|fetch` keeps it complete.
 #
 # The mirror holds every file whose digest appears in

@@ -138,7 +138,7 @@ levitate-release-key verify DATA PUBFILE...     # exit 0 when one key verifies
 levitate-release-key --version                  # the commit it was built from
 ```
 
-Every command that opens a `.age` file reads the passphrase from `/dev/tty`, never from an argument or an environment variable. The decrypted seed lives only in memory and is zeroized after use. `sign` takes several files so one passphrase covers a whole publish. `keygen` refuses to write a file that already exists and refuses a passphrase shorter than 12 characters. At start the binary sets `PR_SET_DUMPABLE` to 0, so another process of the same user cannot ptrace it or read its memory. Libraries: `ed25519-dalek` (already used by xtask), `age`, `rpassword`, `zeroize`.
+Every command that opens a `.age` file reads the passphrase from `/dev/tty`, never from an argument or an environment variable. The decrypted seed lives only in memory and is zeroized after use. `sign` takes several files so one passphrase covers a whole publish. `keygen` refuses to write a file that already exists and refuses a passphrase shorter than 12 characters, for a root key 20. At start the binary sets `PR_SET_DUMPABLE` to 0, so another process of the same user cannot ptrace it or read its memory. Libraries: `ed25519-dalek` (already used by xtask), `age`, `rpassword`, `zeroize`.
 
 **Where the signer comes from.** The owner builds it once from a reviewed, pushed commit in a clean worktree (`cargo build --release --locked -p release-key`), reads the diff since the last reviewed commit, and installs it with `sudo install -o root -g root -m 0755 … /usr/local/bin/levitate-release-key`. A copy goes on each USB stick for the offline machine. It is rebuilt only when the crate changes, which should be rare.
 

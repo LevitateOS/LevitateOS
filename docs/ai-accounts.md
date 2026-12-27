@@ -149,8 +149,9 @@ Everything not named here is frictionless.
   ways back for `/etc` are `recab settings` and the "shipped settings" boot entry
   (`tools/recab/REQUIREMENTS.md`, REQ-8). recab saves a copy of the settings to
   return to at `recab update` and with `recab settings save`, which recmcp runs
-  before the first lasting service or firewall change. The launcher should run it
-  when a session starts (not built).
+  before the first lasting service or firewall change. The launcher runs it
+  before an AI with root starts, with the same rule that changes close together share
+  one copy; where recab is busy the AI starts anyway.
 - Other people's accounts and homes: whatever the administrator may do, their AI
   may do, homes included.
 - Steps that can leave the computer unable to start, when they are the system's
@@ -220,7 +221,7 @@ a root agent can reach what root reaches. How they hold is open (section 10).
 
 ## 10. What is open
 
-1. **Checked on infra (2026-12-21):** `ptrace_scope` is 1; a terminal session
+1. **Checked on the test computer (2026-12-21):** `ptrace_scope` is 1; a terminal session
    sits in a root-owned `session-*.scope`, and only `user@1000.service` is given
    to the person; writing the person's own process into `system.slice` or into
    `user@1000.service` is refused; sudo is sudo-rs 0.2.16 and authenticates
@@ -393,7 +394,10 @@ Each step names the fixes of section 11 it carries.
    and stops what the ledger lists. The ledger (hole 7) compares systemd's units
    when a sudo in a mark opens and when it closes. It goes by time: a service
    somebody else starts in between counts as the AI's, and it misses cron, `at`
-   and what the AI's units start later. Root in a mark can change it. There is
+   and what the AI's units start later. On AcornOS root's crontab and the scripts in
+   `/etc/periodic` that were made or changed during a sudo of a mark are noted, and
+   `recagent stop` names them under `Still running` and removes nothing. Cron and at jobs
+   stay missed elsewhere. Root in a mark can change the ledger. There is
    no journal namespace and no sealing (hole 5): the record is the launcher's
    own file, and root can change that too.
 5. **recmcp** takes a call from inside a mark as given, instead of a grant.
@@ -763,8 +767,9 @@ put the check in.
 
 The four events come from `recmcp events`, which has them on AcornOS already. It
 runs as an account of its own without rights. `fix` is a mark. A service that
-fails when somebody starts it by hand makes no event there, as OpenRC does not
-note it.
+fails when somebody starts it by hand makes an event too: OpenRC does not note the
+failure, so recmcp takes it from a service that leaves `starting`, is not up and does
+not wait for another one. A start cancelled with Ctrl-C counts too.
 
 ### `look` without systemd
 

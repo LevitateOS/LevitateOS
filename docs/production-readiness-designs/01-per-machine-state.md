@@ -127,7 +127,9 @@ removed when found in upper (generated; can be made again):
   .updated
   udev/hwdb.bin
   pki/ca-trust/extracted          (LevitateOS: output of update-ca-trust)
-  ssl/certs                       (AcornOS: output of update-ca-certificates)
+  ssl/certs/ca-certificates.crt   (AcornOS: output of update-ca-certificates, with the
+                                   ca-cert-*.pem, ca-local-*.pem and hash links in
+                                   ssl/certs; other files there stay)
 ```
 
 "Found in upper" means a file, a link, a folder, a whiteout or an opaque folder at that path. "Set aside" means moved to `set-aside/<boot id>/`, with one line on the console per path. The exact trust-store paths are to be read off the built images before the list is fixed.

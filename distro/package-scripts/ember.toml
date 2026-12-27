@@ -26,6 +26,14 @@ missing = "authselect itself is never set up, so `authselect enable-feature` ref
 scripts = "f330af7ade149c6f21c3ccf042ec9507c84b095b8e6f8404ba289330a92d5c16"
 done = "installed-system.rhai bash_login() writes /etc/shells with sh and bash"
 
+[binutils]
+scripts = "cda98faf646b1e76a02dafabd6f886dcdee15028d7dc457e52fbd76e3a0a5202"
+done = "dev-c.rhai configure() links ld to ld.bfd"
+
+[binutils-gold]
+scripts = "8a3cac8f77999a23c9c84ebbdda4e458f37e871140df7e8eb66a3076e3afad47"
+not_needed = "only offers ld.gold as the lower-priority choice for ld; dev-c.rhai links ld to ld.bfd"
+
 [ca-certificates]
 scripts = "178f9ea6017088db9495421b92ca92c3aef5aa9c7b8872aff8bb019bde44a172"
 done = "rpm-effects.rhai ca_trust(); own CAs: ca-trust-anchors.service at boot. The ca-legacy link is not made, but its bundle is empty"
@@ -53,6 +61,10 @@ not_needed = "we run dbus-broker, and the distribution's presets leave dbus-daem
 [device-mapper-event]
 scripts = "0fc61b98005fd8ae3cb1a4f12856c5e0e586b6517e71391e4105c491965eb436"
 done = "filesystems.rhai configure() enables dm-event.socket; restarting a running dmeventd is for upgrades of a live system"
+
+[elfutils-default-yama-scope]
+scripts = "ef9125859bb666053113ecaa895dd72aadcd27499fc5e669ccda2e235cb883a2"
+not_needed = "applies its sysctl file to the running system; dev-tools.rhai configure() leaves that file out, so there is nothing to apply"
 
 [filesystem]
 scripts = "22e44fbfb484867b02a5f74e11f9713672fdc870c65c34446bc74b878f1751f2"
@@ -109,6 +121,10 @@ done = "distro/builder/src/microcode.rs loads it before the kernel starts; loadi
 [nftables]
 scripts = "d71904c76e064a332d2bb9717a6dbd804ffa0025071b9e02d2d800806c63a84f"
 not_needed = "Rocky's presets leave nftables.service off; recfirewall loads the rules"
+
+[nmap-ncat]
+scripts = "65fc6864df928ab9ff1b233e6eef5d7e1150d73278b88e09e5e351507c5a05f0"
+done = "dev-tools.rhai configure() links nc and its manual page to ncat"
 
 [openssh-clients]
 scripts = "115e1d09281426d3719c7822c1e34414cfc572c484e93f4528b0c8ce0a767c0a"

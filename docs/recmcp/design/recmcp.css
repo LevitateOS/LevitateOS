@@ -1,4 +1,4 @@
-/* recmcp: recweb's parts (tools/recweb/design/recweb.css), and below them what a view in a host adds. */
+/* recmcp: recweb's parts, and below them what a view in a host adds. */
 .rw{--surface:#1E1314;--raised:#2A1B1D;--sunken:#140C0D;--text:#F2EEE4;--dim:#D0BEBE;--mute:#A89294;--rule:#4F383B;--hair:#3A2729;--accent:#E4C0BE;--on-accent:#1E1314;--band:#6D282E;--on-band:#F2EEE4;--ok:#A9CF9A;--warn:#F0B866;--bad:#F0A497}
 .rw.acornos{--surface:#1F1711;--raised:#2B2019;--sunken:#150F0A;--dim:#CDBFAE;--mute:#A89886;--rule:#4D3D30;--hair:#382B21;--accent:#E4CBA6;--on-accent:#1F1711;--band:#644532}
 .rw.light{color-scheme:light}

@@ -5,8 +5,7 @@ Plan of 2026-11-13; decisions taken the same day (end of file).
 ## Update of 2026-11-23: the public-lifecycle cutover changes the privilege story
 
 Written, never built or run. Recipe now runs recipes through Ginux's public
-lifecycle (design `tools/recipe/docs/ginux-cutover-design.md`, plan
-`tools/recipe/docs/ginux-public-lifecycle-migration.md`, section 6), not the
+lifecycle, not the
 downstream `ginux launch`. For a standalone release that means:
 
 - **There is no ordinary-user path and no AppArmor profile.** The
@@ -39,11 +38,11 @@ downstream `ginux launch`. For a standalone release that means:
   still use that code), every user's workload runs as the same host uid 65534
   (R15), and there are no per-uid instance, disk or cache caps (the free-space
   watchdog and the byte bounds are Recipe's, in the client). See
-  `tools/recipe/docs/runtime-limits.md`, "What a shared host still exposes". `install.sh` (already run as root) writes the rule for
+  `tools/recipe/docs/runtime-limits.md`, "Privileges". `install.sh` (already run as root) writes the rule for
   the group it picks: `%wheel` on Fedora, Rocky, LevitateOS and AcornOS, `%sudo`
   on Ubuntu. Other users cannot run a recipe in Ginux. Recipes that start no program still run on the host for
-  everyone (`--execution auto`). Option A of the cutover design (decided by the
-  owner); options B (a `recipe` group) and C (root only) were not taken.
+  everyone (`--execution auto`). The other options were a
+  `recipe` group and root only; they were not taken.
 - **What a release now installs** (all as root): the `ginux` CLI at
   `libexec/recipe/ginux`, Recipe's guard at
   `/usr/libexec/recipe/recipe-ginux-guard`, the helper, image tool and runtime at

@@ -29,7 +29,7 @@ What is true today, read from the code.
 ### No logged-in session, no hardware (ACO-11)
 
 - No scenario asserts Xorg/XLibre, lxqt-session, plasmashell, PipeWire or WirePlumber. `desktop-boot.sh:49-52` checks the live installer only. `login.sh` stops at the greeter.
-- The reclogin README lists PAM, session start and the X server start of stages 2 and 3 as "written and compile-checked, never run" (`tools/reclogin/README.md:962-1000`).
+- When this was written, PAM, session start and the X server start of stages 2 and 3 of reclogin were written and compile-checked only.
 - Both release notes say "Not yet verified on bare-metal hardware" and "Tested in virtual machines only" (`docs/website/src/releases/acornos-1.0.ts:25,31`, `levitateos-1.0.ts:25,31`).
 - Neither desktop image ships `pw-cli`: `pipewire-utils` (Fedora) and `pipewire-tools` (Alpine) are in neither desktop lock (`distro/builder/os-recipes/sources/*-desktop-lock.rhai`). AcornOS ships `elogind`, which carries `loginctl` (`distro/variants/acorn/distro.toml:166`, `sources/acorn-apk-lock.rhai:67`).
 - recqemu has no way to type into or look at the VM's screen. `tools/recqemu/src/libvirt.rs` has create, resume, destroy and `virsh` (`:199-330`), but no send-key or screenshot.
@@ -286,7 +286,7 @@ The tools driver stays the default. It is fast, it covers the base flavour, and 
 **3c. New scenario `session`** (`ScenarioId::Session`, `needs_driver = ui`). Input: an `install` run of flavour desktop made with `driver: "ui"`, the run that created the user `scenario`. Steps:
 
 1. Boot the installed disk. Wait for the greeter as `login.sh` does.
-2. Type the login through the VM's keyboard, the way a person does. New `recqemu::libvirt::Domain::send_keys(&[&str])` (wraps `virsh send-key --codeset linux`) and `Domain::screenshot(path)` (wraps `virsh screenshot`). The key sequence follows the greeter's focus order (`tools/reclogin/README.md:380-383`): Enter on the user in the list, the password, Enter. A screenshot is saved before and after into the run folder.
+2. Type the login through the VM's keyboard, the way a person does. New `recqemu::libvirt::Domain::send_keys(&[&str])` (wraps `virsh send-key --codeset linux`) and `Domain::screenshot(path)` (wraps `virsh screenshot`). The key sequence follows the greeter's focus order (`tools/reclogin/docs/how-it-works.md`): Enter on the user in the list, the password, Enter. A screenshot is saved before and after into the run folder.
 3. Over serial, as root, wait up to 120 s and assert, by `/proc/*/exe` and uid as `login.sh` already does. Only programs both images ship are used: `loginctl` (systemd on LevitateOS, elogind on AcornOS, `acorn-apk-lock.rhai:67`), `ps`-free `/proc` reads, `test -S`.
    - a session for the uid of `scenario` in `loginctl list-sessions`; `XDG_RUNTIME_DIR=/run/user/<uid>` exists;
    - LevitateOS: `kwin_wayland` (or `kwin_x11` if the session list picks X11) and `plasmashell` run as `scenario`;

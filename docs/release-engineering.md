@@ -216,8 +216,9 @@ The other root is looked through when it boots itself.
 
 A mutable system has one root, so the same Recipe operation applies to `/`:
 
-1. `recupdate fetch` (everything is downloaded and verified before any file
-   changes).
+1. `recupdate fetch` (the three archives are downloaded and verified before any
+   file changes; the changed groups' packages are downloaded by Recipe during the
+   apply and need the network).
 2. Recipe applies the update to the running root. Running programs keep their
    old files until they restart, so the app asks for a restart at the end.
 3. The new kernel is added as the default boot entry, and the previous kernel
@@ -366,12 +367,14 @@ Recipe alone and Recipe replaces its own files.
      the channel names.
    - **Its own files under `/usr` travel with it.** An update brings the programs, and every
      service file, menu entry or icon of the tool that changed since a release it is for. The
-     text is inside the signed recipe (a menu entry and an icon are in the app's archive). A
+     text is inside the signed recipe (a menu entry and an icon are in the app's archive). On
+     AcornOS, recboot's programs include `rec-power`. A
      later update of the tool brings them again. The launcher and icon of the Recab and Updater
      apps are replaced only where the installer put them. recab has no such files: it writes its
      service into the other root itself.
    - **When it requires a system release, it is refused**, and the refusal names which of the three
-     cases below it is: a changed file under `/etc` or a new service (2), Recipe's runtime,
+     cases below it is: a change to recinit-boot, recboot's program that starts the computer (1),
+     a changed file under `/etc` or a new service (2), Recipe's runtime,
      another Ginux or the libraries an app is built for (3). When the program works on the
      release without that change, `--leave-out SOURCE` publishes without it; it then comes
      with the next system release.
@@ -402,8 +405,9 @@ Recipe alone and Recipe replaces its own files.
    - **Nothing is restarted.** On an A/B system the change is in the other root and counts
      after the restart. On a mutable one a running service keeps the program it was started with,
      and Recipe says so: recweb takes the new one the next time its socket starts it, reclogin
-     and recfirewall with the next start of the computer. So no session ends, and there is
-     no moment without firewall rules.
+     and recfirewall with the next start of the computer. recfirewall's service is also started
+     again by the next `recfirewall change` or `load`, and the rules stay in the kernel
+     meanwhile. So no session ends, and there is no moment without firewall rules.
 
    **Computers of 1.3 and older.** The names a computer accepts are a list in its own
    recupdate and Recipe. 1.3's ignore a name they do not know, report it, and take the other
@@ -488,7 +492,9 @@ the whole set, and what a computer kept before stays.
 `"more": [...]`, beside `apps` and written the same way, is read from recupdate 0.4.0 on and
 counts before an entry of the same name in `apps` (section 8, item 9).
 The publisher stops when the file would pass 64 KiB. All 13 names once are about 59 KiB, and a tool in
-both lists counts twice; a system release empties the lists.
+both lists counts twice; a system release empties the lists. A computer still on the earlier
+release keeps the updates it has not installed: a later set for its release is kept together
+with them, when the same key signed both.
 
 Signatures: Ed25519 over the exact bytes of the file. A `.sig` file is one or
 more lines, each a 64-byte signature in base64. 1.0 systems read only the
@@ -551,7 +557,9 @@ it; `fetch-parts --from` and a resumed `apply` use only the lists on disk. A
   When the channel is refused (bad signature, withdrawn key, wrong serial), it
   writes a report with `"channel":{"error":"<text>"}`; when the network or the
   server is down, it keeps the last report, sets its `automatic` again and adds
-  `"attempted_at"`.
+  `"attempted_at"`. With `--retry`, which the systemd service and the hourly job pass, it
+  then exits 75 if the channel could not be reached, and the service (after 10 minutes) or
+  the job (the next hour) tries again; without it the exit code is 0.
 - `recupdate app-updates [--json]`: root. Checks now and keeps the channel's app updates for
   the installed release, as `notice` does every day. It installs nothing. A set with a lower
   number than the kept one, or the same number and other content, is refused with a non-zero
@@ -566,7 +574,9 @@ it; `fetch-parts --from` and a resumed `apply` use only the lists on disk. A
   `/`, then the new kernel becomes the default boot entry and the previous one
   stays as the second entry. It finds `recipe` on `PATH` before it writes
   anything and runs it by the path found; a resume with only the boot step left does not
-  need it. It takes no program override.
+  need it. It takes no program override. An interrupted apply takes a newer release from the
+  channel in place of the recorded one, once it is downloaded; otherwise it finishes the
+  recorded one.
 
 `recab update [--json]`: root, A/B only: `recupdate fetch`, `recab copy`,
 Recipe applies the release to the other root, boot files for the other root's
@@ -749,7 +759,7 @@ Every download the builder and Recipe make is pinned by SHA-256. The pin keeps t
 
 - **Where.** GitHub release assets in the public repository `LevitateOS/mirror`: 256 releases `sha256-00` to `sha256-ff`, one asset per file, named by its SHA-256. A file is at `https://github.com/LevitateOS/mirror/releases/download/sha256-<first two hex digits>/<hex>`. Nothing is ever replaced or deleted.
 - **What.** Every file whose digest appears in a builder lock (`distro/builder/os-recipes/sources/*-lock.rhai`) or a group's pins (`recipes/*.pins`, every section), plus the `url` SOURCES of the recipes `distro/mirror.toml` allows (gxx and the free CLI tools). Never codecs, steam, antigravity, muse or the AI tools: their terms or patents do not let the project redistribute them.
-- **Who reads it.** Recipe, after the pinned URL failed in a way that means the file moved (offline cache, then URL, then mirror; `tools/recipe/README.md`, "Mirror"). The builder's recipes use the same `download()`, so builds fall over to it too. `RECIPE_MIRRORS` replaces the built-in mirror; empty turns it off. The bytes are checked against the pin, so the mirror adds no trust.
+- **Who reads it.** Recipe, after the pinned URL failed in a way that means the file moved (offline cache, then URL, then mirror; `tools/recipe/docs/manual.md`, "Mirror"). The builder's recipes use the same `download()`, so builds fall over to it too. `RECIPE_MIRRORS` replaces the built-in mirror; empty turns it off. The bytes are checked against the pin, so the mirror adds no trust.
 - **Keeping it complete.** `cargo xtask mirror check [--upstream]` asks for every file (`--upstream` also reports the pinned URLs that are gone); `cargo xtask mirror sync` uploads what is missing, from the builder store, then upstream, then the parts of the published releases, with `gh` and a token that may write the releases of `LevitateOS/mirror`; `cargo xtask mirror fetch --repo <worktree>` fills a worktree's builder store from the mirror, so an old release builds after its upstream URLs are gone. `base lock`, `base groups` and `base kernel-deps` end by saying how many new files the mirror lacks.
 - **The publish gate.** `release publish` refuses while the mirror lacks a file the tree being released pins, and says to run `cargo xtask mirror sync`. `--skip-mirror-check` publishes anyway, with a warning that users may later be unable to reinstall groups.
 - **The daily check.** `.github/workflows/mirror.yml` runs `cargo xtask mirror check --upstream` every day (never on push). A red run means a pinned file is in neither place: run `mirror sync` locally; a file no source has needs a relock.

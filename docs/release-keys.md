@@ -151,6 +151,10 @@ levitate-release-key keygen --name 2026-12 --role root --out /media/stick/2026-1
 levitate-release-key paper /media/stick/2026-12.root.age
 ```
 
+A root key's passphrase must be at least 20 characters. Six or more random
+words from a printed word list (five dice per word), with spaces between, make
+one.
+
 Copy the `.age` file to the second stick. Write or print the paper sheet:
 
 ```
@@ -191,7 +195,9 @@ levitate-release-key restore --out /tmp/2026-12.root.age
 ```
 
 Type the seed from the paper sheet. The signer checks the `check` value,
-prints the public key, and asks for a passphrase for the restored file. The
+prints the public key, and asks for a passphrase for the restored file (for a
+root key at least 20 characters, six or more random words from a printed word
+list, five dice per word). The
 public key must equal the committed `.pub`. Delete the restored file and record
 the date in `docs/release-readiness.md`.
 
@@ -223,7 +229,8 @@ the exact offline command.
   (`.github/workflows/channel-expiry.yml`) fails below 10 days too, so GitHub
   emails you.
 - **Every publish:** `release publish` refuses a release built from a tree with
-  changes or from commits not on GitHub (`--allow-dirty`, `--allow-unpushed`),
+  changes or from commits not on GitHub, or naming a submodule commit its
+  superproject commit does not record (`--allow-dirty`, `--allow-unpushed`),
   a tree whose pinned files the LevitateOS mirror lacks (`--skip-mirror-check`),
   a serial other than the channel's + 1 (`--allow-serial-gap`), and stops
   before uploading when a signature does not verify. It changes nothing in a

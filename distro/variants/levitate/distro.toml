@@ -124,6 +124,8 @@ packages = [
   "zram-generator",
   # Disks, filesystems and the boot loader.
   "e2fsprogs",
+  # ntfsresize: recpart shrinks and grows Windows partitions with it.
+  "ntfsprogs",
   "dosfstools",
   # Disk encryption (LUKS2): the installed initramfs unlocks the roots and
   # /var from this binary, copied into it with its libraries.

@@ -215,6 +215,10 @@ Every refusal says what stopped it and what to do next. The kinds:
 makes one longer. An AI in a mark can run `sudo` and so could do it; it has these
 rights already, and the log shows it.
 
+What `sudo recroot allow change` prints says, as `recmcp allow`
+does today, that the AI may add its own recipes and recipe sources, and that recipes
+run as root, so at worst a program of this account gets root on this computer for good.
+
 ## 7. How the others use it
 
 - **The apps** connect to the socket themselves, in place of starting `pkexec`. They

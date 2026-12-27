@@ -1,6 +1,6 @@
 # reclogin: Technical Design
 
-Status: **approved by the owner on 2026-11-15. Since then it is written in `tools/reclogin` (`reclogind` and `reclogin-greeter`), never built into an image or run. Both prebuilts are published (`login-screen-86d815752d902d81`, LevitateOS; `login-screen-ffd914bc27cad91d`, AcornOS), and the switch from SDDM is written (2026-11-16): `recipes/login-screen.rhai` installs it on both OSes; nothing of it has been built into an image or run. Its five assumptions were tried on both OSes on 2026-11-15 and held (section 10).** It turns the decisions in `docs/reclogin.md` and `docs/reclogin-guest.md` into parts, and names what the first implementation step has to show before the rest is worth writing. It authorizes no programming by itself.
+Status: **built. `tools/reclogin` holds `reclogind` and `reclogin-greeter`; `recipes/login-screen.rhai` installs it on the desktop systems in place of SDDM. How it works now is in `tools/reclogin/docs/how-it-works.md`; this page is the design it was written from. Its five assumptions were tried on LevitateOS and AcornOS on 2026-11-15 and held (section 10).** It turns the decisions in `docs/reclogin.md` and `docs/reclogin-guest.md` into parts, and names what the first implementation step has to show before the rest is worth writing.
 
 Facts it rests on, read in the source on 2026-11-15:
 
@@ -87,7 +87,7 @@ When the desktop exits, `reclogind` closes the PAM session, ends what is left of
 ## 7. When it fails
 
 - `reclogind` restarts the greeter when it exits unexpectedly.
-- After three such exits within a minute it stops trying: it writes one line to console 1 ("The login screen stopped: it failed to start three times within a minute."), switches the display to console 1, where a text login is already waiting, and exits. The details are in the system log.
+- After three such exits within three minutes it stops trying: it writes one line to console 1 ("The login screen stopped: it failed to start three times within three minutes."), switches the display to console 1, where a text login is already waiting, and exits. The details are in the system log.
 - `reclogind` itself is started by the init system: a systemd unit on LevitateOS (aliased as `display-manager.service`) and an OpenRC service on AcornOS. Neither restarts it endlessly: a `reclogind` that fails at once leaves the machine on its text logins.
 
 ## 8. The look
@@ -109,11 +109,11 @@ The two typefaces (Newsreader and Instrument Sans, both under the Open Font Lice
 - **Installer:** the automatic-login step writes `/etc/reclogin.conf` instead of the SDDM file.
 - **Live medium:** unchanged. It has no login screen.
 
-Written on 2026-11-16, as above, with the two prebuilts named in the status line; not yet built into an image or run.
+Written on 2026-11-16, as above, with the two prebuilts named in the status line.
 
 ## 10. What the first try showed (2026-11-15)
 
-A small throwaway program (`tools/reclogin/try`) was run as root in the owner's two installed VMs: LevitateOS (kernel 7.3.4, systemd-logind 262, Plasma on Wayland under SDDM) and AcornOS (kernel 6.18.63, elogind 255, LXQt on X under SDDM). Both have a virtio display at 1280×800. Screenshots were taken from the host and keys were sent from the host.
+A small throwaway program (not kept) was run as root in the owner's two installed VMs: LevitateOS (kernel 7.3.4, systemd-logind 262, Plasma on Wayland under SDDM) and AcornOS (kernel 6.18.63, elogind 255, LXQt on X under SDDM). Both have a virtio display at 1280×800. Screenshots were taken from the host and keys were sent from the host.
 
 | What had to be shown | LevitateOS | AcornOS |
 |---|---|---|

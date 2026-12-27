@@ -205,7 +205,7 @@ Every step prints what it changed. `recboot refresh --json` gives `loader: "curr
 - `recupdate apply` and `recab update` never write the loader.
 - **Install:** `recab init` calls `recboot::loader::install` (fresh ESP, no version check), then `ensure_entry`.
 
-The unit is also a runtime self-check: its result is in the journal (or `/dev/kmsg` on OpenRC), and `recboot status` shows the loader version on the ESP, the root's version, and the firmware entry state.
+The unit is also a runtime self-check: its result is in the journal (or the system log on OpenRC), and `recboot status` shows the loader version on the ESP, the root's version, and the firmware entry state.
 
 ### 7. Private ESP (OS-32)
 

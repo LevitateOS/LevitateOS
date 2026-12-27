@@ -3,7 +3,7 @@
 ## Scope
 
 - **Target:** the 12 non-recipe `rec*` tools, taken as one system: recab, recart, recchroot, recfstab, recguard, recinit, reciso, recpart, recqemu, recshuttle, recstrap, recuki.
-  - `tools/recipe` is out of scope (it has its own `tools/recipe/UNTANGLE.md`). `tools/ginux` is out of scope.
+  - `tools/recipe` is out of scope. `tools/ginux` is out of scope.
   - Callers outside `tools/` (leviso, AcornOS, distro-builder, distro-spec, testing/*, tui, xtask) are not refactor targets themselves, but links between them and the rec* tools count as findings.
 - **Additions chosen:** Comments (remove comments that only restate the code) and Tests (remove tests that wouldn't catch a real bug; fix the ones that fail without one).
   - AGENTS.md already prohibits unit tests outside ginux, so "Tests" applies to the integration/CLI/e2e tests in `tools/*/tests/`.

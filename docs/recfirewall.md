@@ -191,7 +191,7 @@ From top to bottom:
 
 | Part | From | What it shows |
 |---|---|---|
-| Status | `state`: `message`, `active` | One sentence. When `active` is not `matches`: the reason, and the next step the answer gives |
+| Status | `state`: `message`, `active`, `left_from_firewalld`, `next` | One sentence. When `active` is not `matches`: the reason. What was not taken over from firewalld, one line each, and the next step the answer gives |
 | **Open** | `open` | One row for each opening: its reason first, then the port, from where, and the program that listens, or "Nothing uses this now". **Close...** |
 | **Wants to be reached** | `listening_but_closed` | One row for each program that listens and is closed to the network. **Open...** with the port filled in |
 | **Refused in the last hour** | `refused_lately` | The address, the port and how often. **Why?** fills in the check below |
@@ -304,7 +304,8 @@ deleting the table fail, `nft flush ruleset` leaves it alone)*. So
   and the answer says why.
 - **When it stops, crashes or is updated,** the rules stay in force without the
   lock *(tried)*. The init system starts it again. The new one takes the rules
-  over and replaces them in one step *(tried)*.
+  over and replaces them in one step *(tried)*. After an update the running service
+  is still the old program, and the next change or load starts it again first.
 - **When it does not run,** `firewall_state` says so: `"locked": false`, with the
   command that starts it. A change starts it.
 - **Stopping it opens nothing.** Whoever wants everything open says so in the file.
@@ -371,7 +372,7 @@ Computers with 1.2 or 1.3 have firewalld, and some have ports opened in it.
 | `tools/recfirewall` (new) | The program, in Rust |
 | `recipes/firewall.rhai` | recfirewall and `nftables` in place of firewalld, on all three systems; `plasma-firewall` and `firewalld-gui` go; the early rules go |
 | `tools/recmcp` | Three tools for one; `firewall.change` in the helper; the network part of `system` reads `recfirewall state`; `limits.rs`: firewalld's lines go |
-| `recipes/web-console.rhai`, `tools/recweb` | The firewalld service file goes; a Firewall page comes and the firewall part of the Network page goes; three operations in place of `network.port` and `network.service`; the Services page's warning about firewalld goes |
+| `recipes/web-console.rhai`, `tools/recweb` | The firewalld service file stays until no supported release has firewalld; a Firewall page comes and the firewall part of the Network page goes; three operations in place of `network.port` and `network.service`; the Services page's warning about firewalld goes |
 | `tools/gui` | The Firewall page, once, in `kit/`; Recab and the Updater both show it. The Updater gets a list of pages |
 | `tools/recfirewall/data` | A polkit policy: `state` and `check` keep the password for a few minutes, everything else asks each time |
 | `testing/install-tests` | `mcp.rs` and `recmcp_limits.rs` call `firewall-cmd` |

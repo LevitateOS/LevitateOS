@@ -40,14 +40,14 @@ recipe and never installs a version the recipe does not name (`updates
 --upstream` only tells that upstream has a newer one). `remove` removes an
 installed package from its receipt without evaluating the recipe, and frees its
 space at once: there are no earlier versions. After a successful install Recipe
-deletes the downloads, unpacked sources, build material and saved state, unless
+deletes the downloads, unpacked sources, build material and kept results, unless
 `--keep` was given. `list` lists available recipes; `installed` lists active
 packages. See the [catalog guide](../recipes/README.md).
 
 ## Shared authoring contract
 
 The authoring guide is [WRITING_RECIPES.md](../tools/recipe/WRITING_RECIPES.md).
-Use the [Recipe README](../tools/recipe/README.md) for environment preparation,
+Use the [Recipe manual](../tools/recipe/docs/manual.md) for environment preparation,
 CLI options, diagnostics and recovery. In short:
 
 - `SOURCES` lists what Recipe downloads (each `url` with its SHA-256, or a `git`
@@ -66,8 +66,8 @@ CLI options, diagnostics and recovery. In short:
   privileged producers need matching consumer privileges or explicit product
   installation.
 - Recipe decides a program's state (`none`, `downloaded`, `built`, `installed`)
-  from its own records, not by running recipe code. An interrupted build
-  resumes from one checkpoint, kept with `save` and `checkpoint`.
+  from its own records, not by running recipe code. An interrupted step starts
+  again from its beginning; a step that finished keeps its result.
 - Payload downloads require SHA256; Git sources require a full commit. Recipes
   declare endpoint permissions and resource bounds in `NEEDS`; callers may
   narrow them.
