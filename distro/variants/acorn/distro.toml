@@ -158,6 +158,11 @@ packages = [
   "audit",
   "chrony",
   "dbus",
+  # eu-stack, with which crash-record (installed-system.rhai) shows where a
+  # program crashed. abort() and a bad free() end inside musl, and without
+  # musl-dbg eu-stack cannot tell who called it there.
+  "elfutils",
+  "musl-dbg",
   # Firmware the kernel's drivers load from /lib/firmware (.zst, which the
   # kernel reads through FW_LOADER_COMPRESS_ZSTD): graphics, WiFi and
   # Bluetooth, laptop audio. Alpine's split packages, not the linux-firmware

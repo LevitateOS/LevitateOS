@@ -6,3 +6,5 @@ AcornOS is the small, strict system: the fewest parts that do the job. Its userl
 - `kconfig`: the kernel options of this variant, applied after `../_shared/kconfig` (the kernel policy both variants share).
 - `branding/`: `wallpaper-light.jpg` and `wallpaper-dark.jpg` (3840x2160), the desktop background in each mode, and `logo-*.svg`, the mark for the start button (24px and 16px, ink and paper). See [docs/desktop-theming.md](../../../docs/desktop-theming.md).
 - `keys/`: the Alpine package signing keys that `distro.toml` names.
+
+When a program crashes, `/var/log/messages` says which one, by which signal and where in the program (`grep 'crash-record:' /var/log/messages`). The full report and the core for `gdb` are in `/var/lib/crashes`, for root only, for 14 days and up to 1 GiB.
