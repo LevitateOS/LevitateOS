@@ -21,7 +21,11 @@ pub fn cargo_target_dir(root: &Path) -> PathBuf {
 pub fn cargo_bin(root: &Path, package: &str, bin: &str) -> Result<PathBuf> {
     let release = !cfg!(debug_assertions);
     let mut build = std::process::Command::new("cargo");
-    build.current_dir(root).args(["build", "-q", "-p", package, "--bin", bin]);
+    // Named together with xtask, `package` gets the crate features xtask was just compiled
+    // with; alone it gets fewer, and cargo compiles much of the tree a second time.
+    build
+        .current_dir(root)
+        .args(["build", "-q", "-p", package, "-p", "levitate-xtask", "--bin", bin]);
     if release {
         build.arg("--release");
     }
