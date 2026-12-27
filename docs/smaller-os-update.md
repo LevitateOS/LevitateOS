@@ -1,8 +1,8 @@
 # A smaller OS update: do not download what is already there
 
-Status: **design, 2026-12-27. Nothing is written or tried.** The owner asked for this plan.
-Nothing gets built, and the release format does not change, before the owner approves it.
-The choices are in section 8.
+Status: **approved by the owner on 2026-12-27, being built.** Nothing is in a release yet. The
+choices of section 8 were answered as recommended: build it, send the new programs out as app
+updates first, and leave the larger option.
 
 ## 1. In short
 
