@@ -262,3 +262,27 @@ date = "2026-12-22"
 systems = ["levitate", "ember"]
 state = "in"
 commit = "0ef6fc71"
+
+[[requests]]
+id = "recfirewall"
+what = "Our own firewall, recfirewall, in place of firewalld on all three systems, MCP first: the program, the pages in Recab, the Updater and recweb, the move from firewalld, and tests in virtual machines."
+date = "2026-12-26"
+systems = ["levitate", "ember", "acorn"]
+state = "in"
+commit = "401dad74"
+
+[[requests]]
+id = "every-program-updates-alone"
+what = "A change ships as an update of its own program; an OS version only for the three cases of docs/release-engineering.md. The Recipe and Recdirstat apps, recweb, reclogin and recfirewall update by themselves too."
+date = "2026-12-26"
+systems = ["levitate", "ember", "acorn"]
+state = "in"
+commit = "1104cabe"
+
+[[requests]]
+id = "acorn-crash-reporter"
+what = "AcornOS records programs that crash, as LevitateOS and EmberOS do."
+date = "2026-12-27"
+systems = ["acorn"]
+state = "in"
+commit = "a7815a97"
