@@ -60,6 +60,13 @@ vt100 = "0.15"
 strip = true
 lto = true
 
+# Backtraces keep their file and line; a debugger does not see variables. Full
+# debug information was 395 of xtask's 462 MB, written again at every link: an
+# edit to one xtask file took 68 s, and takes 16 s without it. For a debugger
+# session: CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
+
 # The builder runs as a debug build and hashes gigabytes per build (parts,
 # release verification, the download store); unoptimized SHA-256 is too slow.
 [profile.dev.package.sha2]
