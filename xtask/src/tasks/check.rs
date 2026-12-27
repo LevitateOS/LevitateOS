@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use crate::util::parallel;
+
 /// The scripts a JavaScript workspace package may define for the sweep; it runs each
 /// one the package defines, in this order.
 pub const PACKAGE_SCRIPTS: &[&str] = &["typecheck", "lint", "format:check"];
@@ -92,8 +94,9 @@ pub fn run() -> Result<()> {
         "package script ledgers (distro/package-scripts) fit the locks",
         crate::tasks::package_scripts::check_ledgers(&root),
     );
-    for &(name, recipe, family, assets) in PREBUILT_PINS {
-        sweep.step(name, prebuilt_pins(&root, recipe, family, assets));
+    let pins = parallel::map(PREBUILT_PINS, |&(_, recipe, family, assets)| prebuilt_pins(&root, recipe, family, assets));
+    for (&(name, ..), result) in PREBUILT_PINS.iter().zip(pins) {
+        sweep.step(name, result);
     }
     sweep.step("testing/gate.toml: every consumer follows its producer", crate::tasks::gate::check_matrix(&root));
     if let Some(note) = crate::tasks::gate::last_note() {
@@ -147,6 +150,7 @@ pub fn run() -> Result<()> {
         match workspace_packages(&root) {
             Err(e) => sweep.step(js_steps[3], Err(e)),
             Ok(packages) => {
+                let mut jobs = Vec::new();
                 for dir in packages {
                     let name = dir.strip_prefix(&root).unwrap_or(&dir).display().to_string();
                     let defined = match package_scripts(&dir) {
@@ -157,8 +161,12 @@ pub fn run() -> Result<()> {
                         }
                     };
                     for script in PACKAGE_SCRIPTS.iter().filter(|s| defined.iter().any(|d| d == *s)) {
-                        sweep.step(&format!("{script} {name}"), command(&dir, "bun", &["run", script]));
+                        jobs.push((format!("{script} {name}"), dir.clone(), *script));
                     }
+                }
+                let results = parallel::map(&jobs, |(_, dir, script)| command(dir, "bun", &["run", script]));
+                for ((name, ..), result) in jobs.iter().zip(results) {
+                    sweep.step(name, result);
                 }
             }
         }
@@ -881,12 +889,9 @@ fn guest_scripts(root: &Path) -> Result<Vec<PathBuf>> {
 
 fn parse_all(shell: &str, args: &[&str], scripts: &[PathBuf]) -> Result<()> {
     let mut failures = Vec::new();
-    for path in scripts {
-        let output = Command::new(shell)
-            .args(args)
-            .arg(path)
-            .output()
-            .with_context(|| format!("running {shell}"))?;
+    let outputs = parallel::map(scripts, |path| Command::new(shell).args(args).arg(path).output());
+    for (path, output) in scripts.iter().zip(outputs) {
+        let output = output.with_context(|| format!("running {shell}"))?;
         if !output.status.success() {
             failures.push(format!("{}: {}", path.display(), String::from_utf8_lossy(&output.stderr).trim()));
         }

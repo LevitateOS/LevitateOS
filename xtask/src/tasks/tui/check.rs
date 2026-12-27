@@ -15,12 +15,11 @@ use regex::Regex;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
 
 use super::inspect::{CaptureError, LiveCapture, Shot, Size, Wait, capture};
 use super::{Launch, Tools};
 use crate::cli::{Distro, INSPECT_SIZE, INSPECT_WAIT};
+use crate::util::parallel;
 use install_tests::pty::parse_keys;
 use distro_builder::tui_apps::{Story, StoryStep, TuiApp, Workspace};
 use distro_contract::install_ux::{DOCS, DOCS_PAGE, DOCS_PANE};
@@ -182,49 +181,13 @@ pub fn run(bless: bool, skip_scripts: bool) -> Result<()> {
     Ok(())
 }
 
-/// Run independent `(label, job)` items across `min(cpus, 8)` worker threads
-/// and return `(label, Result)` in deterministic input order.
-fn run_parallel_jobs<J, F>(jobs: Vec<(String, J)>, run: F) -> Vec<(String, Result<()>)>
-where
-    J: Send + Sync,
-    F: Fn(&(String, J)) -> Result<()> + Sync,
-{
-    if jobs.is_empty() {
-        return Vec::new();
-    }
-    let workers = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(4)
-        .clamp(1, 8)
-        .min(jobs.len());
-    let next = AtomicUsize::new(0);
-    let slots: Vec<Mutex<Option<Result<()>>>> = (0..jobs.len()).map(|_| Mutex::new(None)).collect();
-    std::thread::scope(|s| {
-        for _ in 0..workers {
-            let jobs = &jobs;
-            let next = &next;
-            let slots = &slots;
-            let run = &run;
-            s.spawn(move || loop {
-                let idx = next.fetch_add(1, Ordering::Relaxed);
-                if idx >= jobs.len() {
-                    break;
-                }
-                let res = run(&jobs[idx]);
-                *slots[idx].lock().unwrap_or_else(|e| e.into_inner()) = Some(res);
-            });
-        }
-    });
-    jobs.into_iter()
-        .zip(slots)
-        .map(|((name, _), slot)| {
-            let res = slot
-                .into_inner()
-                .unwrap_or_else(|e| e.into_inner())
-                .unwrap_or_else(|| Err(anyhow::anyhow!("check worker did not produce a result")));
-            (name, res)
-        })
-        .collect()
+/// Runs independent `(label, job)` items in parallel; the results come in their order.
+fn run_parallel_jobs<J: Sync>(
+    jobs: Vec<(String, J)>,
+    run: impl Fn(&(String, J)) -> Result<()> + Sync,
+) -> Vec<(String, Result<()>)> {
+    let results = parallel::map(&jobs, run);
+    jobs.into_iter().map(|(name, _)| name).zip(results).collect()
 }
 
 /// Whether the app is told which distro it runs on (its manifest declares the flags).
