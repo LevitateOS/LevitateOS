@@ -431,3 +431,7 @@ On all three systems, in virtual machines, with a second machine on the network:
    Updater**, so every desktop has it.
 6. **Decided 2026-12-26: the rules are locked against other programs**, by one
    small service that holds them (section 7, "The lock"). firewalld does the same.
+7. **Decided 2026-12-27: finding Windows computers and network scanners stays
+   closed**, on all three systems. Their answers come from UDP source port 3702
+   (WS-Discovery), and the shipped file does not let them in, as in 1.3. A person
+   or their AI makes an opening when it is needed.
