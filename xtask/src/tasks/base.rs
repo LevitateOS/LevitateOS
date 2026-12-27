@@ -22,12 +22,12 @@ use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
-use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use super::package_scripts::{self, Package};
 use crate::cli::Distro;
+use crate::util::parallel;
 use distro_contract::profile::PackageBackend;
 
 pub(super) const MIRROR: &str = "https://dl.fedoraproject.org/pub/fedora/linux";
@@ -684,7 +684,6 @@ impl Index {
         let mut st = Solver {
             index: self,
             assumed,
-            provided: HashSet::new(),
             chosen: BTreeSet::new(),
             todo: Vec::new(),
             prefer: wanted.iter().cloned().collect(),
@@ -723,7 +722,6 @@ impl Index {
 struct Solver<'a> {
     index: &'a Index,
     assumed: &'a HashSet<&'a str>,
-    provided: HashSet<&'a str>,
     chosen: BTreeSet<String>,
     todo: Vec<String>,
     prefer: HashSet<String>,
@@ -732,11 +730,14 @@ struct Solver<'a> {
 impl<'a> Solver<'a> {
     fn install(&mut self, name: &str) {
         if self.chosen.insert(name.to_string()) {
-            let rpm = &self.index.pkgs[name];
-            self.provided.insert(&rpm.name);
-            self.provided.extend(rpm.provides.iter().map(String::as_str));
             self.todo.push(name.to_string());
         }
+    }
+
+    /// Whether a chosen package provides `cap`. Asked of the index: copying what every
+    /// chosen package provides, its files too, into a set was most of `base groups`' time.
+    fn provided(&self, cap: &str) -> bool {
+        self.index.providers.get(cap).is_some_and(|names| names.iter().any(|name| self.chosen.contains(name)))
     }
 
     /// Whether `expr` (a capability or a rich dependency) is, or can now be, met.
@@ -744,7 +745,7 @@ impl<'a> Solver<'a> {
         let e = expr.trim();
         let Some(inner) = e.strip_prefix('(').and_then(|r| r.strip_suffix(')')) else {
             let cap = e.split_whitespace().next().unwrap_or(e);
-            if cap.starts_with("rpmlib(") || self.assumed.contains(cap) || self.provided.contains(cap) {
+            if cap.starts_with("rpmlib(") || self.assumed.contains(cap) || self.provided(cap) {
                 return true;
             }
             let Some(cands) = self.index.providers.get(cap) else { return false };
@@ -782,7 +783,7 @@ impl<'a> Solver<'a> {
         let e = expr.trim();
         match e.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
             Some(inner) => split_top(inner, " or ").iter().any(|a| self.already(a)),
-            None => self.provided.contains(e.split_whitespace().next().unwrap_or(e)),
+            None => self.provided(e.split_whitespace().next().unwrap_or(e)),
         }
     }
 }
@@ -856,9 +857,11 @@ pub(super) fn pinned_url(repo: &str, href: &str, sourcerpm: &str, arch: &str) ->
     format!("{KOJI}/{source}/{version}/{release}/data/signed/{KOJI_KEY}/{arch}/{file}")
 }
 
-/// Fold a repository's x86_64 and noarch packages into `newest`, keeping the
-/// newest build of each name.
-pub(super) fn primary_index(repo: &str, newest: &mut BTreeMap<String, Rpm>) -> Result<()> {
+/// Reads a repository's primary index with `parse`, in parts side by side (Fedora's is
+/// 200 MB of XML); the results come in the order of the index. What is newest is asked
+/// every time (repomd.xml); the index that names, 5 to 16 MB, is kept in
+/// `.artifacts/index-cache` under its checksum and downloaded only when it changed.
+pub(super) fn read_primary<R: Send>(repo: &str, parse: impl Fn(&[u8]) -> Result<R> + Sync) -> Result<Vec<R>> {
     let tmp = tempfile::tempdir()?;
     let repomd_path = tmp.path().join("repomd.xml");
     curl(&format!("{repo}repodata/repomd.xml"), &repomd_path)?;
@@ -872,10 +875,16 @@ pub(super) fn primary_index(repo: &str, newest: &mut BTreeMap<String, Rpm>) -> R
     let sha = between(section, "<checksum type=\"sha256\">", "</checksum>")
         .context("primary index has no sha256 checksum")?;
 
-    let index = tmp.path().join("primary");
-    curl(&format!("{repo}{href}"), &index)?;
-    if sha256_file(&index)? != sha {
-        bail!("{repo}{href} does not match the checksum in repomd.xml");
+    // One folder for each repository, which holds only its newest index.
+    let cache = crate::util::repo::repo_root()?
+        .join(".artifacts/index-cache")
+        .join(repo.trim_start_matches("https://").trim_end_matches('/').replace('/', "_"));
+    let index = fetch_verified(&cache, &format!("{repo}{href}"), sha)?;
+    for entry in fs::read_dir(&cache)? {
+        let path = entry?.path();
+        if path != index && path.to_string_lossy().contains("-primary.xml.") {
+            let _ = fs::remove_file(path);
+        }
     }
     let decompress = match href.rsplit('.').next() {
         Some("zst") => "zstd",
@@ -883,15 +892,49 @@ pub(super) fn primary_index(repo: &str, newest: &mut BTreeMap<String, Rpm>) -> R
         Some("xz") => "xz",
         other => bail!("unexpected primary index compression {other:?}"),
     };
-    let mut child = Command::new(decompress)
+    let out = Command::new(decompress)
         .arg("-dc")
         .arg(&index)
-        .stdout(Stdio::piped())
-        .spawn()
+        .stderr(Stdio::inherit())
+        .output()
         .with_context(|| format!("running {decompress}"))?;
-    parse_primary(BufReader::new(child.stdout.take().unwrap()), repo, newest)?;
-    if !child.wait()?.success() {
+    if !out.status.success() {
         bail!("decompressing {href} failed");
+    }
+    let text = std::str::from_utf8(&out.stdout).with_context(|| format!("{href} is not UTF-8"))?;
+    parallel::map(&package_parts(text), |part| parse(part.as_bytes())).into_iter().collect()
+}
+
+/// The `<package>` elements of a primary index, cut between two of them into parts of
+/// some 8 MB, without the element around them all.
+fn package_parts(text: &str) -> Vec<&str> {
+    const START: &str = "<package ";
+    const END: &str = "</package>";
+    let (Some(start), Some(end)) = (text.find(START), text.rfind(END)) else { return Vec::new() };
+    let mut rest = &text[start..end + END.len()];
+    let mut parts = Vec::new();
+    while !rest.is_empty() {
+        // A text of the index holds no `<`, so this is always the end of an element.
+        let cut = rest.as_bytes().get(8 << 20..).and_then(|after| after.windows(END.len()).position(|w| w == END.as_bytes()));
+        let (part, after) = rest.split_at(cut.map_or(rest.len(), |at| (8 << 20) + at + END.len()));
+        parts.push(part);
+        rest = after;
+    }
+    parts
+}
+
+/// Fold a repository's x86_64 and noarch packages into `newest`, keeping the
+/// newest build of each name.
+pub(super) fn primary_index(repo: &str, newest: &mut BTreeMap<String, Rpm>) -> Result<()> {
+    let parts = read_primary(repo, |part| {
+        let mut newest = BTreeMap::new();
+        parse_primary(part, repo, &mut newest)?;
+        Ok(newest)
+    })?;
+    for (name, rpm) in parts.into_iter().flatten() {
+        if newest.get(&name).is_none_or(|cur| evr_cmp(&rpm, cur) == Ordering::Greater) {
+            newest.insert(name, rpm);
+        }
     }
     Ok(())
 }
@@ -1144,12 +1187,8 @@ fn report_changes(locked: &BTreeMap<String, String>, newest: &BTreeMap<String, R
 
 /// Download each RPM into the cache (once) and check it against the index checksum.
 fn download_verified<'a>(cache: &Path, rpms: impl Iterator<Item = &'a Rpm>) -> Result<Vec<PathBuf>> {
-    fs::create_dir_all(cache)?;
-    let mut files = Vec::new();
-    for rpm in rpms {
-        files.push(fetch_verified(cache, &rpm.url, &rpm.sha256)?);
-    }
-    Ok(files)
+    let rpms: Vec<&Rpm> = rpms.collect();
+    parallel::map(&rpms, |rpm| fetch_verified(cache, &rpm.url, &rpm.sha256)).into_iter().collect()
 }
 
 /// The cached file of `url`, downloaded if it is not there with that checksum.
@@ -1157,15 +1196,24 @@ pub(super) fn fetch_verified(cache: &Path, url: &str, sha256: &str) -> Result<Pa
     fs::create_dir_all(cache)?;
     let file = cache.join(url.rsplit('/').next().unwrap_or(url));
     if !(file.is_file() && sha256_file(&file)? == sha256) {
-        let partial = file.with_extension("part");
-        curl(url, &partial)?;
-        if sha256_file(&partial)? != sha256 {
-            let _ = fs::remove_file(&partial);
+        let partial = partial_in(cache)?;
+        curl(url, partial.path())?;
+        if sha256_file(partial.path())? != sha256 {
             bail!("{url} does not match its checksum");
         }
-        fs::rename(&partial, &file)?;
+        partial.persist(&file)?;
     }
     Ok(file)
+}
+
+/// A download that is not finished: a file of its own, so two runs at once never write
+/// the same one, and gone when the run stops on an error.
+pub(super) fn partial_in(cache: &Path) -> Result<tempfile::NamedTempFile> {
+    use std::os::unix::fs::PermissionsExt;
+    tempfile::Builder::new()
+        .permissions(fs::Permissions::from_mode(0o644))
+        .tempfile_in(cache)
+        .with_context(|| format!("creating a file in {}", cache.display()))
 }
 
 /// Where a release's downloaded packages are kept.
@@ -1197,17 +1245,22 @@ pub(super) fn check_signatures(key: &Path, files: &[PathBuf]) -> Result<()> {
     if !import.status.success() {
         bail!("importing {} failed: {}", key.display(), String::from_utf8_lossy(&import.stderr).trim());
     }
-    let mut args: Vec<&std::ffi::OsStr> = vec!["--checksig".as_ref()];
-    args.extend(files.iter().map(|f| f.as_os_str()));
-    let out = rpmkeys(&args)?;
-    let text = String::from_utf8_lossy(&out.stdout);
+    let parts: Vec<&[PathBuf]> = files.chunks(32).collect();
+    let checks = parallel::map(&parts, |files| {
+        let mut args: Vec<&std::ffi::OsStr> = vec!["--checksig".as_ref()];
+        args.extend(files.iter().map(|f| f.as_os_str()));
+        rpmkeys(&args)
+    });
+    let (mut text, mut errors, mut passed) = (String::new(), String::new(), true);
+    for check in checks {
+        let out = check?;
+        text += &String::from_utf8_lossy(&out.stdout);
+        errors += &String::from_utf8_lossy(&out.stderr);
+        passed &= out.status.success();
+    }
     let bad: Vec<&str> = text.lines().filter(|l| !l.ends_with("signatures OK")).collect();
-    if !out.status.success() || !bad.is_empty() || text.lines().count() != files.len() {
-        bail!(
-            "RPM signature check failed:\n{}{}",
-            bad.join("\n"),
-            String::from_utf8_lossy(&out.stderr)
-        );
+    if !passed || !bad.is_empty() || text.lines().count() != files.len() {
+        bail!("RPM signature check failed:\n{}{errors}", bad.join("\n"));
     }
     eprintln!("[ok] {} RPMs signed by {}", files.len(), key.file_name().unwrap_or_default().to_string_lossy());
     Ok(())

@@ -73,6 +73,10 @@ debug = "line-tables-only"
 [profile.dev.package.sha2]
 opt-level = 3
 
+# `cargo xtask base` reads Fedora's package index, 270 MB of XML, on every run.
+[profile.dev.package.quick-xml]
+opt-level = 3
+
 # The same for the crates that walk and hash the trees (PERF-BUILD-07):
 # optimizing the crate itself, as with sha2 above, keeps dev builds
 # incremental in their dependencies.
