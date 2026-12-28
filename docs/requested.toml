@@ -98,11 +98,19 @@ commit = "a2adf163"
 
 [[requests]]
 id = "rust-coreutils-sudo-rs"
-what = "uutils coreutils are the default utilities with GNU kept beside them, and sudo-rs replaces sudo on LevitateOS and EmberOS."
+what = "uutils coreutils are the default utilities, and sudo-rs replaces sudo on LevitateOS and EmberOS."
 date = "2026-12-14"
 systems = ["levitate", "ember"]
 state = "in"
 commit = "8b8eaf4c"
+
+[[requests]]
+id = "rust-coreutils-only"
+what = "The GNU coreutils programs leave LevitateOS and EmberOS completely; the Rust ones (uutils coreutils) are the only ones."
+date = "2026-12-28"
+systems = ["levitate", "ember"]
+state = "in"
+commit = "e8c5519c"
 
 [[requests]]
 id = "recipe-is-the-package-manager"
