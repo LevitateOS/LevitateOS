@@ -31,6 +31,9 @@ pub fn run(cli: crate::cli::Cli) -> Result<()> {
         Cmd::Base { what: BaseCmd::KernelDeps { check } } => {
             crate::tasks::base::kernel_deps_lock(check).map(|()| after_relock(check))
         }
+        Cmd::Base { what: BaseCmd::BloodDeps { check } } => {
+            crate::tasks::base::blood_deps_lock(check).map(|()| after_relock(check))
+        }
         Cmd::Mirror { what: MirrorCmd::Check { repo, upstream, mirror } } => {
             crate::tasks::mirror::check(crate::tasks::mirror::CheckArgs { repo, upstream, mirror })
         }
