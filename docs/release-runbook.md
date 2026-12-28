@@ -435,7 +435,7 @@ For 1.3 the updates of `recipe` and then `recupdate` come before all others. For
 `levitate`, then `ember`:
 
 ```sh
-cargo xtask release app-update DISTRO recipe --leave-out data/profile.sh,data/environment.conf,src/bin/recipe/runtime.rs --dry-run
+cargo xtask release app-update DISTRO recipe --leave-out data/profile.sh,data/environment.conf,src/bin/recipe/runtime.rs,data/sudoers-recipe-ginux --dry-run
 cargo xtask release app-update DISTRO recupdate --leave-out dist/recupdate-notice.service --dry-run
 ```
 
@@ -445,6 +445,12 @@ needs it, so the second command is refused until the first update is published. 
 update leaves a change of `src/bin/recipe/runtime.rs` out. The files left out come with the
 next system release. After these two, updates that bring more than programs reach 1.3 as
 well. `recboot` needs `--leave-out src/bin/recinit_boot.rs`.
+
+`recab` needs `--leave-out src/services/recab-started.openrc` (AcornOS alone uses it). `recab-gui`
+needs `--leave-out recab/data/org.levitateos.recab.desktop`: the menu entry in the 1.3 image belongs
+to no package, so after an update that changes it `recab copy` says it was changed by hand, and the
+answer it suggests removes the entry. An update that brings such a file also goes into `more`, which
+an untouched 1.3 does not read in its first round.
 
 LevitateOS takes the newest build of the Fedora updates repository, AcornOS `firefox-esr` from Alpine's
 community repository (the app update and the recipe keep the name `firefox`). The package comes from the
