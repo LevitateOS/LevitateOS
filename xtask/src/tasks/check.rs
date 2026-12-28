@@ -181,6 +181,13 @@ pub fn run(again: bool) -> Result<()> {
                     jobs.clear();
                     sweep.step("workspace package scripts passed before for the same files (--again runs them)", Ok(()));
                 }
+                // An earlier pass says nothing once they run again and fail.
+                if !same
+                    && let Err(e) = std::fs::remove_file(&record)
+                    && e.kind() != std::io::ErrorKind::NotFound
+                {
+                    sweep.step("removing the record of the package scripts", Err(e.into()));
+                }
                 let results = parallel::map(&jobs, |(_, dir, script)| command(dir, "bun", &["run", script]));
                 let ran = !jobs.is_empty();
                 for ((name, ..), result) in jobs.iter().zip(results) {
