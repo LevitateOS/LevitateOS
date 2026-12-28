@@ -1,7 +1,8 @@
 # Ginux: let the Linux kernel enforce the rules
 
-Status: **design, waiting for the owner's decision.** Nothing is built. A prototype was written
-only to measure and compare (`docs/ginux-kernel-enforcement/prototype.c`).
+Status: **steps 1 to 4 are built and merged, and switched off** (see the state note in section 7).
+The text and times below are the design. The prototype was written only to measure and compare
+(`docs/ginux-kernel-enforcement/prototype.c`).
 
 ## 1. In short
 
@@ -161,10 +162,14 @@ their agent does it, for one run.
    both, then a kernel build.
 6. **Switch:** the new way becomes Recipe's normal way. Today's way stays for one release.
 
-**State on 28 December 2026:** steps 1 to 3 are done and wait in a pull request of our fork
-(LevitateOS/ginux#8). Nobody uses it. The review found no way out, but two leaks (the log file and the
-host's list of connections), which are fixed. It was not run in Recipe, through Ginux's own start
-script, or on the kernels we ship.
+**State on 28 December 2026:** steps 1 to 4 are merged: the backend in our Ginux fork (`ad662f9b`,
+LevitateOS/ginux#8) and the option `recipe --ginux-backend kernel` (`c7be758`, LevitateOS/recipe#5).
+**It is off by default and has reached no computer:** `tools/ginux` still names `f6a1e597`, and so do
+the releases. Four reviews found no way out. What they did find is fixed or written down in the fork's
+`docs/kernel-backend.md`. One gap stays open: a run can change the mode of its own root folder, and so
+keep later runs in that root from starting. 73 of Recipe's tests pass on both ways, and the BusyBox
+recipe took 211 instead of 421 seconds. Not done for step 5: Recipe's full 196 tests, more real recipes
+and a kernel build. They wait until work on AcornOS starts again.
 
 **Stop and keep today's way if** a real recipe needs a request stopped that programs make all the time
 (opening or reading files), or if an escape test that passes today cannot pass without that.
