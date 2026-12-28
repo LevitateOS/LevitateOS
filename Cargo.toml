@@ -75,7 +75,12 @@ debug = "line-tables-only"
 opt-level = 3
 
 # `cargo xtask base` reads Fedora's package index, 270 MB of XML, on every run.
+# quick-xml's reader is generic, so most of it compiles inside xtask; what it
+# spends its time in is memchr's search for the next `<`.
 [profile.dev.package.quick-xml]
+opt-level = 3
+
+[profile.dev.package.memchr]
 opt-level = 3
 
 # The same for the crates that walk and hash the trees (PERF-BUILD-07):
