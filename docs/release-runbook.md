@@ -76,6 +76,17 @@ Due in the notes of the first LevitateOS release whose Plasma group starts KDE W
 - Updating: "If you signed in to a program while this was broken, it may have saved your
   sign-in unencrypted. Sign in to it again, for example with `cf auth login --use-keyring`."
 
+Due in the notes of the first LevitateOS and the first EmberOS release whose core utilities are
+only the Rust ones (`docs/requested.toml`, `rust-coreutils-only`; delete this paragraph after
+the two):
+
+- Changed: "The core utilities are the Rust ones alone. `/usr/lib/gnu-coreutils` is gone, and so
+  are `chcon` and `runcon`."
+- Updating: "`mv` is the Rust one too. Files it moves to another disk or partition get the time of
+  the move, and programs inside a moved folder lose their set-user-ID bit. To keep both, use
+  `cp -a` and remove the original. Remove `/usr/lib/gnu-coreutils/bin` from your `PATH` if you
+  added it."
+
 Time: minutes.
 
 ## 2. Base move only: the new branch **(base move)**
