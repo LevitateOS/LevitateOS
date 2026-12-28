@@ -161,6 +161,11 @@ their agent does it, for one run.
    both, then a kernel build.
 6. **Switch:** the new way becomes Recipe's normal way. Today's way stays for one release.
 
+**State on 28 December 2026:** steps 1 to 3 are done and wait in a pull request of our fork
+(LevitateOS/ginux#8). Nobody uses it. The review found no way out, but two leaks (the log file and the
+host's list of connections), which are fixed. It was not run in Recipe, through Ginux's own start
+script, or on the kernels we ship.
+
 **Stop and keep today's way if** a real recipe needs a request stopped that programs make all the time
 (opening or reading files), or if an escape test that passes today cannot pass without that.
 
