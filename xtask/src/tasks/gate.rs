@@ -1280,7 +1280,8 @@ fn gate_run(args: &[String]) -> Result<()> {
     let quick: [(&str, &str, Command); 4] = [
         ("cargo xtask check", "check", {
             let mut c = xtask(&root)?;
-            c.arg("check");
+            // A gate's evidence is what this run saw, not an earlier pass.
+            c.args(["check", "--again"]);
             c
         }),
         ("cargo xtask check tui --skip-scripts", "check-tui", {

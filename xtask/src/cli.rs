@@ -299,7 +299,14 @@ pub enum Cmd {
     },
 
     /// Quick checks before committing: cargo check, generated files current, TypeScript typecheck.
+    ///
+    /// The JavaScript packages' typecheck, lint and format scripts are left out while the files
+    /// they read are the same as when they last passed here, today.
+    #[command(args_conflicts_with_subcommands = true)]
     Check {
+        /// Run the JavaScript packages' scripts also when they passed for the same files.
+        #[arg(long)]
+        again: bool,
         #[command(subcommand)]
         what: Option<CheckCmd>,
     },

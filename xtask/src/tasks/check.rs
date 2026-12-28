@@ -36,7 +36,14 @@ const RECAB_ENV_ALLOWLIST: &[(&str, &str, &str)] = &[
     ("tools/recab/src/target.rs", "inherited_lock", "RECAB_LOCK_FD"),
 ];
 
-pub fn run() -> Result<()> {
+/// The repositories the JavaScript packages are in, and the root's files their scripts read.
+/// With docs/content's generated index they are all that those scripts depend on; the installed
+/// packages are what `bun.lock` names.
+const JS_FOLDERS: &[&str] = &["docs/content", "docs/website", "tools/tui"];
+const JS_ROOT_FILES: &[&str] = &["package.json", "bun.lock", ".oxlintrc.json", ".oxfmtrc.json"];
+
+/// `again`: run the package scripts also when they passed for the same files.
+pub fn run(again: bool) -> Result<()> {
     let root = crate::util::repo::repo_root()?;
     let mut sweep = Sweep::default();
 
@@ -150,7 +157,13 @@ pub fn run() -> Result<()> {
         match workspace_packages(&root) {
             Err(e) => sweep.step(js_steps[3], Err(e)),
             Ok(packages) => {
+                let failed = sweep.failed.len();
                 let mut jobs = Vec::new();
+                // Unreadable means unknown: then the scripts run and nothing is recorded.
+                let files = js_files_digest(&root, &packages).ok();
+                let record = crate::util::repo::cargo_target_dir(&root).join("js-scripts-passed");
+                let passed = std::fs::read_to_string(&record).ok();
+                let same = !again && files.is_some() && passed == files;
                 for dir in packages {
                     let name = dir.strip_prefix(&root).unwrap_or(&dir).display().to_string();
                     let defined = match package_scripts(&dir) {
@@ -164,9 +177,22 @@ pub fn run() -> Result<()> {
                         jobs.push((format!("{script} {name}"), dir.clone(), *script));
                     }
                 }
+                if same {
+                    jobs.clear();
+                    sweep.step("workspace package scripts passed before for the same files (--again runs them)", Ok(()));
+                }
                 let results = parallel::map(&jobs, |(_, dir, script)| command(dir, "bun", &["run", script]));
+                let ran = !jobs.is_empty();
                 for ((name, ..), result) in jobs.iter().zip(results) {
                     sweep.step(name, result);
+                }
+                // Not when a file changed while they ran.
+                if ran
+                    && sweep.failed.len() == failed
+                    && let Some(files) = files
+                    && workspace_packages(&root).and_then(|now| js_files_digest(&root, &now)).is_ok_and(|now| now == files)
+                {
+                    let _ = std::fs::write(&record, files);
                 }
             }
         }
@@ -900,6 +926,62 @@ fn parse_all(shell: &str, args: &[&str], scripts: &[PathBuf]) -> Result<()> {
         bail!("{}", failures.join("\n"));
     }
     Ok(())
+}
+
+/// One SHA-256 over everything the scripts of `packages` read: [`JS_FOLDERS`] as they are on
+/// disk without what git ignores, docs/content's generated index, [`JS_ROOT_FILES`], the
+/// scripts' names, bun's version and the day.
+fn js_files_digest(root: &Path, packages: &[PathBuf]) -> Result<String> {
+    use sha2::Digest;
+    let mut hash = sha2::Sha256::new();
+    let mut add = |name: &str, content: &[u8]| {
+        hash.update(format!("{name}\0{}\0", content.len()));
+        hash.update(content);
+    };
+    for package in packages {
+        ensure!(
+            JS_FOLDERS.iter().any(|folder| package.starts_with(root.join(folder))),
+            "{} is in none of the folders this reads",
+            package.display()
+        );
+    }
+    add("scripts", PACKAGE_SCRIPTS.join(" ").as_bytes());
+    // docs/website's check:truth compares dates with today's.
+    let day = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_secs() / 86_400;
+    add("day", day.to_string().as_bytes());
+    add("bun", &Command::new("bun").arg("--version").output().context("running bun")?.stdout);
+    let mut files: Vec<PathBuf> = JS_ROOT_FILES.iter().map(PathBuf::from).collect();
+    for folder in JS_FOLDERS {
+        let listed = Command::new("git")
+            .arg("-C")
+            .arg(root.join(folder))
+            .args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+            .output()
+            .context("running git")?;
+        ensure!(listed.status.success(), "listing the files of {folder} failed");
+        let names = String::from_utf8(listed.stdout).context("a file name is not UTF-8")?;
+        files.extend(names.split('\0').filter(|name| !name.is_empty()).map(|name| Path::new(folder).join(name)));
+    }
+    let generated = Path::new("docs/content/src/generated");
+    for entry in std::fs::read_dir(root.join(generated)).context("reading docs/content's generated index")? {
+        files.push(generated.join(entry?.file_name()));
+    }
+    files.sort();
+    files.dedup();
+    for file in files {
+        let path = root.join(&file);
+        let name = file.display().to_string();
+        match std::fs::symlink_metadata(&path) {
+            Ok(meta) if meta.is_symlink() => {
+                add(&format!("{name} link"), std::fs::read_link(&path)?.as_os_str().as_encoded_bytes());
+            }
+            Ok(_) => add(&name, &std::fs::read(&path).with_context(|| format!("reading {name}"))?),
+            // Removed, not yet committed.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => add(&format!("{name} removed"), &[]),
+            Err(e) => return Err(e).with_context(|| format!("reading {name}")),
+        }
+    }
+    Ok(hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 /// The JavaScript workspace's packages: the root `package.json` `workspaces`.

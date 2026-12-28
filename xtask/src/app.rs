@@ -47,18 +47,21 @@ pub fn run(cli: crate::cli::Cli) -> Result<()> {
         Cmd::Progress { distro, once } => crate::tasks::progress::run(distro.as_ref(), once),
         Cmd::Reset { distro } => crate::tasks::scenarios::reset(&distro),
         Cmd::Gen { check } => crate::tasks::generate::run(check),
-        Cmd::Check { what: None } => crate::tasks::check::run(),
+        Cmd::Check { what: None, again } => crate::tasks::check::run(again),
         Cmd::Check {
             what: Some(CheckCmd::Latest { distro }),
+            ..
         } => crate::tasks::latest::run(&distro),
-        Cmd::Check { what: Some(CheckCmd::Tui { bless, skip_scripts }) } => {
+        Cmd::Check { what: Some(CheckCmd::Tui { bless, skip_scripts }), .. } => {
             crate::tasks::tui::check::run(bless, skip_scripts)
         }
         Cmd::Check {
             what: Some(CheckCmd::Licences { distro, dir }),
+            ..
         } => crate::tasks::licence_check::run(distro.id(), dir),
         Cmd::Check {
             what: Some(CheckCmd::TrustPath { distro, dir, break_trust_of }),
+            ..
         } => {
             let root = crate::util::repo::repo_root()?;
             let variant = distro_contract::load(&root, distro.id())?;
