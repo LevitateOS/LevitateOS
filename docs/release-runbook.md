@@ -66,6 +66,16 @@ recfirewall (delete this paragraph after the three):
 - Updating, two roots: "The older root still has firewalld, with its own old settings. Ports
   you open or close in the new release are not opened or closed there."
 
+Due in the notes of the first LevitateOS release whose Plasma group starts KDE Wallet for
+`org.freedesktop.secrets` (delete this paragraph after it):
+
+- Fixed: "Programs can save sign-ins in KDE Wallet after an automatic login too. Before, they
+  failed with 'The name is not activatable'. After an automatic login KDE Wallet asks for its
+  password the first time a program needs it; after a login with your password it is open.
+  Over SSH, programs reach the wallet while you are also logged in to the desktop."
+- Updating: "If you signed in to a program while this was broken, it may have saved your
+  sign-in unencrypted. Sign in to it again, for example with `cf auth login --use-keyring`."
+
 Time: minutes.
 
 ## 2. Base move only: the new branch **(base move)**
