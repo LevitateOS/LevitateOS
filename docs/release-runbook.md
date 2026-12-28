@@ -126,6 +126,16 @@ them.
 the pins upstream no longer serves: run `cargo xtask mirror sync` until the
 mirror has them all, or a user's reinstall of that group fails.
 
+Computers with the last release read the public recipes too, through
+`recipes/index.json`, and their base is the old one. `base groups` takes a
+package out of its group when the new base has it, and moves it when another
+group needs it. On the last release it is then missing: on 1.3 this stopped gpg,
+KDE Wallet, FFmpeg and firewalld (2026-12-28). So compare before `index.json` is
+pushed: every package that left a group and is not in the last release's base
+must stay in that group's pins, or `index.json` stays at the commit it names
+until the new release is out. For 1.3 these are `libgcrypt` and `libgpg-error`
+(desktop-libs), `hwinfo-libs`, `libx86emu` and `ntfs-3g-libs` (filesystems).
+
 Time: *not measured*.
 
 ## 4. Kernel
