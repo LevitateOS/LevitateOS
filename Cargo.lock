@@ -2802,11 +2802,12 @@ dependencies = [
 
 [[package]]
 name = "recagent"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "libc",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]
@@ -2838,7 +2839,7 @@ dependencies = [
 
 [[package]]
 name = "recguest"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "libc",
  "serde",
@@ -2907,7 +2908,7 @@ dependencies = [
 
 [[package]]
 name = "recpart"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -2940,7 +2941,7 @@ dependencies = [
 
 [[package]]
 name = "recstrap"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "anyhow",
  "clap",

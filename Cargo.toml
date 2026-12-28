@@ -60,6 +60,7 @@ vt100 = "0.15"
 [profile.release]
 strip = true
 lto = true
+codegen-units = 1
 
 # Backtraces keep their file and line; a debugger does not see variables. Full
 # debug information was 395 of xtask's 462 MB, written again at every link: an
