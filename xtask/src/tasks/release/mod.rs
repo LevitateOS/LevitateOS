@@ -81,7 +81,7 @@ pub const USAGE: &str = "usage:
   cargo xtask release app-update DISTRO firefox [--package URL] [--notes URL] [--recipe-from-tree]
         [SIGNING] [--token FILE] [--dry-run] [--prepare DIR | --signatures DIR]
   cargo xtask release app-update DISTRO recab|recagent|recboot|recguest|recipe|recmcp|recupdate|recab-gui|updater-gui|
-        firewall|login-screen|rec-apps|web-console [--from-serial N] [--ginux-tried-on N] [--notes URL]
+        firewall|login-screen|rec-apps|recsecret|web-console [--from-serial N] [--ginux-tried-on N] [--notes URL]
         [SIGNING] [--token FILE] [--dry-run] [--prepare DIR | --signatures DIR]
   cargo xtask release status [OS|all]
   cargo xtask release resign TAG|OS-programs [SIGNING] [--token FILE] [--replace NAME [--bridge]]
@@ -182,8 +182,8 @@ release keys, a new or removed service, a change under /etc, in what starts with
 the accounts, other distribution packages or libraries. So is a recipe that starts a program.
 --ginux-tried-on N: Recipe brings another Ginux than the release has, and a recipe was run with it
 on an installed system of release N, the one of --from-serial, with the compiler image of that
-release. firewall (recfirewall), login-screen (reclogin), rec-apps (Recipe and Recdirstat) and
-web-console (recweb) are groups: this tree's recipe of the group with that archive and the release's
+release. firewall (recfirewall), login-screen (reclogin), rec-apps (Recipe and Recdirstat),
+recsecret and web-console (recweb) are groups: this tree's recipe of the group with that archive and the release's
 distribution packages, for systems that have the group.
 Firefox takes the recipe and the pins of the update before or else of the release
 (--recipe-from-tree: this tree's firefox.rhai), and the newest build in the distribution's stable

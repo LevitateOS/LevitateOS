@@ -80,10 +80,11 @@ struct Group {
     package: Option<&'static str>,
 }
 
-const GROUPS: [Group; 4] = [
+const GROUPS: [Group; 5] = [
     Group { name: "firewall", program: "recfirewall", folder: "tools/recfirewall", parts: &[""], family: "tools", package: Some("recfirewall") },
     Group { name: "login-screen", program: "reclogin", folder: "tools/reclogin", parts: &[""], family: "login-screen", package: None },
     Group { name: "rec-apps", program: "recipe-gui and disk-gui", folder: GUI, parts: &["recipe", "disk"], family: "desktop-apps", package: None },
+    Group { name: "recsecret", program: "recsecret", folder: "tools/recsecret", parts: &[""], family: "recsecret", package: None },
     Group { name: "web-console", program: "recweb", folder: "tools/recweb", parts: &[""], family: "tools", package: Some("recweb") },
 ];
 

@@ -167,7 +167,7 @@ needs `--from config`, which builds it again.
 ## 5. Prebuilts linked against the base **(base move)**
 
 A base move changes the libraries the prebuilts link against. The ones a recipe
-pins (`rec-apps`, `login-screen`, `xlibre`, `firewall`, `web-console`) are
+pins (`rec-apps`, `login-screen`, `recsecret`, `xlibre`, `firewall`, `web-console`) are
 compiled, published and pinned by the image build of section 6. The others are
 compiled by the build when their published key is not the current one. To do one
 by hand:
@@ -477,7 +477,7 @@ cargo xtask release app-update <distro> firefox --notes <advisory URL>
 Our own programs go the same way, each by itself: `cargo xtask release app-update <distro> NAME
 --from-serial N --dry-run`, then without `--dry-run`. Raise the program's version and commit it
 first. For the apps and the groups (`recab-gui`, `updater-gui`, `rec-apps`, `web-console`,
-`login-screen`, `firewall`) build and publish the prebuilt first; the command makes the archive of the
+`login-screen`, `recsecret`, `firewall`) build and publish the prebuilt first; the command makes the archive of the
 other programs itself. The names and what an update may bring: `docs/release-engineering.md`, section 8,
 items 8 and 9. The first list comes with `release publish`; before it, the command refuses.
 
