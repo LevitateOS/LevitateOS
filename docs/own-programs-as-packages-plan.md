@@ -1,6 +1,6 @@
 # Our own programs as Recipe packages: the plan of work
 
-Status: **plan, revised 2026-12-29. A1 to A5, B1 and B3 are written (sections 3 and 4 say what was checked); the rest is not.** The design is `own-programs-as-packages.md`;
+Status: **plan, revised 2026-12-29. A1 to A8, B1 to B5 (but for the recipe of Recipe itself) and B9 are written (sections 3 and 4 say what was checked); the rest is not.** The design is `own-programs-as-packages.md`;
 "section N" below means a section there.
 
 **Everything ships with system release 1.4. Nothing more is published for 1.3** (the owner, 2026-12-29). So nothing is built that only served 1.3 in between, and
@@ -20,10 +20,6 @@ installs 1.4 with its own old recupdate, Recipe and recab.
 
 | Gap in the tree now | Closed by |
 | --- | --- |
-| **Program updates cannot be looked for.** recupdate no longer fetches them, and Recipe does not yet. `recipe refresh`, which `recupdate app-updates` names, does not look at the signed channel | B4 |
-| **The daily job and the notice at login say nothing of program updates** | B4 |
-| **Recipe still reads sets that an older recupdate kept** (`/var/lib/recupdate/app-updates/`), and nothing drops one whose key was withdrawn since | B4 stops the reading, B11 removes the code |
-| Recipe's messages still name `recupdate app-updates` | B4 |
 | The apps, recmcp and recweb do not read the two words yet, so what a person or an agent sees is still wrong in the five cases of the audit | A6, A7, A8 |
 | The archives, the list, the builder and the publisher | B1 to B11 |
 
@@ -48,7 +44,7 @@ with throwaway keys. No machine and no root needed.
 
 **A3 recupdate knows only system releases. Written.** `app_updates.rs`, the names, the command and its part of `check.rs` and `notify.rs` are gone. `recupdate
 app-updates` answers with an error that names `recipe refresh`. A channel file that still carries program updates is accepted and they are not read, because 1.3's
-channel has them. The daily job and the login notice start Recipe's from B4 on, when there is something to start. Needs: A1. Check: compile; `channel-trust`.
+channel has them. The daily job and the login notice start Recipe's (B4). Needs: A1. Check: compile; `channel-trust`.
 
 **A4 The state table of recupdate. Written.** It comes after A3, when recupdate has one subject left, and before A6 to A8, so each reader is changed once. Changes: `tools/recupdate/docs/states.md`, in the form of
 `tools/recab/docs/states.md`: rules, a table, one sentence per state for a person and one for an agent. Two words:
@@ -65,15 +61,15 @@ notice from the same words, and `check --offline`: the same answer without the n
 `check --json` prints its report also when the channel was refused or not reached, and still ends with the error. The other fields stay: recab and the apps read them. Needs: A4. Done: a state without a row does not compile. Check: compile; `channel-trust` for the channel's
 five words.
 
-**A6 The apps.** Repository `tools/gui`: `kit/release.*` (the two words; the line about `recupdate app-updates` goes), `updater/src/`, `recab/src/window.cpp`,
+**A6 The apps. Written.** Repository `tools/gui`: `kit/release.*` (the two words; the line about `recupdate app-updates` goes), `updater/src/`, `recab/src/window.cpp`,
 and in `recipe/src/` a "look for updates" for the system's programs, which asks for the password only when the person presses it (this one part needs B4). Needs: A5. Done: no app names the old command, and the Updater looks again when an update ends outside it. Check: compile the apps
 against the local stand-ins.
 
-**A7 recmcp.** `src/tools/system.rs`, `src/ops/system.rs`, `src/events.rs`, the skill `update-the-system`, `web/system/`. It reads the two words;
+**A7 recmcp. Written.** `src/tools/system.rs`, `src/ops/system.rs`, `src/events.rs`, the skill `update-the-system`, `web/system/`. It reads the two words;
 `recipe.refresh` covers the source `system` (from B4 on). Needs: A5. Done: an agent never hears "nothing newer" for a refused
 channel. Check: compile; the conformance tests.
 
-**A8 recweb.** `src/ui/{updater,release,words,server_pages}.rs`. Same content, same check. Needs: A7, because recweb is built on recmcp.
+**A8 recweb. Written.** `src/ui/{updater,release,words,server_pages}.rs`. Same content, same check. Needs: A7, because recweb is built on recmcp.
 
 **A9 Texts and test code.** Recipe's manual and `REQUIREMENTS.md`, the READMEs of recupdate and the apps, `AGENTS.md`, `docs/release-engineering.md` (sections
 4, 8, 10), `docs/release-runbook.md`, `docs/support-policy.md`, the website; the scenario `app_update.rs` uses the new commands. Needs: A3 and B4. Check: `cargo
@@ -109,20 +105,23 @@ and icon of the app from 1.3. A root without the file is a 1.3 root, the other o
 **new** Recipe on 1.3 that applies 1.4 writes the same records as an old one does. Check: with `--root`, on a copy of the 1.3 records and a hand-made list:
 `installed`, `remove recab`, and a record that is read, written and unchanged.
 Checked on a copy of a published 1.3 record, and on small made-up roots on which the Recipe from before this step and the new one applied the same release: the records
-are the same byte for byte. Not tried as root, on a real 1.4 base or on an A/B pair. The rule is in `src/own_programs.rs`. Left for B4: a program in the list takes only
-the release's recipe now, so `check_origin` there must also accept a signed one; and a root of 1.3 still takes an update recupdate kept, until B4 stops the reading.
+are the same byte for byte. Not tried as root, on a real 1.4 base or on an A/B pair. The rule is in `src/own_programs.rs`.
 
-**B4 Recipe: the signed list as the source `system`.** `recipe refresh` and `recipe refresh system`, as root, fetch it; `recipe --system update NAME` looks for the newest first; Recipe
+**B4 Recipe: the signed list as the source `system`. Written.** `recipe refresh` and `recipe refresh system`, as root, fetch it; `recipe --system update NAME` looks for the newest first; Recipe
 depends on the crate of A1. The index with its signature, the folder `/var/lib/recipe/signed/`, all checks of section 5's table at
 every use, the number across releases, both overrides, "only from the release or the signed list" in the one place where a change is planned. An index that does
 not exist yet, or a computer without a channel (a container, Recipe on another system), is "no updates". A new Recipe command shows the notice of waiting program
 updates. `recupdate notice` starts `recipe refresh system` after its own look, and `recupdate notify-user` that notice; if either look cannot reach the network, exit
 75 stays, so systemd tries again. The messages that name `recupdate app-updates` name `recipe refresh`, and the folder it kept is not read any more. Needs: B1, A1, and B3 (same files). Done: section 5. Check: `channel-trust`, new cases: withdrawn key, lower number, wrong
 system, wrong kind of file, past its date, recipe with another checksum.
+The rules are in `tools/recipe/src/program_updates.rs`, the commands in `src/bin/recipe/program_route.rs`; the exit codes and JSON are in `release-engineering.md`,
+section 10. Checked with `channel-trust trust` on made-up roots, a local server and throwaway keys. Not tried as root, on a real 1.4 base or against the real channel.
 
-**B5 Recipe: safe updates and newer programs.** Three parts: the new program runs once before anything is written (section 6); a newer version stays at a system
+**B5 Recipe: safe updates and newer programs. Written.** Three parts: the new program runs once before anything is written (section 6); a newer version stays at a system
 release, or all go back when a key no longer counts (section 7); the message about `recab copy` when the other root is older. Needs: B3, B4. Done: section 7's
 table. Check: compile; `--root` on a temporary root with a program that exits 1: nothing is written.
+Checked in the same program: also a newer version that stays, all that go back when the release dropped the key, and `recab copy` with a stand-in for recab. Also a new Recipe
+that updates itself, with a script around the built one. Not tried: a try-out of the programs with a window.
 
 **B6 The builder.** `pipeline/live_tools.rs` (the system half), `base_apps.rs`, `parts.rs`, `os-recipes/install-tools.rhai`, `installed-system.rhai`,
 `distro/contract/src/schema.rs`, `container.rs`. It unpacks each program by its recipe, puts the recipes in `system-recipes`, and writes `own-programs.json`. recguest's two files leave the base recipe.

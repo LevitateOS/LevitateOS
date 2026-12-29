@@ -2053,6 +2053,7 @@ dependencies = [
  "indicatif",
  "libc",
  "owo-colors",
+ "recipe-signed",
  "rhai",
  "serde",
  "serde_json",
@@ -3022,7 +3023,7 @@ dependencies = [
 
 [[package]]
 name = "recmcp"
-version = "0.9.0"
+version = "0.11.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -3118,7 +3119,7 @@ dependencies = [
 
 [[package]]
 name = "recweb"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

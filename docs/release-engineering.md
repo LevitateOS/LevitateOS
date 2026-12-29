@@ -477,7 +477,7 @@ Files:
 | Channel pointer | `https://raw.githubusercontent.com/LevitateOS/releases/main/channels/<os>/stable.json` and `.sig` |
 | Fetched release | `/var/cache/recupdate/<serial>/` holding `release.json`, `release.json.sig`, `base.tar.zst`, `boot.tar.zst`, `recipes.tar.zst` |
 | Last daily check | `/var/lib/recupdate/available.json` (world-readable; the answer of the last `check`) |
-| Signed app updates kept for a release | `/var/lib/recupdate/app-updates/<serial>/`: `NAME.rhai` of each program, `NAME.pins` of one with distribution packages, and `update.json` (`{"schema":1,"os","serial","number","signer","apps":[{"name","app_version","version","date","notes","files":{NAME: SHA-256}}]}`). Folders 0755, files 0644, all root's; Recipe reads nothing there that anyone else could have written |
+| Signed lists of program updates kept | `/var/lib/recipe/signed/<number>/`: `index.json`, `index.json.sig` and `NAME.rhai` of each program that is newer than the installed one. `/var/lib/recipe/signed/seen.json` remembers the highest number seen, `{"number","signer","sha256"}`. A folder stays while a root has a program from it |
 | The programs of ours in the base, and their files | `/usr/lib/recipe/own-programs.json` (a base file; its form: "The list of a system's own programs" in `tools/recipe/docs/recipe-format.md`) |
 | The signed list of program updates | `https://raw.githubusercontent.com/LevitateOS/releases/main/channels/<os>/programs/index.json` and `.sig`, with the recipes beside it |
 | The release's group recipes | `/usr/lib/recipe/system-recipes/<name>.rhai` (base files; the same recipes as `recipes.tar.zst`). `/usr/lib/recipe/release-recipes/`, their place in 1.0, is an empty folder in every later release (section 6, "Updating from 1.0 takes two steps") |
@@ -590,12 +590,8 @@ it; `fetch-parts --from` and a resumed `apply` use only the lists on disk. A
   "channel":{"issued":"<RFC 3339>","expires":"<RFC 3339>","signer":"2026-11",
   "stale":null | {"reason":"<text>","since":"<RFC 3339>"|null,"message":"<text for the user>"}},
   "revocations":"checked" | "unchecked",
-  "revocation_list":{"date":"<date of the newest list known>","notes":["<ignored list or entry>"]},
-  "app_updates":[{"name":"firefox","app_version":"162.0.2","date":"2026-12-21","notes":"<url>","stored":true}],
-  "app_update_notes":["<refused or ignored>"]}`. `app_updates` lists the signed app updates for the
-  installed release that are newer than the program this computer has (on A/B in either root), and
-  not a program that is not installed; `stored` is false until root has kept it (`notice` or
-  `app-updates`). `interrupted` names a release whose `apply`
+  "revocation_list":{"date":"<date of the newest list known>","notes":["<ignored list or entry>"]}}`,
+  and the two words of `tools/recupdate/docs/states.md`. `interrupted` names a release whose `apply`
   on a mutable install did not finish; running `apply` again finishes it. `available` with the
   installed serial is the installed release itself, only partly installed, and `unfinished` names its
   programs that still have to be updated (`[]` for a newer release; a recupdate before 1.1 writes no such
@@ -621,19 +617,13 @@ it; `fetch-parts --from` and a resumed `apply` use only the lists on disk. A
   server is down, it keeps the last report, sets its `automatic` again and adds
   `"attempted_at"`. With `--retry`, which the systemd service and the hourly job pass, it
   then exits 75 if the channel could not be reached, and the service (after 10 minutes) or
-  the job (the next hour) tries again; without it the exit code is 0.
-- `recupdate app-updates [--json]`: root. Checks now and keeps the channel's app updates for
-  the installed release, as `notice` does every day. It installs nothing. A set with a lower
-  number than the kept one, or the same number and other content, is refused with a non-zero
-  exit. A channel that is refused, out of reach or without `app_updates` leaves what is kept.
-  A set whose signer is withdrawn is dropped. While the online list of
-  withdrawn keys cannot be checked, `notice` and `app-updates` keep no new set
-  (the one kept before stays) and `app-updates` exits non-zero;
-  `--skip-revocation-check` keeps it.
+  the job (the next hour) tries again; without it the exit code is 0. After its own look, whatever
+  that found, it starts `recipe refresh system`; when that ends with 75, `--retry` exits 75 too.
+- `recupdate app-updates`: ends with an error that names `recipe refresh`.
 - `recupdate notify-user`: run at session start for each user: reads
   `available.json` and sends one desktop notification per new serial, one for a
-  partly installed release, one per new app version kept for this release, and one per
-  new channel error or stale reason.
+  partly installed release, and one per new channel error or stale reason. Then it starts
+  `recipe notify-user`.
 - `recupdate apply [--json]`: root, mutable installs only (refuses on A/B and
   names `recab update`): fetch if needed, then Recipe applies the release to
   `/`, then the new kernel becomes the default boot entry and the previous one
@@ -651,6 +641,19 @@ anything starts, runs them by the paths found and takes no program overrides
 that wants other copies puts a folder first on `PATH`
 (`sudo env PATH=/tmp/stand-ins:/usr/sbin:/usr/bin recupdate apply`), and nothing
 in either tool reads a variable that names a program.
+
+Recipe, for program updates (test override: `RECIPE_PROGRAMS_URL`, the address of the index,
+with the recipes beside it; the keys, the withdrawn keys and the two overrides are those of
+`recupdate`, with the same variables):
+
+- `recipe refresh system`: root. Fetches the signed list, checks it and keeps it with the recipes
+  that are newer than what is installed. JSON: `{"schema_version":1,"channel":true,"number":12 |
+  null,"new":true,"issued":"<RFC 3339>" | null,"expires":"<RFC 3339>" | null,"stale":false,
+  "updates":[{"name":"recab","from":"0.9.0","to":"0.9.1","date":"YYYY-MM-DD","notes":"<url>",
+  "needs_release":false}]}`. `channel` is false where there is no release or no release key; `number`
+  is null when there is no list. Exit 75 when nothing answered, another non-zero status when the
+  list was refused; the list from before stays in both cases.
+- `recipe notify-user`: each user. One desktop notification of the updates that wait; no network.
 
 Recipe: `recipe --system [--root DIR] apply-release <fetched release folder>`.
 It replaces the entry `base` from `base.tar.zst`, installs the release's
