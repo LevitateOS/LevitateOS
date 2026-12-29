@@ -110,3 +110,7 @@
 	path = blood
 	url = https://github.com/LevitateOS/bloodloss.git
 	branch = main
+[submodule "tools/recsecret"]
+	path = tools/recsecret
+	url = https://github.com/LevitateOS/recsecret.git
+	branch = main
