@@ -1,8 +1,10 @@
 # Prompt: finish BLOODLOSS
 
 You are taking over the work on **BLOODLOSS**, a Linux distribution in the LevitateOS family. Your job is to write
-everything it still needs, until one image build can turn it into a system a person can install and use. Work on your
-own through the list below. Stop only where this text says that the owner decides.
+everything it still needs, until one image build can turn it into a system a person can install and use. Every tool that is
+rewritten in Blood must do **everything** its Rust version does, be **at least as safe**, and be **at least as fast**.
+Work on your own through the list below until all of it is ready. A finished item is not a reason to stop: go on with
+the next one. Stop only where this text says that the owner decides.
 
 Work in `~/Projects/LevitateOS`. Read these first, completely:
 
@@ -40,26 +42,56 @@ Facts below were checked on 2026-12-29. Check a fact again before you build on i
 help texts, the login brand name, comments. Generated web files come from `blood/web/bloodloss/make_assets.py`: change
 the source and generate them again.
 
-**2. The Blood tools catch up with the Rust tools.** Some Rust tools changed after they were ported:
+**2. Every Blood tool equals its Rust version.** This covers all of them, not only the ones that are behind in version. The
+pairs are in the table of `blood/README.md`. Take one tool at a time and finish it in three parts:
+
+*a. Features.* Go through the Rust version's commands, options, settings, files, JSON output, messages, exit codes and error
+cases, and its README. Everything it does, the Blood version does the same way. An equal version number proves nothing:
+read the code. These are known to be behind:
 
 | Rust | Blood | What is missing |
 | --- | --- | --- |
 | `recab` 0.5.0 | `ab` 0.4.2 | the explicit states of both roots |
 | `recweb` 0.7.0 | `web` 0.6.0 | the same states, shown in the web console |
 | `reclogin` 0.6.0, soon 0.7.0 | `login` 0.5.0 | the explicit states of the login screen, then the changes of 0.7.0 |
+| `recipe` 0.5.1 | `recipe` 0.5.1 | most of it, see item 3 |
 
 - `tools/recab/docs/states.md` and `tools/reclogin/docs/states.md` are the only tables of these states. Use the same
   states, names, order, words and JSON fields. Do not write a second table: link to these.
 - If Blood can make the compiler refuse a forgotten state, use that.
 - For `ab`, give both programs the same 50 made-up situations and compare their answers.
-- Compare the other tools with their Rust versions too. A difference in behaviour is a fault in the Blood version, unless
-  its README explains it.
 - `reclogin` 0.7.0 is being written by another agent. Leave the login screen for last, and start it once 0.7.0 is pushed.
+
+*b. Security.* The Rust tools were hardened over time, and much of that is easy to miss in a rewrite. For each tool, read the whole
+history of its folder in `tools/` (`git log -p`) and list every change that made it safer. Then check in the Blood code that
+each protection is there **and works**. Look at least for:
+- giving up rights, `seccomp`, Landlock, namespaces, cleared environments, and closed file handles;
+- safe file handling: links that point elsewhere, `..` in paths and archives, races between checking and using, file
+  modes, owners and set-user-ID bits, and replacing a file in one step;
+- limits on sizes, lengths, time and number, for everything that comes from outside;
+- checks of who is asking, on sockets, D-Bus and the web console, and of what a password prompt covers;
+- signatures and checksums that are checked before anything is used;
+- passwords and keys that are wiped from memory and never appear in logs, errors or command lines.
+
+Blood manages memory differently from Rust and its checker still has gaps. So also look at the C layer (`sys_shim.c`), at
+lengths and number overflow, and at use after release. Try the refusals for real: give the tool the bad input and see it
+refuse. If Blood cannot do a protection yet, write down exactly which one, in the tool's README and in your report. Never
+leave it out in silence. If you find a hole in the Rust version too, report it, and do not copy it.
+
+*c. Speed.* Do the same for speed: list from the history what made the Rust version faster (work done in parallel, caches,
+less reading and starting of other programs, faster start) and bring it over. `docs/performance-audit-levitateos-2026-12-18.md`
+and the one of 2026-12-13 say what was slow on a real system. Then measure both with the scripts in `blood/bench/`, on the
+same computer, with Rust programs built from the same day's code. Starting time, real work, memory and size count.
+Where the Blood version is slower or bigger, improve it. Never make it faster by dropping a check.
+
+Keep one list, `blood/docs/parity.md`, with a line for each tool: features, security, speed, what was really run, and what is
+still open. A tool is ready when its three parts are done and nothing on its line is open. Compile-checked is not run.
+Write a new measurement into `blood/docs/perf-comparison.md`, not into the parity list.
 
 **3. Finish `blood/recipe`.** This is the largest piece. Recipe is how software gets onto these systems, and the Blood
 version cannot run a recipe's own steps yet. `blood/recipe/README.md`, "Deferred in First Pass", lists what is missing:
 running recipe scripts completely, the worker inside Ginux, unpacking RPM and DEB packages, recipe sources and updates,
-and the `--system` commands. Write all of it. The Rust version in `tools/recipe` says how it must behave. Go through the
+and the `--system` commands. Write all of it, with the features, security and speed of item 2. The Rust version in `tools/recipe` says how it must behave. Go through the
 other "deferred" and "known gaps" lists in the `blood` READMEs the same way.
 
 **4. Make the Blood tools buildable as packages.**
@@ -108,9 +140,9 @@ This computer (`levitate-dev`) is for writing code, compiling single programs, s
   so look whether somebody else is using it.
 - Match a test to the change. Never build an image for a test.
 - **Kernel, package and image builds:** on `infra`, in the build machine, with the commands in `.artifacts/infra-build/`
-  (`./start`, `./sync COMMIT`, `./job NAME 'COMMAND'`, `./get`, `./stop`). It takes only pushed commits. On 2026-12-29 its
-  files were still being copied and no build had run on it yet: check `docs/builds-on-infra.md` for its state, and do not
-  start, stop or change it while the copy runs.
+  (`./start`, `./sync COMMIT`, `./job NAME 'COMMAND'`, `./get`, `./stop`). The machine is ready for BLOODLOSS too. It takes
+  only pushed commits. On 2026-12-29 the store of earlier builds was still being copied into it, and no build had run on
+  it yet: do not stop or change it during that copy. `docs/builds-on-infra.md` says how far it is.
 - **Do not start a kernel, package or image build until the owner says so.** First write everything. Then one build
   covers it all. The kernel needs no build: it is LevitateOS's.
 - Never run two heavy jobs at once, on either computer. On this computer, use `cargo xtask queue --limit MINUTES -- COMMAND`.
@@ -148,7 +180,10 @@ Go on with the rest while you wait for an answer. Suggest one answer with each q
 ## How to report
 
 Write short, in plain words. Say what now works, what you tried and where, what is written but never run, and what is
-next. Never call something tested that only compiled. When everything on the list is written, stop and ask the owner for
-the one build, and list exactly what has to be built and how long you expect it to take.
+next. Never call something tested that only compiled.
+
+Everything is ready to build when all seven items are done, and `blood/docs/parity.md` has no open point left except those that only
+a real BLOODLOSS system can show or that Blood itself cannot do yet. Then go once more over the whole list, look for what
+you missed, and fix it. Only then stop and ask the owner for the one build, and list exactly what has to be built and how long you expect it to take.
 
 Start now: read the four documents, then begin with item 1.
