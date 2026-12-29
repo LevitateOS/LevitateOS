@@ -65,6 +65,9 @@ that is wrong; repaired, everything here is up to ten times faster.
    downloads stay out: it is on hold.
 3. **One small command** in `cargo xtask`, so that builds here refuse and name the build machine. The override stays. It is
    what keeps other sessions from building here by habit.
+   The same command makes the packages current first (**hard rule, the owner, 2026-12-29**): it asks for the newest RPM or apk
+   packages, writes and pushes the new locks, builds on the build machine the programs of ours that changed with them, publishes and
+   pins those, and only then starts the image build there. What cannot be made current stops the build.
 4. **Try it on the smallest real thing:** one prebuilt that is needed anyway. The key it gets must be the key that this
    computer computes. This shows that path, tools and cache fit.
 5. **Texts:** `AGENTS.md`, `docs/release-runbook.md`.
