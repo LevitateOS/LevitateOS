@@ -289,6 +289,12 @@ pub const PREBUILT_PINS: &[PrebuiltPin] = &[
         &[("levitate", "login-screen-levitate.tar.gz"), ("acorn", "login-screen-acorn.tar.gz")],
     ),
     (
+        "recsecret pins the current recsecret prebuilt keys",
+        "recipes/recsecret.rhai",
+        distro_builder::prebuilt::Family::Recsecret,
+        &[("levitate", "recsecret-levitate.tar.gz"), ("acorn", "recsecret-acorn.tar.gz")],
+    ),
+    (
         "xlibre pins the current display-server prebuilt key",
         "recipes/xlibre.rhai",
         distro_builder::prebuilt::Family::DisplayServer,

@@ -742,7 +742,7 @@ pub enum PrebuiltCmd {
 #[derive(Args, Clone)]
 pub struct PrebuiltArgs {
     /// `tools` (a tool package), `blood` (an unpromoted Blood port), `tui` (`install-tui`), `desktop-apps` (the Qt apps; the name is the distro), `display-server` (the X server compiled from source, XLibre on AcornOS; the name is the distro), `login-screen` (reclogin, compiled against the distro's own libpam, libinput and libxkbcommon; the name is the distro) or `core-utilities` (the Rust core utilities compiled for EmberOS; the name is the distro).
-    #[arg(value_parser = ["tools", "blood", "tui", "desktop-apps", "display-server", "login-screen", "core-utilities"])]
+    #[arg(value_parser = ["tools", "blood", "tui", "desktop-apps", "display-server", "login-screen", "recsecret", "core-utilities"])]
     pub family: String,
     /// A tool package (recpart, recstrap, recab, levitate-recipe, install-split-pane), a Blood port (ab, agent, boot, firewall, guest, install-split, mcp, part, strap, update), a TUI binary, or for `desktop-apps`, `display-server`, `login-screen` and `core-utilities` the distro id.
     pub name: String,

@@ -767,7 +767,7 @@ Design: `docs/production-readiness-designs/04-source-and-licence-compliance.md`.
   1.0 tools) to `<os>-1`; the signed files are not touched. 1.0's initramfs runs busybox.net's prebuilt busybox
   1.35.0, whose build configuration is not held, so once 1.1 is on `stable` the 1.0 ISO and `boot.tar.zst` are
   withdrawn (`cargo xtask release withdraw <os> 1 --assets iso,boot`; release runbook, step 11).
-- **Busybox.** `os-recipes/busybox-static.rhai` builds busybox 1.37.0 against musl 1.2.6 (with the pinned patch
+- **Busybox.** `os-recipes/busybox-static.rhai` builds busybox 1.38.0 against musl 1.2.6 (with the pinned patch
   files of `os-recipes/busybox/musl-patches/`) from source in the Rocky
   kernel-deps root with the committed `os-recipes/busybox/config`, reproducibly; the init applets are checked, other
   drops are written in `busybox/applets.expected`. The `busybox-reproducible` scenario builds it twice and once from
