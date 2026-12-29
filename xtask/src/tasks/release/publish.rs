@@ -832,14 +832,6 @@ pub fn push_channel(os: &str, stable: &Path, list: Option<&Path>, message: &str,
         && let Some(old) = old["serial"].as_u64()
     {
         ensure!(old <= serial, "the channel moved to serial {old} meanwhile, higher than {serial}; serials only go up");
-        // An app update pushed since this run read the channel must not be lost.
-        let ours: Value = serde_json::from_slice(&fs::read(stable)?)?;
-        let number = |channel: &Value| channel["app_updates"]["number"].as_u64().unwrap_or(0);
-        let there = serde_json::from_str::<Value>(&text).map(|channel| number(&channel)).unwrap_or(0);
-        ensure!(
-            old != serial || there <= number(&ours),
-            "the channel moved to app updates number {there} meanwhile; run the command again"
-        );
     }
     fs::create_dir_all(&folder)?;
     fs::copy(stable, &target)?;

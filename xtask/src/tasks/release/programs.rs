@@ -203,14 +203,14 @@ pub fn summary(list: &List) -> String {
 }
 
 /// What systems were offered between releases, as name and version of its package: by the list,
-/// and by the channel file of a release up to 1.3 (`app_updates`), which had them before the list.
+/// and by the channel file of 1.3 (`app_updates`), which had them before the list. Release 1.4 may
+/// not bring an older one of those either.
 pub fn offered(channel: &Value, list: Option<&List>) -> Vec<(String, String)> {
     let mut offered = Vec::new();
     for app in ["apps", "more"].iter().flat_map(|name| channel["app_updates"][*name].as_array().into_iter().flatten()) {
-        let pins = old_pins(app).and_then(|pins| super::own_update::package_version("", Some(pins)));
-        let version = app["version"].as_str().map(str::to_owned).or(pins).or(app["app_version"].as_str().map(str::to_owned));
+        let version = app["version"].as_str().or(app["app_version"].as_str());
         if let (Some(name), Some(version)) = (app["name"].as_str(), version) {
-            offered.push((name.to_owned(), version));
+            offered.push((name.to_owned(), version.to_owned()));
         }
     }
     for entry in list.into_iter().flat_map(List::entries) {
@@ -219,11 +219,6 @@ pub fn offered(channel: &Value, list: Option<&List>) -> Vec<(String, String)> {
         }
     }
     offered
-}
-
-/// The pins file in an entry of `app_updates`.
-pub fn old_pins(app: &Value) -> Option<&str> {
-    app["files"].as_array()?.iter().find(|file| file["path"].as_str().is_some_and(|path| path.ends_with(".pins")))?["text"].as_str()
 }
 
 /// Where a run keeps the list to sign.

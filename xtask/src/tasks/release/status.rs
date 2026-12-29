@@ -64,7 +64,7 @@ pub(super) fn check_current(root: &Path, os: &str, folder: &Path) -> Result<Refr
         "channels/{os}/stable.json differs from the release.json of {os}-{serial} in more than `channel` and `app_updates`; \
          refresh only re-signs a channel that points at a published release (look at both before going on)"
     );
-    // The release's asset says nothing about its app updates, so only a signature by a key of this
+    // The channel of 1.3 has app updates. The release's asset says nothing about them, so only a signature by a key of this
     // tree that is not withdrawn vouches for them. current_revoked is a network read: ask only here.
     if current.manifest.get("app_updates").is_some() {
         let committed = keys::committed(root)?;
@@ -316,11 +316,7 @@ pub fn status(args: &[String]) -> Result<()> {
         }
         match programs::read(&os)? {
             Some(list) => list_status(&os, &list, &candidates, current.serial(), &mut failed),
-            // Releases up to 1.3 have the updates in the channel file, and no list.
-            None => {
-                let old: Vec<String> = programs::offered(manifest, None).iter().map(|(name, version)| format!("{name} {version}")).collect();
-                println!("  program updates: no list yet; in the channel file: {}", if old.is_empty() { "none".into() } else { old.join(", ") });
-            }
+            None => println!("  program updates: no list yet"),
         }
         println!("  read by systems at {}", remote::raw_url(&publish::channel_path(&os)));
         if keys::cutoff(&root)?.is_some() {

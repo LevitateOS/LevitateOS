@@ -109,7 +109,7 @@ whole file.
 **The oldest release that has to work is 1.2.** Its programs ignore fields they do not know
 and read the whole file (read in the source of LevitateOS 1.2 and EmberOS 1.2). From 1.2 the
 first update is therefore a full download, and later ones are small. The new programs
-themselves can come before the next release, as signed app updates. A computer that has
+themselves can come before the next release, as signed program updates. A computer that has
 installed those saves from the next release on.
 
 ## 5. Measured and estimated
@@ -164,6 +164,6 @@ Risk of the whole: medium while it is being built, low once step 2's comparison 
 
 1. **Build this plan?** Recommendation: yes, for the next system release. Its gain is
    moderate, it returns with every update, and the full download stays as the way back.
-2. **Send the new recupdate, Recipe and recab as app updates before that release?**
+2. **Send the new recupdate, Recipe and recab as program updates before that release?**
    Recommendation: yes. Otherwise the first small update is one release later.
 3. **Also start on the larger option?** Recommendation: no.

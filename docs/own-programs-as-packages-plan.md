@@ -1,6 +1,6 @@
 # Our own programs as Recipe packages: the plan of work
 
-Status: **plan, revised 2026-12-29. A1 to A8 and B1 to B9 are written (sections 3 and 4 say what was checked); the rest is not.** The design is `own-programs-as-packages.md`;
+Status: **plan, revised 2026-12-29. A1 to A9 and B1 to B11 are written (sections 3 and 4 say what was checked). B12 to B15 are left; the first three wait for the owner.** The design is `own-programs-as-packages.md`;
 "section N" below means a section there.
 
 **Everything ships with system release 1.4. Nothing more is published for 1.3** (the owner, 2026-12-29). So nothing is built that only served 1.3 in between, and
@@ -16,20 +16,13 @@ installs 1.4 with its own old recupdate, Recipe and recab.
 - "Check" takes seconds to a few minutes: compile, read, and run on files in a temporary folder. The real tests are in section 5, together, at the end.
 - **Nothing reaches a computer before B14.**
 
-### Not to be built without: what 1.4 needs before B13
-
-| Gap in the tree now | Closed by |
-| --- | --- |
-| The apps, recmcp and recweb do not read the two words yet, so what a person or an agent sees is still wrong in the five cases of the audit | A6, A7, A8 |
-| The archives, the list, the builder and the publisher | B1 to B11 |
-
 ## 2. Before the start: the owner's answers [OWNER]
 
-**Given on 2026-12-29: yes to all five suggestions of section 12.** What still waits:
+**Given on 2026-12-29: yes to all five suggestions of section 12.** The first, our programs as packages in 1.4, is an
+item in `docs/requested.toml`. It becomes `in` with the commit of B11, which it names; the build refuses an open one. What still waits:
 
 | Answer | Needed before |
 | --- | --- |
-| 1. Our programs are packages in 1.4 | It is in `docs/requested.toml` as `open`, so that no 1.4 is built without it. It becomes `in` after B11, because the build refuses an open request |
 | 3. The root key | B12. Only the owner can make it (`docs/release-keys.md`) |
 
 ## 3. Part 1: recupdate knows only system releases
@@ -71,9 +64,9 @@ channel. Check: compile; the conformance tests.
 
 **A8 recweb. Written.** `src/ui/{updater,release,words,server_pages}.rs`. Same content, same check. Needs: A7, because recweb is built on recmcp.
 
-**A9 Texts and test code.** Recipe's manual and `REQUIREMENTS.md`, the READMEs of recupdate and the apps, `AGENTS.md`, `docs/release-engineering.md` (sections
+**A9 Texts and test code. Written.** Recipe's manual and `REQUIREMENTS.md`, the READMEs of recupdate and the apps, `AGENTS.md`, `docs/release-engineering.md` (sections
 4, 8, 10), `docs/release-runbook.md`, `docs/support-policy.md`, the website; the scenario `app_update.rs` uses the new commands. Needs: A3 and B4. Check: `cargo
-xtask check`; `grep` for `app-updates`.
+xtask check`; `grep` for `app-updates`. What that `grep` still finds is what B11 left in, the tests of it, and 1.3's own release notes.
 
 **A10 is dropped.** Nothing is published for 1.3.
 
@@ -148,13 +141,21 @@ update of Firefox to its end, and AcornOS, EmberOS and BLOODLOSS.
 **B9 recab. Written.** `src/receipt.rs`: the folder `recipe/signed` beside the old one. Its start-up service stays as it is. Needs: B1. Done: both folders are known as
 signed updates. Check: compile.
 
-**B10 Readers, texts and test code.** The apps, recmcp and recweb: a program of ours is an ordinary line in the list, without "Remove"; the state "partly
+**B10 Readers, texts and test code. Written.** The apps, recmcp and recweb: a program of ours is an ordinary line in the list, without "Remove"; the state "partly
 installed" still fits. The manuals with the lines for repair by hand, `docs/release-engineering.md`, the runbook and `AGENTS.md`. `update.rs`,
 `mutable_update.rs`, `app_update.rs` expect packages. Needs: B3 to B9. Check: compile; `cargo xtask check`.
+`recipe --system installed --json` says `part_of_system` of each package, and the readers go by it. The Recipe app was tried with its
+stand-in in both looks; recmcp's and recweb's pages and the three scenarios were compiled and not run.
 
-**B11 Take the old way out.** Recipe: `TOOLS`, `APP_UPDATE_NAMES`, `take_tool`, `return_tools`, the reader
-of `/var/lib/recupdate/app-updates/` in `src/sources.rs`, and `apps` in `release-state`. Publisher: `tool_update.rs`'s list, `apps` and `more`. Kept until 2027-07-01: everything under "What 1.4 may not change" in section 8.
-Needs: B3 to B10. Done: section 10's table. Check: compile; `grep` for the names; every item of that list of section 8, read in the code.
+**B11 Take the old way out. Written.** Gone from Recipe: `TOOLS`, `APP_UPDATE_NAMES`, `take_tool`, the reader of `/var/lib/recupdate/app-updates/` in
+`src/sources.rs`, and `apps` in `release-state`. Gone from the publisher: `tool_update.rs`, Firefox's old pins, and the writing of `apps` and `more`.
+Needs: B3 to B10. Done: section 10's table. Check: compile; `channel-trust trust`; every item of the list "What 1.4 may not change" of section 8, read in the code.
+A 1.3 computer can hold an update that recupdate kept, with that folder in its records, and the new Recipe is what applies 1.4 there after a cut-off. So these stay, and go in B15:
+- Recipe knows the old folder as one of signed updates, and gives what is installed from it back to the first base that has a list
+  (`return_updates_of_1_3`, the rest of `return_tools`). Without it the old program would keep its file in 1.4.
+- `remove` refuses such a program while the root is still 1.3, because its base no longer has the file.
+- The publisher reads `apps` and `more` of the published channel: 1.4 may not bring an older program than they have, and `refresh` keeps them in 1.3's channel.
+- recupdate's answer to `app-updates`, and recab's two folders.
 
 **B12 The root key. [OWNER]** The owner makes it; `docs/release-keys.md` has the steps. Then `*.root.pub` and the first signed list of withdrawn keys go into
 `distro/keys/release/`. Needs: answer 3. Any time, but before B13.
@@ -170,7 +171,7 @@ of our programs, Ginux included, is a program update.
 A computer that stays on 1.3 works and is offered 1.4, but gets no more program updates. One that takes 1.4 crosses as in section 8. On A/B, 1.3
 stays in the other root until `recab copy`.
 
-**B15 Clean up, in the first release after 2027-07-01.** The four app files, the rule for the apps' menu entries, and the three limits go. It rides along with
+**B15 Clean up, in the first release after 2027-07-01.** The four app files, the rule for the apps' menu entries, what B11 left in, and the three limits go. It rides along with
 that release.
 
 ## 5. The real tests: four, in one round

@@ -209,7 +209,7 @@ for a release key kept off the dev machine):
 ```
 cargo xtask release publish levitateos --prepare /media/stick/out
 # offline:
-levitate-release-key sign /media/stick/KEY.age /media/stick/out/release.json /media/stick/out/stable.json
+levitate-release-key sign /media/stick/KEY.age /media/stick/out/release.json /media/stick/out/stable.json /media/stick/out/programs.json
 # back on the dev machine:
 cargo xtask release publish levitateos --signatures /media/stick/out
 ```
@@ -217,14 +217,15 @@ cargo xtask release publish levitateos --signatures /media/stick/out
 `--prepare` writes the exact bytes and a `SHA256SUMS`; `--signatures` checks
 the sums and that the bytes are still what this release would sign, then goes
 on from the verify step. A prepared channel older than 7 days is refused;
-prepare it again. `refresh` and `resign` take the same two options and print
-the exact offline command.
+prepare it again. `programs.json` is the list of program updates. `refresh`, `resign` and
+`app-update` take the same two options and print the exact offline command.
 
 ## Routine
 
-- **Monthly:** `cargo xtask release refresh all`. It re-signs both channels
+- **Monthly:** `cargo xtask release refresh all`. It re-signs each system's channel
+  and its list of program updates (`channels/<os>/programs/index.json`)
   with new `issued` and `expires` dates (45 days apart), one passphrase, and
-  reads them back. `cargo xtask release status` shows the days left and exits
+  reads them back. `cargo xtask release status` shows the days left of both and exits
   1 below 10 days. A weekly workflow in `LevitateOS/releases`
   (`.github/workflows/channel-expiry.yml`) fails below 10 days too, so GitHub
   emails you.
@@ -286,10 +287,14 @@ user are gone too.
 4. Re-sign every release still on offer with the root key, offline:
    `release resign <tag> --prepare DIR`, sign offline, `release resign <tag>
    --signatures DIR`.
-5. Withdraw the key: `release revoke --add <name> --reason "<text>"` writes the
-   next unsigned `revoked.json`. It refuses while a release on offer is signed
-   by that key alone, and names it (`--leave-unsigned TAG` for a release whose
-   base trusts only that key). Sign it with the root key offline, then
+5. Withdraw the key. First sign the channels and the lists of program updates
+   anew: run `release refresh all` with the new key where the installed systems trust
+   it, else with the root key (offline). Installed systems refuse a list that only the withdrawn
+   key signed, so publish the withdrawal after that, never before. Then
+   `release revoke --add <name> --reason "<text>"` writes the
+   next unsigned `revoked.json`. It refuses while a release on offer or a list of
+   program updates is signed by that key alone, and names it (`--leave-unsigned TAG` for one
+   whose base trusts only that key). Sign it with the root key offline, then
    `release revoke --publish revoked.json`; commit the copy it puts into
    `distro/keys/release/`. It names every release on offer whose `keys` hold
    no root key that verifies the list (`--allow-unreached TAG` to go on):
@@ -318,7 +323,7 @@ update; reinstall.
 cannot sign. Frozen channels show the stale warning after `expires`. Deleting
 `revoked.json` makes `apply` refuse on systems that know a list (they can go on
 with `--skip-revocation-check`). Recover the account as in step 1 above, then
-`release refresh all` and, if needed, `release revoke --publish` the last list
+`release refresh all` (the channels and the lists of program updates) and, if needed, `release revoke --publish` the last list
 again.
 
 ## What installed systems do
@@ -337,7 +342,10 @@ again.
   the lists this system already has. `--trust-revoked-key NAME` or
   `RECUPDATE_TRUST_REVOKED_KEY=NAME` accepts one withdrawn key, with a warning
   on every use.
-- It warns, and never refuses, when the channel is past `expires`, older than
+- Recipe reads the list of program updates with the same keys, the same withdrawn
+  keys and the same two overrides, at every use and not only when it fetches the list. A
+  program whose signing key is withdrawn is no longer offered.
+- `recupdate` warns, and never refuses, when the channel is past `expires`, older than
   a channel it saw before, dated after its own clock, or carries no dates.
 
 ## The signer's remaining limit

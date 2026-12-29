@@ -305,7 +305,7 @@ fn firefox(
 }
 
 /// `publish`'s step: no program goes back to an older version than systems were offered, by the
-/// list or by the channel file of a release up to 1.3. `recipes` are the new release's.
+/// list or by the channel file of 1.3. `recipes` are the new release's.
 pub fn publish_gate(root: &Path, distro: &str, channel: &Value, list: Option<&List>, recipes: &Path, allow: bool) -> Result<()> {
     let backend = distro_contract::load(root, distro)?.contract.profile.packages;
     for (name, updated) in programs::offered(channel, list) {
@@ -319,10 +319,7 @@ pub fn publish_gate(root: &Path, distro: &str, channel: &Value, list: Option<&Li
             );
             continue;
         }
-        let app = ["apps", "more"].iter().flat_map(|list| channel["app_updates"][*list].as_array().into_iter().flatten());
-        let old = app.filter(|app| app["name"] == json!(name)).find_map(programs::old_pins).map(str::to_owned);
-        let listed = list.map(|list| Package::listed(list, &name)).transpose()?.flatten().and_then(|package| package.pins);
-        for pins in old.into_iter().chain(listed) {
+        if let Some(pins) = list.map(|list| Package::listed(list, &name)).transpose()?.flatten().and_then(|package| package.pins) {
             let package = package_of(&pins, backend)?;
             let updated = pinned_evr(&pins, backend, package).with_context(|| format!("the update of {name} pins no build"))?;
             let ours = ours.pins.as_deref().with_context(|| format!("this release has no {name}.pins"))?;

@@ -166,7 +166,8 @@ An installed system records what it runs in `/usr/lib/levitate/release.json`
 
 ## 5. One program does the checking
 
-A new small tool, `recupdate`, is the only code that talks to the channel:
+A new small tool, `recupdate`, is the only code that reads the channel of system releases. (The
+list of program updates is Recipe's, with the same code for signatures, `tools/recipe/signed/`.)
 
 - `recupdate check [--json]`: fetch the channel file, verify the signature and
   the serial, say whether a newer release exists. Needs no privileges.
@@ -310,8 +311,8 @@ The button calls `recupdate check` and shows the same answer the system
 updater would. The apps are part of the release (`rec-apps` is a group recipe),
 so a newer app arrives with the release that carries it, through (a) or (b).
 There is no separate app updater. Between releases Firefox and our own programs change
-through signed app updates (section 8, items 7 to 9); `recipe --system update NAME` or the
-Recipe app installs those.
+through the signed list of program updates (section 8, items 7 to 9): `recipe refresh system` or the
+daily check fetches it, and `recipe --system update NAME` or the Recipe app installs from it.
 
 On other distributions, where Recipe is installed standalone
 (`docs/recipe-standalone-release.md`), the same button reads a channel file for
@@ -351,9 +352,8 @@ Recipe alone and Recipe replaces its own files.
    between releases, through an update signed with the release key, because Mozilla
    ships about every two weeks and our releases are monthly. The update is in the
    signed list of program updates, so it has the release's checks (signature, withdrawn keys,
-   serial, OS) and adds its own: the names recupdate and Recipe accept are a list in
-   their code (`firefox`), it counts only for the release the channel names, and its
-   number never goes down. Everything it needs still comes from the installed release.
+   number, OS). No name is fixed in Recipe: a program of the system is installed from the release or
+   from this list and from nowhere else. The number never goes down. Everything it needs still comes from the installed release.
    The daily check downloads its recipe (a few KiB) and shows a notice. The browser
    itself is downloaded and installed only when the person, or their agent, asks.
 8. **Each of our own rec* tools updates by itself between releases** (the owner,
@@ -483,8 +483,8 @@ Manifest additions to section 2: `"schema": 1`, and `recipes` is an archive
 like the others: `{ "url", "sha256", "size", "revision" }`. It holds the group
 recipes of this release.
 
-Channel file only, optional, read by 1.3 and older; nothing is added to it any more. At most 64 KiB
-with the rest of the file:
+Channel file only, optional, read by 1.3 and older; nothing is added to it any more, and the channel
+of 1.4 has none. At most 64 KiB with the rest of the file:
 `"app_updates": {"number": N, "apps": [{"name": "firefox", "app_version": "162.0.2",
 "date": "YYYY-MM-DD", "notes": "<advisory URL, or empty>", "files": [{"path":
 "firefox.rhai", "text": "..."}, {"path": "firefox.pins", "text": "..."}]}]}`.
@@ -511,7 +511,7 @@ entry are as in the index of any source:
   "number": 12,
   "serial": 6,
   "issued": "2027-01-20T09:00:00Z",
-  "expires": "2027-04-20T09:00:00Z",
+  "expires": "2027-03-06T09:00:00Z",
   "source": {
     "name": "system",
     "title": "LevitateOS",
@@ -662,14 +662,14 @@ signature (the callers above did, and the folder is root-owned). A serial that i
 not newer is refused, unless it is the installed one and not complete, or
 `--reinstall` is given. `recipe --system [--root DIR] release-state --json` says
 which: `{"schema_version":1,"root":"/","os":"levitateos","version":"1.1","serial":2,
-"unfinished":["desktop-libs"],"complete":false,"apps":{"firefox":"2026.12.19"}}`. `apps`
-has the recipe versions of the programs an app update may change; recupdate compares with them.
+"unfinished":["desktop-libs"],"complete":false}`.
 
-For the names an app update may carry, Recipe takes the recipe kept for the target root's own
-serial before that root's `system-recipes`; what it needs still comes from the release. An app
-update, kept or installed, never makes a release incomplete. A newer release's `apply-release`
-installs that release's own copy, and applying the same serial again leaves an installed app
-update as it is.
+For a program the signed list has in a newer version, Recipe takes the recipe kept from that list
+before the target root's `system-recipes`; what it needs still comes from the release. A program
+update, kept or installed, never makes a release incomplete. A newer release's `apply-release` keeps
+a program of ours that is newer than the release's own, as long as the key that signed it counts
+there (`own-programs-as-packages.md`, section 7), and takes the release's copy of every other.
+Applying the same serial again leaves an installed update as it is.
 
 JSON lines, the same for `recupdate fetch|apply --json` and
 `recab update --json`, one object per line on stdout:

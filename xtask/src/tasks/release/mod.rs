@@ -347,7 +347,7 @@ fn manifest_bytes(manifest: &Value) -> Result<Vec<u8>> {
 }
 
 /// The channel copy of a manifest: the manifest plus its `channel` object. The `app_updates` that
-/// the channel of a release up to 1.3 has stay.
+/// the channel of 1.3 has stay.
 fn channel_copy(manifest: &Value, channel: &Value) -> Result<Value> {
     let mut copy = manifest.clone();
     copy.as_object_mut()
