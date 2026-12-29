@@ -114,7 +114,7 @@ cells = [
   # Each needs the internet, for Recipe. EmberOS would differ in this: no desktop and no login
   # screen (the person logs in as text), the server set as its flavour, recweb as one more program
   # that changes the system. AcornOS: OpenRC for systemd (no user unit connects the programs, only
-  # /etc/profile.d), doas for sudo, musl programs, no journal. The three below know both; their times
+  # /etc/profile.d), doas for people and sudo-rs for AI marks, musl programs, no journal. The three below know both; their times
   # on AcornOS are estimates too.
   #
   # recmcp-morning (installs Claude Code, Codex and OpenCode through Recipe and tests their

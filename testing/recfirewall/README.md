@@ -60,8 +60,8 @@ private address inside is let in by firewalld and not by recfirewall.
 
 A namespace cannot show these, and nothing here stands in for them:
 
-- a change carried out through MCP (a grant, and root's helper through sudo);
-- polkit and the desktop's password, `sudo`, an AI in a mark;
+- a change carried out through MCP (a grant, and root's helper through sudo or doas);
+- polkit and the desktop's password, `sudo`/`doas`, an AI in a mark;
 - the init system: the unit and the OpenRC service, rules in force before the
   network, the service started again after it was killed;
 - NetworkManager with real cables, WiFi and VPNs;

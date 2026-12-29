@@ -707,8 +707,7 @@ server; a command of recmcp that sends one message is enough.
 4. The messages, then recmcp's tool, then the other three events.
 
 **Open:** events by the clock ("every night at 4"); events that other programs
-bring; where the shared event code lives; AcornOS (no systemd: other walls, another
-source of failed services).
+bring; where the shared event code lives. (AcornOS and AcornOCI are written in section 15 below.)
 
 ### What was tested (2026-12-22)
 

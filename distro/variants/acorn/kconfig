@@ -3,3 +3,6 @@
 
 # Separate kmalloc caches (hardening). 7.x names it KMALLOC_PARTITION_CACHES.
 CONFIG_RANDOM_KMALLOC_CACHES=y
+
+# I2C from user space (/dev/i2c-*): external monitors' brightness over DDC/CI.
+CONFIG_I2C_CHARDEV=m

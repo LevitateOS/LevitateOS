@@ -22,7 +22,7 @@ These are targets, not promises. This is a small project, and an urgent release 
 - **Everything else: the next monthly release**, at most about four weeks away. Routine Firefox, OpenSSL, curl and glibc advisories are in this group.
 - **Catalog recipes** (the programs you install through Recipe, which are not part of an OS release) reach you through the recipe catalog: an urgent catalog fix is refreshed in the recipes repository within 7 days, and other refreshes go in with a monthly sweep.
 - The kernel and OpenSSL have no fast path of their own: the base is replaced only by a signed release, so the release is their security channel, as for nearly everything the system ships.
-- **Firefox has a path of its own (decided 2026-12-21), from the next release of LevitateOS and AcornOS on.** Firefox's own updater stays off by policy. Between two releases we can publish a newer Firefox as an update signed with the release key. The daily check finds it and shows a notice, and `recipe --system update firefox` or the Recipe app installs it; nothing is downloaded or installed until you ask. The build is the one Fedora or Alpine signed, so it comes only after they have built it. The targets above do not change, and we promise no number of days for it. Systems on today's releases do not have this path: they get a newer Firefox with the next release.
+- **Our own programs and Firefox have paths of their own (decided 2026-12-21 / 2026-12-26).** Firefox's own updater stays off by policy. Between two releases we can publish a newer Firefox, or a newer version of any of our own programs (`rec*`, the desktop apps, `reclogin`, `recweb`, `recfirewall`), as an update signed with the release key. The daily check finds it and shows a notice, and `recipe --system update firefox` (or the Recipe/Updater app) installs it; nothing is downloaded or installed until you ask. For Firefox, the build is the one Fedora or Alpine signed, so it comes only after they have built it. The targets above do not change, and we promise no number of days for it.
 
 ## Support period of a release line
 
@@ -44,9 +44,9 @@ LevitateOS sits on one Fedora branch at a time. It is built from Fedora 45 today
 
 ## AcornOS: Alpine
 
-AcornOS follows one Alpine branch at a time. AcornOS 1.0 is on Alpine 3.24, whose community repository (the desktop, Qt, Firefox) already gets no upstream fixes; serial 2 moves it to Alpine 3.25. Each later move is prepared on the Alpine release candidates and released within 2 weeks of the new Alpine stable. In that window the desktop, which comes from Alpine community, has no upstream fixes.
+AcornOS follows one Alpine branch at a time. AcornOS 1.0 was on Alpine 3.24; AcornOS 1.1 (serial 2) moved it to Alpine 3.25, and AcornOS 1.2 (serial 3) stays on Alpine 3.25. Each later move is prepared on the Alpine release candidates and released within 2 weeks of the new Alpine stable. In that window the desktop, which comes from Alpine community, has no upstream fixes.
 
-**Support end is declared release by release.** AcornOS 1.2 declares `SUPPORT_END=2027-07-01`, the same date as LevitateOS and EmberOS; the 1.0 release declared none.
+**Support end is declared release by release.** AcornOS 1.2 declares `SUPPORT_END=2027-07-01`, the same date as LevitateOS and EmberOS; AcornOS 1.0 declared none.
 
 AcornOS ships Firefox ESR, Mozilla's long-term release (Alpine's `firefox-esr`; decided by the owner): Alpine 3.25's `firefox` stopped at 161.0.1 without security fixes, while its `firefox-esr` still gets them. LevitateOS ships Fedora's `firefox`.
 

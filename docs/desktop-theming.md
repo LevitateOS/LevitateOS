@@ -1,5 +1,7 @@
 # Desktop theming: what to brand, and how
 
+> Note (2026-12-29): Both distros now ship Alpine 3.25 (AcornOS) / Fedora 45 (LevitateOS), start in **dark** mode, and use **reclogin** in place of SDDM (references to Alpine 3.24 and SDDM below are historical). See [`acornos-parity.md`](acornos-parity.md) for current AcornOS theme/panel status.
+
 Companion to [desktop.md](desktop.md). This document traces the branding in the
 2026-11-07 prototype trees (Fedora 45 Plasma, Alpine 3.24 LXQt) to the package
 and file that sets it, then lists what LevitateOS and AcornOS ship in its place.

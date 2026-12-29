@@ -1,5 +1,7 @@
 # reclogin: One Login Screen for LevitateOS and AcornOS
 
+> 2026-12-29: `reclogin` now replaces SDDM on both LevitateOS and AcornOS, and both systems ship `pam_faillock`, `pam_pwquality`, and `pam_loginuid`. Some lines below reflect the earlier 2026-11-15 design baseline.
+
 > 2026-11-15: the desktop (Plasma, LXQt) is now a Recipe group, so sessions come and go with Recipe installs and removals, and a system whose last desktop was removed has a text login. This fits "sessions are data" below and changes nothing else here. See docs/product-handoff.md §2.4 / docs/release-engineering.md.
 
 Status: **written in `tools/reclogin` (`reclogind` and `reclogin-greeter`). It is built, and `recipes/login-screen.rhai` installs it on the desktop systems of both OSes; how it works is in `tools/reclogin/docs/how-it-works.md`.** The owner settled the decisions on 2026-11-15 (see "Decisions" below) and a visual draft exists (a design canvas, four artboards, both OSes in the website's style; it awaits the owner's verdict). No programming or porting is authorized by this document alone. How it is built is in `docs/reclogin-technical.md` (approved 2026-11-15); the guest account is in `docs/reclogin-guest.md`; the order of work is in `docs/reclogin-plan.md`.

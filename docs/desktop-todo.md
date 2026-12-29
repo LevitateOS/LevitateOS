@@ -1,5 +1,7 @@
 # Desktop: what is left to configure and implement
 
+> 2026-12-29: AcornOS is now on Alpine 3.25, uses `reclogin` (not SDDM), `recfirewall` (not firewalld), `simple-scan` with `sane-airscan`, `pipewire-spa-bluez` + `mpris-proxy`, `xscreensaver` brown theme + suspend lock, `libnotify`, Mousepad in `mimeapps.list`, early microcode, and custom `AcornOS` Openbox / `acornos-{dark,light}` LXQt themes with Recipe pinned on the panel. See [`acornos-parity.md`](acornos-parity.md) for the current list.
+
 > 2026-11-15: "a package in the image" and "apps that come in the image" (section 5) are superseded. Shipped software above the minimal base is installed through Recipe by group recipes, from the install medium's package cache, each with a receipt; the default set is `[desktop].recipes` in `distro.toml`. "The built-in updater" and the update notice items now mean the designed `recupdate` / `recab update` / Updater app. See docs/product-handoff.md §2.4 / docs/release-engineering.md. Unbuilt, not run.
 
 Everything still needed for a full desktop on LevitateOS (Plasma, Fedora 45
@@ -478,8 +480,9 @@ is carried out.
    player are Recipe's). AcornOS adds `unzip` and `7zip`, a text editor
    (Mousepad: GTK 3 is already in for Firefox; KWrite would bring KDE
    Frameworks), Qalculate and `qps`. KDE's crash handler (`drkonqi`) ships on
-   LevitateOS; `khelpcenter` does not. Scanning ships on LevitateOS
-   (`sane-backends`, Skanlite); not on AcornOS (decision 2). No mobile
+   LevitateOS; `khelpcenter` does not. Scanning ships on both desktops
+   (`sane-backends`, Skanlite on LevitateOS; `sane-backends`, `sane-airscan`,
+   Simple Scan on AcornOS; decision 2). No mobile
    broadband.
 4. **Codecs:** each image ships what its distribution ships; H.264, AAC and
    the rest come as Recipe recipes.

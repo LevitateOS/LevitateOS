@@ -32,7 +32,7 @@ What differs is declared in each variant's `distro.toml`
 | Packages | Fedora RPM | Fedora RPM | Rocky Linux RPM | Alpine APK | Alpine APK |
 | C library | glibc | glibc | glibc | musl | musl |
 | Init | systemd | systemd | systemd | none is started | OpenRC |
-| Admin tool | sudo (sudo-rs) | sudo (sudo-rs) | sudo (sudo-rs) | none (starts as root) | doas |
+| Admin tool | sudo (sudo-rs) | sudo (sudo-rs) | sudo (sudo-rs) | none (starts as root) | doas (plus sudo-rs for AI marks) |
 | Desktop | Plasma | Plasma (Blood look) | none (headless server) | none (container) | LXQt |
 | Kernel line | latest | latest (LevitateOS's) | LTS | the host's | LTS |
 | Our tools | Rust (`tools/`) | Blood (`blood/`) | Rust (`tools/`) | Rust (`tools/`) | Rust (`tools/`) |
@@ -65,7 +65,7 @@ system until you decide to bring it up to date with `recab copy`.
 twice: files in your home folder and settings in `/etc` are shared by both roots, so
 it protects the system, not your documents.
 
-On LevitateOS and EmberOS, `recagent run` ([`tools/recagent`](tools/recagent)) starts
+On LevitateOS, EmberOS, AcornOS and AcornOCI, `recagent run` ([`tools/recagent`](tools/recagent)) starts
 your agent with root, and `recagent stop` ends every agent of yours at once.
 [`recmcp`](tools/recmcp) gives an agent tools to install software and look after the
 system.

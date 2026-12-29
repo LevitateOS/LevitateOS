@@ -41,17 +41,17 @@ Give every line a result: `- [pass] …`, `- [fail] … (what happened)` or
 ## Bluetooth
 
 - [ ] Pair a device.
-- [ ] Bluetooth audio (AcornOS: note the limit of ACO-15).
+- [ ] Bluetooth audio.
 
 ## The apps against the real system
 
 - [ ] Recipe: install a program "for everyone" through the real polkit password prompt.
 - [ ] Recab: boot the other root and come back.
 - [ ] Recdirstat: the disk page, and a real A/B compare after the Recipe change.
-- [ ] Firewall page (in Recab with two roots, in the Updater with one; a menu search for "firewall" finds it): after a change by an AI (`firewall_change`), one by the page, and one by hand in `/etc/recfirewall.toml` with `sudo recfirewall load`, its Open rows and status sentence say the same as `sudo recfirewall state`.
+- [ ] Firewall page (in Recab with two roots, in the Updater with one; a menu search for "firewall" finds it): after a change by an AI (`firewall_change`), one by the page, and one by hand in `/etc/recfirewall.toml` with `sudo recfirewall load` (or `doas recfirewall load` on AcornOS), its Open rows and status sentence say the same as `sudo recfirewall state` (or `doas`).
 - [ ] Firewall page: it reads without a password and marks what takes root "Not looked at yet"; **Look** asks once and keeps the password for a few minutes; each **Open it** and **Close it** asks again; a "no" changes nothing.
 - [ ] Firewall page: a port that a program listens on shows under "Wants to be reached"; opened "Private addresses" from there, another device on the network connects; "A device cannot connect" names the cause when closed again.
-- [ ] Firewall: connect and disconnect WiFi, a cable and a VPN; `sudo recfirewall state` stays `matches` and locked, and what is open stays reachable.
+- [ ] Firewall: connect and disconnect WiFi, a cable and a VPN; `sudo recfirewall state` (or `doas` on AcornOS) stays `matches` and locked, and what is open stays reachable.
 
 ## LevitateOS only (n/a on AcornOS)
 
