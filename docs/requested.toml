@@ -294,3 +294,10 @@ date = "2026-12-27"
 systems = ["acorn"]
 state = "in"
 commit = "a7815a97"
+
+[[requests]]
+id = "own-programs-as-packages"
+what = "Our own programs are Recipe packages from system release 1.4 on (docs/own-programs-as-packages-plan.md, part 2). Becomes in after its step B11."
+date = "2026-12-29"
+systems = ["levitate", "ember"]
+state = "open"

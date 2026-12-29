@@ -19,6 +19,8 @@ step B11 takes it out. Until then every commit of Recipe can still go to 1.3 as 
 
 ## 2. Before the start: the owner's answers [OWNER]
 
+**Given on 2026-12-29: yes to all five suggestions.** So A1 can start; A4 and A5 are in; B8 and B11 are done as written.
+
 The five questions in section 12. What waits for which:
 
 | Answer | Needed before |

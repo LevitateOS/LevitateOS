@@ -1,6 +1,6 @@
 # Our own programs as Recipe packages
 
-Status: **design, 2026-12-29. Nothing is built or tested.** It rests on reading today's code and that of the published 1.3.
+Status: **design, 2026-12-29. The owner said yes to all five suggestions of section 12 the same day. Nothing is built or tested.** It rests on reading today's code and that of the published 1.3.
 "1.4" below means the first system release made this way.
 
 ## 1. In short
@@ -357,6 +357,8 @@ No image is built for this alone. All checks run on an installed system.
 run earlier, on an existing test system. Until then all of it is untested.
 
 ## 12. To decide
+
+**Decided by the owner, 2026-12-29: yes to all five suggestions.**
 
 **1. Step 1 now, and step 2 in 1.4?**
 Recommended: **yes to both**. Step 1 takes away the overlap without waiting for an image. 1.4 is being made anyway.
