@@ -28,6 +28,10 @@ Measured on `infra` (LevitateOS 1.3) on 2026-12-29, about 25 hours after its las
 Today an agent gets at most 200 lines, and at most 8,000 bytes of them. At the time of the flood those would have been the
 same line, over and over. It would not see that this is a flood, that it pushed older days out of the log, or what else went wrong meanwhile.
 
+Both faults were found and fixed the same day. The flood came from two tests over SSH with a private message bus: `obexd` ends at once for an
+account without a session at the screen, and Plasma's Bluetooth module asked for it again without end (`recipes/bluetooth.rhai` now stops that). The login
+prompt ran on a port the kernel found no hardware behind (`consoles` in `installed-system.rhai`, in the code since 2026-12-27; 1.3 lacks it).
+
 ## 3. What there is today
 
 - The tool `logs`: `service`, `time`, `importance`, `text`. Newest lines that fit, 200 at most. It only reads.
