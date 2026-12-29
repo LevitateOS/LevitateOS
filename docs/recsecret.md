@@ -66,7 +66,7 @@ write through recsecret? If not, LevitateOS keeps `ksecretd` until that is solve
 - Writing: a lock on the folder, a new file beside it, `fsync`, rename, `fsync` of the folder. The file before it stays as `store.old`. A full disk or a power cut leaves the old one whole.
 - Limits: a secret 1 MiB, the store 64 MiB, 10,000 items. Above that the call is refused with the reason.
 - **Going back to the older root must work.** So the format changes only in ways the version before can read. A program that meets a newer version says so and never writes to the file.
-- No cryptography of our own: the RustCrypto crates, which are in the workspace already.
+- No cryptography of our own: the RustCrypto crates (`chacha20poly1305` and `zeroize` are in the workspace already, `argon2` is new).
 
 ## 6. The states
 
