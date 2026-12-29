@@ -1,16 +1,19 @@
-//! The gate of every image build: nothing starts while something of our own is not current
-//! or a locked RPM or apk package is not the newest. Other third-party versions are no part
-//! of it. It collects all the problems and refuses once, listing each with what to do about
-//! it. An open request and a newer package can be waived (`--without`, on the owner's word).
-//! At a HEAD exactly at a tag the "is it the tip" and package comparisons are skipped, so a
-//! published release can be rebuilt.
+//! The gate of every image build: nothing starts while something of our own is not current, a
+//! locked RPM or apk package is not the newest, or a recipe of the system pins an older program
+//! than its maker's newest. It collects all the problems and refuses once, listing each with what
+//! to do about it. An open request, a newer package and a newer program can be waived
+//! (`--without`, on the owner's word). At a HEAD exactly at a tag the "is it the tip" and newest
+//! comparisons are skipped, so a published release can be rebuilt.
 //!
-//! Whether a commit is the tip of its remotes and has the newest packages is asked once per
-//! superproject commit, so that a push or a new package never stops a build or gate already
-//! under way: a pass that compared them is recorded in the git directory all worktrees share,
-//! and for [`PASS_MAX_AGE_SECS`] the same commit is not compared again. The record names the
-//! distros whose packages were checked: another distro's are still asked, and a distro with a
-//! waived package is not named. Everything else is checked every time.
+//! On the development computer `renew` makes things current first; this is what it starts from
+//! ([`person_problems`]) and the last guard behind it, also on the build machine.
+//!
+//! What is newest is asked at the start of every new image build. A push or a new package never
+//! stops one already under way: a pass is recorded per superproject commit, in the git directory
+//! all worktrees share. A build takes the record for [`BUILD_AGE_SECS`] and only until an image
+//! was built with it, which is a build tried again; the gate takes it for [`GATE_AGE_SECS`]. The
+//! record names the distros that were checked: another distro's are still asked, and a distro
+//! with a waived package is not named. Everything else is checked every time.
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -22,8 +25,18 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// Seconds a `git ls-remote` may take before the remote counts as unreadable.
 const REMOTE_TIMEOUT_SECS: &str = "20";
 
-/// A recorded pass stands in for the comparisons with the remotes and packages this long.
-const PASS_MAX_AGE_SECS: u64 = 3 * 24 * 60 * 60;
+/// How long a recorded pass stands in for the comparisons, in a gate run and in a build that is
+/// tried again.
+const GATE_AGE_SECS: u64 = 3 * 24 * 60 * 60;
+const BUILD_AGE_SECS: u64 = 12 * 60 * 60;
+
+/// The gate sets this for the builds it starts: they belong to its run and take its record, and
+/// they build where the gate runs.
+pub const GATE_BUILD_ENV: &str = "LEVITATE_GATE_BUILD";
+
+pub fn in_gate() -> bool {
+    std::env::var_os(GATE_BUILD_ENV).is_some()
+}
 
 /// One pass of [`require_current`] that compared the remotes.
 #[derive(Serialize, Deserialize)]
@@ -33,19 +46,79 @@ struct Pass {
     /// The distros whose packages were current.
     #[serde(default)]
     packages: Vec<String>,
+    /// An image was built with it, so the next build is a new one and asks again.
+    #[serde(default)]
+    built: bool,
+}
+
+/// What a person has to put right before anything is renewed or built: open requests, uncommitted
+/// work, and a repository that is not at the tip of its remote.
+pub fn person_problems(root: &Path, distros: &[String], without: &[(String, String)]) -> Vec<String> {
+    let mut problems = Vec::new();
+    for distro in distros {
+        problems.extend(crate::tasks::latest::build_blockers(root, distro, without).into_iter().map(|p| format!("[{}] {}", p.id, p.text)));
+    }
+    let compare = !tagged(root);
+    std::thread::scope(|scope| {
+        let mut repos = vec![scope.spawn(move || repo_problems(root, "the superproject", None, compare))];
+        match submodules(root) {
+            Ok(subs) => repos.extend(
+                subs.into_iter().map(|(path, pin)| scope.spawn(move || repo_problems(&root.join(&path), &path, Some(&pin), compare))),
+            ),
+            Err(e) => problems.push(format!("cannot list the submodules: {e:#}")),
+        }
+        for repo in repos {
+            problems.extend(repo.join().unwrap_or_else(|_| vec!["a repository check panicked".into()]));
+        }
+    });
+    problems
+}
+
+/// HEAD is a published release, which is built again as it was.
+pub fn tagged(root: &Path) -> bool {
+    git(root, &["describe", "--exact-match", "--tags", "HEAD"]).is_ok()
+}
+
+/// The record of an earlier try to build this commit, which may keep the packages it had.
+pub fn retry(root: &Path, distros: &[String]) -> Result<Option<(String, String)>> {
+    let head = git(root, &["rev-parse", "HEAD"])?.trim().to_string();
+    let pass = recorded(&pass_dir(root)?, &head, false).filter(|pass| distros.iter().all(|d| pass.packages.contains(d)));
+    pass.map(|pass| Ok((format!("{head}.json"), serde_json::to_string(&pass)?))).transpose()
+}
+
+/// Record that HEAD is the newest, with the newest packages for `distros`: the name of the file
+/// and its text, which the build machine gets too.
+pub fn record_pass(root: &Path, distros: &[String]) -> Result<(String, String)> {
+    let head = git(root, &["rev-parse", "HEAD"])?.trim().to_string();
+    let pass = Pass { commit: head.clone(), checked_at: now(), packages: distros.to_vec(), built: false };
+    record(&pass_dir(root)?, &pass)?;
+    Ok((format!("{head}.json"), serde_json::to_string(&pass)?))
+}
+
+/// The image was built: the next build of this commit asks again. Not for the gate's own builds.
+pub fn image_built(root: &Path) -> Result<()> {
+    if in_gate() {
+        return Ok(());
+    }
+    let dir = pass_dir(root)?;
+    if let Some(mut pass) = recorded(&dir, git(root, &["rev-parse", "HEAD"])?.trim(), true) {
+        pass.built = true;
+        record(&dir, &pass)?;
+    }
+    Ok(())
 }
 
 /// Refuse, listing every problem, unless the recipes pin the current prebuilts, the superproject
 /// and every submodule are committed, and each is at the tip of its remote's default branch,
 /// docs/requested.toml has no open request for a distro to build and its package locks are
 /// current. With a recorded pass of HEAD the remotes are not compared again, nor the packages
-/// of the distros it names.
-pub fn require_current(root: &Path, distros: &[String], without: &[(String, String)]) -> Result<()> {
-    let tagged = git(root, &["describe", "--exact-match", "--tags", "HEAD"]).is_ok();
+/// and recipes of the distros it names. `gate`: the check is of a gate run, not of a new build.
+pub fn require_current(root: &Path, distros: &[String], without: &[(String, String)], gate: bool) -> Result<()> {
+    let tagged = tagged(root);
     let head = git(root, &["rev-parse", "HEAD"])?.trim().to_string();
     // A HEAD at a tag neither reads nor writes records: its remotes were never compared.
     let records = if tagged { None } else { Some(pass_dir(root)?) };
-    let passed = records.as_deref().and_then(|dir| recorded(dir, &head));
+    let passed = records.as_deref().and_then(|dir| recorded(dir, &head, gate));
     let compare = !tagged && passed.is_none();
     let mut problems = Vec::new();
     // The distros whose packages were asked now and found current without a waiver.
@@ -112,7 +185,7 @@ pub fn require_current(root: &Path, distros: &[String], without: &[(String, Stri
             && (passed.is_none() || !current.is_empty())
             && git(root, &["rev-parse", "HEAD"])?.trim() == head
         {
-            let mut pass = passed.unwrap_or_else(|| Pass { commit: head.clone(), checked_at: now(), packages: Vec::new() });
+            let mut pass = passed.unwrap_or_else(|| Pass { commit: head.clone(), checked_at: now(), packages: Vec::new(), built: false });
             pass.packages.append(&mut current);
             if let Err(e) = record(&dir, &pass) {
                 eprintln!("[warn] this pass is not recorded, so the next step compares again: {e:#}");
@@ -127,8 +200,8 @@ pub fn require_current(root: &Path, distros: &[String], without: &[(String, Stri
             problems.len(),
             list.join("\n")
         ),
-        "fix every item above (commit and push, update the submodules, move our prebuilt pins, finish the request; \
-         for newer packages run `cargo xtask base lock DISTRO`, then commit and push), then run the build again",
+        "fix every item above (commit and push, update the submodules, finish the request). Newer packages, programs and \
+         prebuilts of ours are moved by `cargo xtask build PRODUCT DISTRO` itself on the development computer; run it there",
     ))
 }
 
@@ -137,14 +210,15 @@ fn pass_dir(root: &Path) -> Result<PathBuf> {
     Ok(root.join(git(root, &["rev-parse", "--git-common-dir"])?.trim()).join("levitate-newest"))
 }
 
-fn now() -> u64 {
+pub fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-/// The record of a pass of `head` that still holds.
-fn recorded(dir: &Path, head: &str) -> Option<Pass> {
+/// The record of a pass of `head` that still holds, for a gate run or for a build tried again.
+fn recorded(dir: &Path, head: &str, gate: bool) -> Option<Pass> {
     let pass: Pass = serde_json::from_slice(&fs::read(dir.join(format!("{head}.json"))).ok()?).ok()?;
-    (pass.commit == head && now().saturating_sub(pass.checked_at) <= PASS_MAX_AGE_SECS).then_some(pass)
+    let age = if gate { GATE_AGE_SECS } else { BUILD_AGE_SECS };
+    (pass.commit == head && (gate || !pass.built) && now().saturating_sub(pass.checked_at) <= age).then_some(pass)
 }
 
 fn record(dir: &Path, pass: &Pass) -> Result<()> {
@@ -239,7 +313,7 @@ fn remote_tip(dir: &Path, branch: &str) -> Result<String> {
         .ok_or_else(|| anyhow::anyhow!("origin has no {branch}"))
 }
 
-fn git(dir: &Path, args: &[&str]) -> Result<String> {
+pub fn git(dir: &Path, args: &[&str]) -> Result<String> {
     run(Command::new("git").args(args).current_dir(dir), &format!("git {}", args.join(" ")))
 }
 

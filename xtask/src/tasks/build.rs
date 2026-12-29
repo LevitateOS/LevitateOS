@@ -4,57 +4,75 @@ use anyhow::Result;
 use std::path::PathBuf;
 
 use crate::cli::{BuildCmd, Distro, ProductBuild};
+use crate::tasks::renew::Image;
 use distro_builder::cli::Command;
 use distro_contract::profile::Flavour;
 use distro_contract::ProductId;
 
 pub fn run(what: BuildCmd) -> Result<()> {
-    // No image build starts, and nothing is written or elevated, while something of ours or a
-    // locked package is not current.
     let root = crate::util::repo::repo_root()?;
-    match &what {
-        BuildCmd::Product(build) => {
-            let distros: Vec<String> = build.distros.distros()?.iter().map(|d| d.id().to_string()).collect();
-            crate::tasks::fresh::require_current(&root, &distros, &build.without)?;
+    // No image build starts while something in it is not the newest. On the development computer
+    // that is put right first, and the image is built on the build machine.
+    let container_without;
+    let image = match &what {
+        BuildCmd::Product(build) => Some(Image {
+            distros: build.distros.distros()?,
+            without: &build.without,
+            kernel: true,
+            here: build.here,
+            plan: build.plan,
+        }),
+        BuildCmd::Erofs { distro, here, plan, .. } => {
+            Some(Image { distros: vec![distro.clone()], without: &[], kernel: false, here: *here, plan: *plan })
         }
-        BuildCmd::Erofs { distro, .. } => {
-            crate::tasks::fresh::require_current(&root, &[distro.id().to_string()], &[])?;
+        BuildCmd::Container { distro, without, here, plan } => {
+            has_container(distro)?;
+            container_without = waivers(without)?;
+            Some(Image { distros: vec![distro.clone()], without: &container_without, kernel: false, here: *here, plan: *plan })
         }
-        BuildCmd::Container { distro, without } => {
-            let pairs: Vec<(String, String)> = without
-                .chunks(2)
-                .map(|pair| match pair {
-                    [id, reason] => Ok((id.clone(), reason.clone())),
-                    _ => Err(crate::util::exit::usage(
-                        "--without needs an id and a reason: --without ID \"REASON\"",
-                    )),
-                })
-                .collect::<Result<Vec<_>>>()?;
-            for (id, reason) in &pairs {
-                if id.trim().is_empty() || reason.trim().is_empty() {
-                    return Err(crate::util::exit::usage(
-                        "--without needs an id and a non-empty reason: --without ID \"REASON\"",
-                    ));
-                }
-            }
-            crate::tasks::fresh::require_current(&root, &[distro.id().to_string()], &pairs)?;
-        }
-        _ => {}
+        _ => None,
+    };
+    let is_image = image.is_some();
+    if let Some(image) = image
+        && !crate::tasks::renew::prepare(&root, &image)?
+    {
+        return Ok(());
     }
     match what {
-        BuildCmd::Product(build) => product_isos(build),
-        BuildCmd::Kernel(args) => crate::tasks::kernels::build(args),
+        BuildCmd::Product(build) => product_isos(build)?,
+        BuildCmd::Kernel(args) => crate::tasks::kernels::build(args)?,
         BuildCmd::RootfsSource { distro, desktop, refresh } => crate::util::distro_builder::run(
-            &crate::util::repo::repo_root()?,
+            &root,
             &Command::PreseedRootfsSource {
                 distro: distro.id().to_string(),
                 flavour: if desktop { Flavour::Desktop } else { Flavour::Base },
                 refresh,
             },
-        ),
-        BuildCmd::Erofs { product, distro } => erofs(product, &distro),
-        BuildCmd::Container { distro, without: _ } => container(&distro),
+        )?,
+        BuildCmd::Erofs { product, distro, .. } => erofs(product, &distro)?,
+        BuildCmd::Container { distro, .. } => container(&distro)?,
     }
+    if is_image { crate::tasks::fresh::image_built(&root) } else { Ok(()) }
+}
+
+/// Whether this computer does the work, and so takes its turn for heavy jobs.
+pub fn runs_here(what: &BuildCmd) -> bool {
+    match what {
+        BuildCmd::Product(build) => crate::tasks::renew::builds_here(build.here, build.plan),
+        BuildCmd::Erofs { here, plan, .. } | BuildCmd::Container { here, plan, .. } => crate::tasks::renew::builds_here(*here, *plan),
+        BuildCmd::Kernel(_) | BuildCmd::RootfsSource { .. } => true,
+    }
+}
+
+/// The `--without ID REASON` pairs of the container build.
+fn waivers(without: &[String]) -> Result<Vec<(String, String)>> {
+    without
+        .chunks(2)
+        .map(|pair| match pair {
+            [id, reason] if !id.trim().is_empty() && !reason.trim().is_empty() => Ok((id.clone(), reason.clone())),
+            _ => Err(crate::util::exit::usage("--without needs an id and a non-empty reason: --without ID \"REASON\"")),
+        })
+        .collect()
 }
 
 /// The ISO of the latest successful build of a product, if any.
@@ -74,6 +92,8 @@ fn product_isos(build: ProductBuild) -> Result<()> {
         allow_kconfig_drift,
         no_sources,
         without: _,
+        here: _,
+        plan: _,
     } = build;
     let distros = &distros.distros()?;
     let root = crate::util::repo::repo_root()?;
@@ -134,15 +154,20 @@ fn erofs(product: ProductId, distro: &Distro) -> Result<()> {
     Ok(())
 }
 
-/// Prepare the `container` product, AcornOCI, from the AcornOS base and pack its OCI image
-/// (no ISO, no EROFS). Refused for any distro but `acorn` before anything builds.
-fn container(distro: &Distro) -> Result<()> {
+/// The container is made of AcornOS only.
+fn has_container(distro: &Distro) -> Result<()> {
     if distro.id() != "acorn" {
         return Err(crate::util::exit::usage(format!(
             "the container image, AcornOCI, is built from acorn; '{}' has none",
             distro.id()
         )));
     }
+    Ok(())
+}
+
+/// Prepare the `container` product, AcornOCI, from the AcornOS base and pack its OCI image
+/// (no ISO, no EROFS).
+fn container(distro: &Distro) -> Result<()> {
     let root = crate::util::repo::repo_root()?;
     let product = ProductId::Container;
     crate::util::distro_builder::run(

@@ -223,13 +223,19 @@ pub enum Cmd {
     ///
     /// Image builds (ISOs, erofs, container) refuse to start while something is not current: a
     /// recipe pinning an old prebuilt, uncommitted changes, a superproject or submodule that
-    /// is not the tip of its remote, a locked RPM or apk package with a newer build, or an open
-    /// request in docs/requested.toml. The refusal lists every problem; a HEAD at a tag skips
-    /// the "is the tip" and package comparisons. A newer pinned program or kernel stops
-    /// nothing.
-    /// Whether a commit is the tip of its remotes is asked once and holds for 3 days, so a push
-    /// does not stop a build under way and goes into the next release; the tree, our prebuilt
-    /// pins and open requests are checked every time.
+    /// is not the tip of its remote, a locked RPM or apk package with a newer build, a recipe of
+    /// the system that pins an older program than its maker's newest, or an open request in
+    /// docs/requested.toml. A newer kernel stops nothing.
+    ///
+    /// On the development computer the command makes things current by itself: new package locks,
+    /// the recipes' packages and programs, and our own prebuilts (compiled on the build machine,
+    /// published from here), committed and pushed. Then it builds the image on the build machine
+    /// (.artifacts/infra-build) and waits for it. What cannot be made current stops the build and
+    /// is named. `--plan` only says what it would do, `--here` builds on this computer.
+    ///
+    /// What is newest is asked at the start of every new image build. A failed build of the same
+    /// commit keeps its packages for 12 hours, a gate run for 3 days. A HEAD at a tag is built as
+    /// it was.
     Build {
         #[command(subcommand)]
         what: BuildCmd,
@@ -485,15 +491,23 @@ pub enum BuildCmd {
         product: ProductId,
         #[arg(value_parser = DistroParser)]
         distro: Distro,
+        #[arg(long, help = HERE_HELP)]
+        here: bool,
+        #[arg(long, help = PLAN_HELP)]
+        plan: bool,
     },
     /// Build AcornOCI, the container system, from the AcornOS base (distro: acorn): an OCI image
     /// archive, acornoci.oci.tar, with no A/B and no boot.
     Container {
         #[arg(value_parser = DistroParser)]
         distro: Distro,
-        /// Items waived on the owner's own word: `--without request:ID REASON` or `lock:NAME`.
+        /// Items waived on the owner's own word: `--without request:ID REASON`, `lock:NAME` or `pin:NAME`.
         #[arg(long, num_args = 2, value_names = ["ID", "REASON"], action = clap::ArgAction::Append)]
         without: Vec<String>,
+        #[arg(long, help = HERE_HELP)]
+        here: bool,
+        #[arg(long, help = PLAN_HELP)]
+        plan: bool,
     },
 }
 
@@ -520,10 +534,17 @@ pub struct ProductBuild {
     /// `--no-sources`: skip collecting the sources into the source store; the
     /// build's `sources.json` says skipped, and such an image cannot be published.
     pub no_sources: bool,
-    /// Items waived on the owner's own word: `--without request:ID REASON` or `lock:NAME`;
+    /// Items waived on the owner's own word: `--without request:ID REASON`, `lock:NAME` or `pin:NAME`;
     /// the reason is printed in the release notes.
     pub without: Vec<(String, String)>,
+    /// `--here`: build on this computer, not on the build machine.
+    pub here: bool,
+    /// `--plan`: say what would be done and do nothing.
+    pub plan: bool,
 }
+
+const HERE_HELP: &str = "Build on this computer instead of the build machine";
+const PLAN_HELP: &str = "Say what would be made current and where the image would be built; reads only";
 
 /// `--without ID REASON`: the one way past an open request or a newer package, only on the
 /// owner's word.
@@ -533,7 +554,7 @@ fn without_arg() -> Arg {
         .num_args(2)
         .value_names(["ID", "REASON"])
         .action(clap::ArgAction::Append)
-        .help("Waive one open request or newer package on the owner's own word: --without request:ID \"REASON\" or lock:NAME (printed in release notes)")
+        .help("Waive one open request, newer package or newer program on the owner's own word: --without request:ID \"REASON\", lock:NAME or pin:NAME (printed in release notes)")
 }
 
 /// The `--no-sources` flag of every product build.
@@ -629,6 +650,8 @@ impl FromArgMatches for ProductBuild {
             allow_kconfig_drift: sub.get_flag("allow_kconfig_drift"),
             no_sources: sub.get_flag("no_sources"),
             without,
+            here: sub.get_flag("here"),
+            plan: sub.get_flag("plan"),
         })
     }
 
@@ -650,6 +673,8 @@ impl Subcommand for ProductBuild {
                     .arg(allow_kconfig_drift_arg())
                     .arg(no_sources_arg())
                     .arg(without_arg())
+                    .arg(Arg::new("here").long("here").action(clap::ArgAction::SetTrue).help(HERE_HELP))
+                    .arg(Arg::new("plan").long("plan").action(clap::ArgAction::SetTrue).help(PLAN_HELP))
                     .about(product_about(product))
                     .long_about(None),
             )

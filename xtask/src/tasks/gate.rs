@@ -1259,7 +1259,7 @@ fn gate_run(args: &[String]) -> Result<()> {
     // refused at each product instead.
     let building: Vec<String> = distros.iter().filter(|d| !level.products_for(d).is_empty()).cloned().collect();
     if !building.is_empty() && !dirty {
-        let result = crate::tasks::fresh::require_current(&root, &building, &run.without);
+        let result = crate::tasks::fresh::require_current(&root, &building, &run.without, true);
         let failed = result.as_ref().err().map(|e| format!("{e:#}"));
         step_entry(&mut report, "nothing of our own out of date", result, None)?;
         if let Some(message) = failed {
@@ -1371,6 +1371,7 @@ fn gate_run(args: &[String]) -> Result<()> {
                             &root,
                             std::slice::from_ref(distro),
                             &run.without,
+                            true,
                         )
                         .map_err(|e| format!("{e:#}"))
                     });
@@ -1943,7 +1944,7 @@ fn build_product(root: &Path, distro: &str, product: ProductId, log: &Path, with
     }
     let before = clean_commit(root);
     let built = xtask_without_e2e_env(root).and_then(|mut command| {
-        command.args(&args);
+        command.args(&args).env(crate::tasks::fresh::GATE_BUILD_ENV, "1");
         logged(command, log)
     });
     if let Err(e) = built {

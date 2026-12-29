@@ -288,32 +288,50 @@ pub const PREBUILT_PINS: &[PrebuiltPin] = &[
         distro_builder::prebuilt::Family::Tools,
         &[("recfirewall", "tools-recfirewall.tar.gz")],
     ),
+    (
+        "web-console pins the current recweb prebuilt key",
+        "recipes/web-console.rhai",
+        distro_builder::prebuilt::Family::Tools,
+        &[("recweb", "tools-recweb.tar.gz")],
+    ),
 ];
+
+/// One archive of ours that a recipe pins at an older key than the tree has now.
+pub struct StalePart {
+    pub recipe: &'static str,
+    pub family: distro_builder::prebuilt::Family,
+    /// The distro, or the tool.
+    pub part: &'static str,
+    pub asset: &'static str,
+    pub pinned: String,
+    pub key: distro_builder::prebuilt::Key,
+}
 
 /// `recipe` (a file under the repo root) must pin, per distro (or tool), the prebuilt release of
 /// `family` that the current tree keys to. The pin in each SOURCES url is
-/// `<family>-<key16>`, written before the distro's `asset` name.
-pub fn prebuilt_pins(
+/// `<family>-<key16>`, written before the distro's `asset` name. The ones that pin another.
+pub fn stale_parts(
     root: &Path,
-    recipe: &str,
+    recipe: &'static str,
     family: distro_builder::prebuilt::Family,
-    assets: &[(&str, &str)],
-) -> Result<()> {
+    assets: &'static [(&'static str, &'static str)],
+) -> Result<Vec<StalePart>> {
     let text = std::fs::read_to_string(root.join(recipe)).with_context(|| format!("reading {recipe}"))?;
     let name = family.name();
     let prefix = format!("{name}-");
     // Computing a key vendors a crate source closure, which is slow: one thread per distro.
-    let currents: Vec<Result<String>> = std::thread::scope(|scope| {
+    let currents: Vec<Result<distro_builder::prebuilt::Key>> = std::thread::scope(|scope| {
         let keys: Vec<_> = assets
             .iter()
-            .map(|(distro, _)| scope.spawn(|| distro_builder::prebuilt::key_for(root, family, distro, None).map(|k| k.short().to_string())))
+            .map(|(distro, _)| scope.spawn(|| distro_builder::prebuilt::key_for(root, family, distro, None)))
             .collect();
         keys.into_iter().map(|key| key.join().unwrap_or_else(|_| Err(anyhow!("computing the key panicked")))).collect()
     });
     let mut stale = Vec::new();
     for ((distro, asset), current) in assets.iter().zip(currents) {
+        // As the end of an address: a comment can name the asset too.
         let at = text
-            .find(asset)
+            .find(&format!("/{asset}\""))
             .with_context(|| format!("{recipe} has no {asset} source"))?;
         let before = &text[..at];
         let key_at = before
@@ -324,13 +342,27 @@ pub fn prebuilt_pins(
             .get(key_at..key_at + 16)
             .with_context(|| format!("{recipe}'s {asset} source names no 16-digit key"))?;
         let current = current?;
-        if pinned != current {
-            stale.push(format!("{distro}: pinned {pinned}, current {current}"));
+        if pinned != current.short() {
+            stale.push(StalePart { recipe, family, part: distro, asset, pinned: pinned.to_string(), key: current });
         }
     }
+    Ok(stale)
+}
+
+/// Refuse a recipe with a [`StalePart`].
+pub fn prebuilt_pins(
+    root: &Path,
+    recipe: &'static str,
+    family: distro_builder::prebuilt::Family,
+    assets: &'static [(&'static str, &'static str)],
+) -> Result<()> {
+    let stale = stale_parts(root, recipe, family, assets)?;
     if stale.is_empty() {
         return Ok(());
     }
+    let name = family.name();
+    let stale: Vec<String> =
+        stale.iter().map(|part| format!("{}: pinned {}, current {}", part.part, part.pinned, part.key.short())).collect();
     let publish: Vec<String> = assets
         .iter()
         .map(|(part, _)| format!("`cargo xtask prebuilt publish {name} {part}`"))

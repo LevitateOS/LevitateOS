@@ -88,7 +88,8 @@ pub fn run(cli: crate::cli::Cli) -> Result<()> {
 /// by hand may stay open for hours.
 fn is_heavy(cmd: &Cmd) -> bool {
     match cmd {
-        Cmd::Build { .. } | Cmd::Kernel { what: KernelCmd::Publish(_) } | Cmd::Test(_) => true,
+        Cmd::Build { what } => crate::tasks::build::runs_here(what),
+        Cmd::Kernel { what: KernelCmd::Publish(_) } | Cmd::Test(_) => true,
         Cmd::Prebuilt { what } => !matches!(what, PrebuiltCmd::Key(_) | PrebuiltCmd::List),
         _ => false,
     }
