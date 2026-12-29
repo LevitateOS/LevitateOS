@@ -1,6 +1,6 @@
 # The system log for agents: journald through recmcp
 
-Status: **design, 2026-12-29. Nothing is built.** The owner's wish: journald, "but then for something that is purely for agents
+Status: **built, 2026-12-29 (recmcp 0.10.0, `distro/builder` `persistent_journal` rate limit).** Local checks and read-only MCP checks on systemd 257 passed; the mutating LevitateOS 1.3 VM tests on `infra` are pending because `levitate-vm` was held by the `recsecret` overlay. AcornOS OpenRC runtime, EmberOS runtime, BLOODLOSS `mcp`, and the next image build have not run yet. The owner's wish: journald, "but then for something that is purely for agents
 to read and manage", as capabilities of recmcp and not as a new program. journald itself stays: systemd and every service
 write to it. This is about what an agent gets to see of it and may do with it.
 
