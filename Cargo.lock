@@ -2971,6 +2971,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "recipe-signed"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "libc",
+ "ring",
+ "serde",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
 name = "reciso"
 version = "0.3.0"
 dependencies = [
@@ -3086,22 +3099,20 @@ dependencies = [
 
 [[package]]
 name = "recupdate"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
- "base64 0.22.1",
  "clap",
  "libc",
  "recboot",
  "recinit",
+ "recipe-signed",
  "recpart",
- "ring",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "tar",
  "target-root",
- "ureq",
  "zstd 0.13.4",
 ]
 

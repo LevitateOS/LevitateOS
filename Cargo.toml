@@ -8,6 +8,7 @@ members = [
     "xtask",
     "xtask/queue",
     "tools/recipe",
+    "tools/recipe/signed",
     "tools/recinit",
     "tools/recstrap",
     "tools/recstrap/target-root",

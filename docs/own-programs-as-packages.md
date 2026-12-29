@@ -1,6 +1,6 @@
 # Our own programs as Recipe packages
 
-Status: **design, 2026-12-29. The owner said yes to all five suggestions of section 12 the same day. Nothing is built or tested.** It rests on reading today's code and that of the published 1.3.
+Status: **design, 2026-12-29. The owner said yes to all five suggestions of section 12 the same day. Later that day: nothing more is published for 1.3, so both steps ship with 1.4.** What is written is in the plan, `own-programs-as-packages-plan.md`. It rests on reading today's code and that of the published 1.3.
 "1.4" below means the first system release made this way.
 
 ## 1. In short
@@ -21,7 +21,7 @@ It comes in two steps:
 
 | Step | Brings | Reaches computers as |
 | --- | --- | --- |
-| 1 | Point 1: the overlap between Recipe and recupdate is gone | updates of Recipe and recupdate, on 1.3. No image, no system release |
+| 1 | Point 1: the overlap between Recipe and recupdate is gone | with system release 1.4, like step 2 |
 | 2 | Points 2 to 5 | system release 1.4. The reason it needs one: it replaces parts of the system |
 
 Step 2 does not need step 1 on the computer. A plain 1.3 crosses safely. Two points of the direction are changed:
@@ -110,15 +110,13 @@ leaves the new list beside the old record, the root is read as before until the 
 
 ## 5. Where program updates come from
 
-### Step 1, on 1.3
+### Step 1
 
-Recipe takes over what recupdate does for programs. It reads the same signed channel file, by the same rules, and keeps the
-result in the same folder and form. The last is needed: the other root may have an older Recipe or recab, and those know an
-updated program by that folder. The publisher changes nothing.
+recupdate no longer deals with programs at all: it finds, checks and installs system releases. Its reader of program updates
+is not moved to Recipe, because step 2 replaces it and both ship together.
 
 The code that checks signatures, keys and withdrawn keys becomes one small library that both programs use, as recab and
-recupdate already share recboot's code. The keys and the memory of withdrawn keys exist once, in their present place. New
-recupdate needs new Recipe, so `UPDATE-NEEDS` brings both in one change.
+recupdate already share recboot's code. The keys and the memory of withdrawn keys exist once, in their present place.
 
 ### Step 2, with 1.4
 
@@ -299,7 +297,7 @@ EmberOS goes the same way.
 
 ## 9. What you and your agent see
 
-Which command does what. The first two rows are there from step 1.
+Which command does what. 
 
 | You want to | Command |
 | --- | --- |
@@ -330,8 +328,8 @@ No new settings, no automatic installs, no new question.
 
 | Where | Goes | Stays or moves |
 | --- | --- | --- |
-| recupdate, step 1 | `app_updates.rs` (704 lines) with its names, groups and titles, the command, its part of check and notice | moves to Recipe; signatures and keys move to the shared library |
-| Recipe, step 2 | the names and files of `TOOLS` and `APP_UPDATE_NAMES`, `take_tool`, `return_tools`, the special cases for "still in the base" (about ten places), the reader and folder taken over in step 1 | new: the signature on an index, the one rule of section 4, the try-out |
+| recupdate, step 1 | `app_updates.rs` (704 lines) with its names, groups and titles, the command, its part of check and notice | the names go for good, and Recipe reads the signed index of section 5 instead; signatures and keys move to the shared library |
+| Recipe, step 2 | the names and files of `TOOLS` and `APP_UPDATE_NAMES`, `take_tool`, `return_tools`, the special cases for "still in the base" (about ten places), the reader of recupdate's old folder | new: the signature on an index, the one rule of section 4, the try-out |
 | Publisher, step 2 | its `TOOLS` list with paths, the recipe writer per tool, the split in `apps` and `more` | one way for all programs. Refusals for `/etc` and new services compare the two packages, as for groups today |
 | Builder, step 2 | the system half of `LIVE_TOOLS`, `base_apps`, the per-program branches in `install-tools.rhai`, recguest's files in the base recipe | each program's archive carries its service files, as recweb's does today |
 | Installer and AcornOCI, step 2 | copying the menu entry and icon per mode; our names in AcornOCI's removal list | the installer installs the app's package; AcornOCI leaves out packages |
@@ -343,7 +341,7 @@ be made later. Nothing is built or tested for it. Its own channel file stays as 
 
 No image is built for this alone. All checks run on an installed system.
 
-1. **Step 1**, on an installed 1.3, before it is published: `recipe refresh` finds a program update and Recipe installs it.
+1. **Step 1**, on a computer that crossed to 1.4: `recipe refresh` finds a program update and Recipe installs it.
    With test keys: a withdrawn key is refused, and a list past its date still works with a warning.
 2. **Crossing, A/B:** a 1.3 takes 1.4, restarts and lists seven packages. An update is answered with `recab copy`; after
    that copy it installs one program and the Recab app. A folder of recipes with a `recab` 99 changes nothing.
@@ -353,12 +351,13 @@ No image is built for this alone. All checks run on an installed system.
 5. **A broken Recipe**, signed with a test key: refused before anything is written.
 6. **A fresh A/B install of 1.4** lists the seven packages and the Recab app, and not the Updater.
 
-2, 3 and 6 need the 1.4 release files, so they run on the release that is built anyway, before it is published. 1, 4 and 5 can
-run earlier, on an existing test system. Until then all of it is untested.
+2, 3 and 6 need the 1.4 release files, so they run on the release that is built anyway, before it is published. 1, 4 and 5
+follow on the same machine. Until then all of it is untested.
 
 ## 12. To decide
 
-**Decided by the owner, 2026-12-29: yes to all five suggestions.**
+**Decided by the owner, 2026-12-29: yes to all five suggestions.** And later that day: nothing more is published for 1.3. So step 1 comes with 1.4 too, and
+the prices below that speak of updates for 1.3 in between no longer count.
 
 **1. Step 1 now, and step 2 in 1.4?**
 Recommended: **yes to both**. Step 1 takes away the overlap without waiting for an image. 1.4 is being made anyway.
