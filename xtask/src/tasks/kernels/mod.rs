@@ -60,6 +60,15 @@ pub fn build(args: KernelArgs) -> Result<()> {
             );
             continue;
         }
+        // Recipe's helper for Ginux is root's, so the install runs as root like an image build.
+        if unsafe { libc::geteuid() } != 0 {
+            let mut again = vec!["build", "kernel", distro.id()];
+            again.extend(args.prebuilt.then_some("--prebuilt"));
+            again.extend(args.rebuild.then_some("--rebuild"));
+            let again: Vec<&std::ffi::OsStr> = again.into_iter().map(AsRef::as_ref).collect();
+            crate::util::distro_builder::run_self(&root, &again)?;
+            continue;
+        }
         let release = kernel::install(&variant, &source, args.rebuild)
             .with_context(|| format!("installing the {} kernel", distro.id()))?;
         eprintln!("[ok] {}: {release}", distro.id());
