@@ -493,8 +493,8 @@ pub fn bump_version(root: &Path, name: &str) -> Result<()> {
 }
 
 /// Build the recipe as it is now, in a folder of its own, without the recipes it depends on: what
-/// it downloads, unpacks and places. Nothing is installed. One without a glibc build can only be
-/// read here.
+/// it downloads, unpacks and places. Nothing is installed. One without a glibc build, and the
+/// desktop runtime, which is built inside Ginux, are only read, and that is said.
 pub fn try_build(root: &Path, name: &str) -> Result<()> {
     let bin = crate::util::repo::cargo_bin(root, "levitate-recipe", "recipe")?;
     let dir = tempfile::tempdir()?;
@@ -502,7 +502,7 @@ pub fn try_build(root: &Path, name: &str) -> Result<()> {
     let about = Regex::new(r"(?m)^    libc: \[([^\]]*)\]").unwrap();
     let copies = dir.path().join("recipes");
     fs::create_dir(&copies)?;
-    let mut glibc = true;
+    let mut here = name != RUNTIME;
     for entry in fs::read_dir(root.join("recipes"))? {
         let path = entry?.path();
         let (Some(file), Some(kind)) = (path.file_name(), path.extension().and_then(|e| e.to_str())) else { continue };
@@ -510,7 +510,7 @@ pub fn try_build(root: &Path, name: &str) -> Result<()> {
             "rhai" => {
                 let text = fs::read_to_string(&path)?;
                 if file.to_str() == Some(&format!("{name}.rhai")) {
-                    glibc = about.captures(&text).is_none_or(|c| c[1].contains("\"glibc\""));
+                    here &= about.captures(&text).is_none_or(|c| c[1].contains("\"glibc\""));
                 }
                 fs::write(copies.join(file), deps.replace(&text, "let deps = []").as_bytes())?;
             }
@@ -520,11 +520,15 @@ pub fn try_build(root: &Path, name: &str) -> Result<()> {
             _ => {}
         }
     }
-    eprintln!("[step] Try recipes/{name}.rhai");
+    if here {
+        eprintln!("[step] Try recipes/{name}.rhai");
+    } else {
+        eprintln!("[warn] recipes/{name}.rhai cannot be built here: its new pins are checked, the recipe is only read");
+    }
     let mut command = Command::new("timeout");
     command.args(["-k", "5", "1800"]).arg(bin).arg("--recipes-path").arg(&copies);
     command.arg("--state-dir").arg(dir.path().join("state")).arg("--package-root").arg(dir.path().join("programs"));
-    command.arg(if glibc { "build" } else { "info" }).arg(copies.join(format!("{name}.rhai")));
+    command.arg(if here { "build" } else { "info" }).arg(copies.join(format!("{name}.rhai")));
     let out = command.output().context("running recipe")?;
     ensure!(
         out.status.success(),

@@ -52,13 +52,14 @@ struct Pass {
 }
 
 /// What a person has to put right before anything is renewed or built: open requests, uncommitted
-/// work, and a repository that is not at the tip of its remote.
+/// work, and a repository that is not at the tip of its remote (not for a build tried again, which
+/// a push since does not stop).
 pub fn person_problems(root: &Path, distros: &[String], without: &[(String, String)]) -> Vec<String> {
     let mut problems = Vec::new();
     for distro in distros {
         problems.extend(crate::tasks::latest::build_blockers(root, distro, without).into_iter().map(|p| format!("[{}] {}", p.id, p.text)));
     }
-    let compare = !tagged(root);
+    let compare = !tagged(root) && !retry(root, distros).is_ok_and(|kept| kept.is_some());
     std::thread::scope(|scope| {
         let mut repos = vec![scope.spawn(move || repo_problems(root, "the superproject", None, compare))];
         match submodules(root) {

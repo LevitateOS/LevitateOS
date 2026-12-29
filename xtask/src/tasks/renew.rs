@@ -363,8 +363,13 @@ fn push_all(root: &Path, ids: &[String]) -> Result<()> {
 
 fn push(dir: &Path, name: &str) -> Result<()> {
     let head = git(dir, &["rev-parse", "HEAD"])?.trim().to_string();
+    let answer = git(dir, &["ls-remote", "--symref", "origin", "HEAD"])?;
+    let branch = answer
+        .lines()
+        .find_map(|line| line.strip_prefix("ref: ")?.split_whitespace().next())
+        .with_context(|| format!("{name}: origin names no default branch"))?;
     let out = Command::new("git")
-        .args(["push", "--quiet", "origin", "HEAD:refs/heads/master"])
+        .args(["push", "--quiet", "origin", &format!("HEAD:{branch}")])
         .current_dir(dir)
         .env("GIT_TERMINAL_PROMPT", "0")
         .output()?;
@@ -379,7 +384,7 @@ fn push(dir: &Path, name: &str) -> Result<()> {
     };
     Err(exit::missing(
         format!("{name}: {why}, so the image build stops. The new pins are in its commit {}, not pushed:\n{}", &head[..12], said.trim()),
-        format!("in {}: `git pull --rebase origin master`, look at the result, push it, then run the build again", dir.display()),
+        format!("in {}: `git pull --rebase origin HEAD`, look at the result, push it (of a submodule also its pointer in the superproject), then run the build again", dir.display()),
     ))
 }
 

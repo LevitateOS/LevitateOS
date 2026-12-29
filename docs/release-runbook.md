@@ -106,6 +106,9 @@ Time: minutes.
 
 ## 3. Relock
 
+The image build of section 6 does this section by itself. Run it by hand after a base move, or
+to see what changes before the build (`cargo xtask build release <distro> --plan` only reads).
+
 ```sh
 cargo xtask base lock <distro>      # base, desktop and apps-build locks
 cargo xtask base groups <distro>    # the release groups' pins
@@ -130,11 +133,17 @@ Computers with the last release read the public recipes too, through
 `recipes/index.json`, and their base is the old one. `base groups` takes a
 package out of its group when the new base has it, and moves it when another
 group needs it. On the last release it is then missing: on 1.3 this stopped gpg,
-KDE Wallet, FFmpeg and firewalld (2026-12-28). So compare before `index.json` is
-pushed: every package that left a group and is not in the last release's base
-must stay in that group's pins, or `index.json` stays at the commit it names
-until the new release is out. For 1.3 these are `libgcrypt` and `libgpg-error`
-(desktop-libs), `hwinfo-libs`, `libx86emu` and `ntfs-3g-libs` (filesystems).
+KDE Wallet, FFmpeg and firewalld (2026-12-28). So `index.json` stays at the
+commit it names until the new release is out (section 10): recipes are fetched
+at that commit, so nothing pushed after it reaches those computers, and the
+image build takes the recipes of its own commit. The build never writes
+`index.json`; do not run `recipe index` in between either.
+
+A recipe has to change for the last release meanwhile? Then compare first:
+every package that left a group since the commit `index.json` names, and is not
+in the last release's base, must be in that group's pins before `recipe index`
+is run. For 1.3 these are `libgcrypt` and `libgpg-error` (desktop-libs),
+`hwinfo-libs`, `libx86emu` and `ntfs-3g-libs` (filesystems).
 
 Time: *not measured*.
 
@@ -157,8 +166,11 @@ needs `--from config`, which builds it again.
 
 ## 5. Prebuilts linked against the base **(base move)**
 
-A base move changes the libraries the prebuilts link against. Rebuild and
-publish every prebuilt of the distro that links base libraries:
+A base move changes the libraries the prebuilts link against. The ones a recipe
+pins (`rec-apps`, `login-screen`, `xlibre`, `firewall`, `web-console`) are
+compiled, published and pinned by the image build of section 6. The others are
+compiled by the build when their published key is not the current one. To do one
+by hand:
 
 ```sh
 cargo xtask prebuilt list        # one `<family> <name> [--distro <id>]` per line
@@ -185,8 +197,22 @@ measured*; the XLibre display server alone compiles in about 20 minutes.
 cargo xtask build release <distro>
 ```
 
-Commit and push first: the release records the superproject commit, and
-`release publish` refuses a dirty or unpushed tree without its overrides.
+Commit and push first: the build refuses otherwise. On the development computer it
+then makes everything the newest, and builds on the build machine (`--plan` shows it
+all and changes nothing):
+
+1. It asks for newer packages, newer programs in every recipe of the system, and our
+   prebuilts whose key changed. What it cannot find out or move is named, and stops it.
+2. It writes the locks and the recipes' pins, tries each recipe whose program moved, and commits
+   and pushes them (`distro/builder`, `recipes`, then their pointers). When somebody else pushed
+   meanwhile it stops and says where the commit is.
+3. Prebuilts of ours are compiled on the build machine (job `prebuilts`), fetched, published
+   from here and pinned.
+4. The build machine takes that commit and builds, as job `build-release-<distro>`, which goes on
+   when the connection ends. The end of the output names the result and the command that gets it.
+
+`--here` builds on this computer. After a failure the same command tries the same commit
+again with the same packages for 12 hours. The machine needs the distro's kernel.
 Make no commit in this checkout while it builds (the system part discards a
 build whose sources changed under it); use a worktree.
 
@@ -408,6 +434,10 @@ download page, notes page and `releases.json` show the new serial, its
 
 ## 10. Afterwards
 
+- Give the new recipes to installed systems: in `recipes/`, `recipe index`, commit and push
+  `index.json`, then the superproject pointer. Until then they read the recipes of the commit
+  before this release (section 3). Computers that have not updated yet read the new ones from then
+  on, so first compare as section 3 says.
 - Right after publishing, before the website deploy is announced: `cargo xtask gate run
   --level published <distro>`, which runs `cold-fetch` in both modes. It installs the
   published ISO with every package part fetched from the public servers, the keys the medium

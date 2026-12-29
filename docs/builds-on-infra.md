@@ -63,11 +63,12 @@ that is wrong; repaired, everything here is up to ten times faster.
 2. **Copy the store and the caches** (about 80 GB: `store`, `cache`, `kernel`, `ginux-env`, `rpm-cache`), so that the first build does not
    start from nothing. About two hours at today's speed, in the background, before anything is deleted here. AcornOS's
    downloads stay out: it is on hold.
-3. **One small command** in `cargo xtask`, so that builds here refuse and name the build machine. The override stays. It is
-   what keeps other sessions from building here by habit.
-   The same command makes the packages current first (**hard rule, the owner, 2026-12-29**): it asks for the newest RPM or apk
-   packages, writes and pushes the new locks, builds on the build machine the programs of ours that changed with them, publishes and
-   pins those, and only then starts the image build there. What cannot be made current stops the build.
+3. **One command**, written on 2026-12-29: `cargo xtask build` on the development computer builds the image on the build
+   machine, `--here` on this one (docs/release-runbook.md, section 6). It makes everything the newest first (**hard rule, the
+   owner, 2026-12-29**): packages, every recipe of the system, our own programs. The programs that changed are built on the
+   build machine and published from here. What cannot be made the newest stops the build. The program knows the build machine by
+   its host name, `levitate-build`, which `setup/user-data` gives it. There, nothing is moved and what is old refuses.
+   `cargo xtask build kernel` and `prebuilt build` still build where they are started.
 4. **Try it on the smallest real thing:** one prebuilt that is needed anyway. The key it gets must be the key that this
    computer computes. This shows that path, tools and cache fit.
 5. **Texts:** `AGENTS.md`, `docs/release-runbook.md`.
