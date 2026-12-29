@@ -3295,7 +3295,7 @@ fn record_hardware(args: &[String], relock: bool) -> Result<()> {
     let distro = distro_contract::distro_ids(&root)
         .into_iter()
         .find(|d| distro_contract::load(&root, d).is_ok_and(|v| v.contract.identity.os_id == *os))
-        .with_context(|| format!("'{os}' is no distro's os id (levitateos, acornos, emberos)"))?;
+        .with_context(|| format!("'{os}' is no distro's os id (levitateos, acornos, emberos, bloodloss)"))?;
     let machines = required_machines(&root, &distro)?;
     ensure!(
         machines.iter().any(|m| m.id == *machine),

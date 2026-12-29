@@ -219,7 +219,7 @@ pub fn declared_packages(text: &str) -> Result<Option<PackageSeeds>> {
         None
     };
     let mut by_os = BTreeMap::new();
-    for os in ["levitateos", "acornos", "emberos"] {
+    for os in ["levitateos", "acornos", "emberos", "bloodloss"] {
         // An empty override (`emberos: []`) is an override too: that system takes
         // no seeds from this group, rather than falling back to the C library's.
         if let Some(list) = field(os) {
@@ -306,7 +306,7 @@ pub fn lock(distro: &Distro, check: bool) -> Result<()> {
 /// moving `pub/rocky/10/` path changes on every minor release and drops the
 /// builds a lock pins (10.3 did); the vault keeps a minor release for good.
 /// When the compiler image moves to a new minor release, this moves with it.
-const ROCKY: &str = "https://dl.rockylinux.org/vault/rocky/10.2";
+pub(super) const ROCKY: &str = "https://dl.rockylinux.org/vault/rocky/10.2";
 
 /// The packages `linux-deps.rhai` installs for a kernel build (its list
 /// before it read the lock this writes).
@@ -872,7 +872,8 @@ pub(super) fn sha256_file(path: &Path) -> Result<String> {
 /// sourcerpm.
 pub(super) fn pinned_url(repo: &str, href: &str, sourcerpm: &str, arch: &str) -> String {
     let mirror_url = format!("{repo}{href}");
-    if !repo.contains("/updates/") {
+    // Another repository with an updates folder (RPM Fusion) is not built in koji.
+    if !repo.starts_with(MIRROR) || !repo.contains("/updates/") {
         return mirror_url;
     }
     let Some(stem) = sourcerpm.strip_suffix(".src.rpm") else { return mirror_url };

@@ -38,6 +38,14 @@ pub fn build(args: KernelArgs) -> Result<()> {
     };
     for distro in args.distros.distros()? {
         let variant = distro_contract::load(&root, distro.id())?;
+        if let Some(from) = &variant.contract.kernel_from {
+            eprintln!(
+                "[skip] {} uses {}'s kernel unchanged (kernel_from = \"{from}\")",
+                distro.id(),
+                from
+            );
+            continue;
+        }
         eprintln!(
             "[info] {} kernel: {}",
             distro.id(),

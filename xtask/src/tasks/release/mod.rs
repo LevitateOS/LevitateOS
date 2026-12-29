@@ -16,7 +16,7 @@
 //! `publish`), `sources-check` HEAD-checks a published release's source list, `withdraw` deletes
 //! an old release's ISO and boot part once the channel names a newer one.
 
-mod app_update;
+pub mod app_update;
 mod group_update;
 mod keys;
 mod publish;
@@ -67,7 +67,7 @@ const CHANNEL_LIFETIME_DAYS: i64 = 45;
 const STATUS_MIN_DAYS: i64 = 10;
 /// `--signatures` refuses a `--prepare` folder whose `issued` is older than this.
 const PREPARED_MAX_AGE_DAYS: i64 = 7;
-const OSES: [&str; 3] = ["levitateos", "acornos", "emberos"];
+const OSES: [&str; 4] = ["levitateos", "acornos", "emberos", "bloodloss"];
 
 pub const USAGE: &str = "usage:
   cargo xtask release publish DISTRO [--dir DIR] [--allow-missing-hardware REASON] [SIGNING] [--token FILE] [--dry-run]
@@ -437,8 +437,8 @@ fn site(args: &[String]) -> Result<()> {
     .with_context(|| format!("{} is not JSON", path.display()))?;
     let os = manifest["os"].as_str().context("release.json has no os")?;
     ensure!(
-        matches!(os, "levitateos" | "acornos" | "emberos"),
-        "release.json names the system {os:?}; the website lists levitateos, acornos and emberos"
+        matches!(os, "levitateos" | "acornos" | "emberos" | "bloodloss"),
+        "release.json names the system {os:?}; the systems are levitateos, acornos, emberos and bloodloss"
     );
     let variant = distro_contract::load(&root, distro)?;
     ensure!(
@@ -567,7 +567,7 @@ fn site(args: &[String]) -> Result<()> {
         Err(error) => return Err(error).with_context(|| format!("reading {}", data.display())),
     };
     let object = all.as_object_mut().with_context(|| format!("{} is not a JSON object", data.display()))?;
-    for key in ["levitateos", "acornos", "emberos"] {
+    for key in ["levitateos", "acornos", "emberos", "bloodloss"] {
         object.entry(key).or_insert(Value::Null);
     }
     object.insert(os.to_owned(), entry);

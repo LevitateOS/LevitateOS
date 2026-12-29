@@ -1,0 +1,205 @@
+# BLOODLOSS variant contract. Its shape is `distro_contract::ConformanceContract`;
+# `distro_contract::load` reads and validates it. Paths are relative to the repo
+# root unless a comment says otherwise.
+schema_version = 13
+
+# Reuse LevitateOS's finished kernel unchanged: no second pin, no second kconfig,
+# no second kernel build.
+kernel_from = "levitate"
+
+# Ship the Blood ports (`blood/`, `Family::Blood`) for tools that have an
+# unpromoted Blood implementation. Promoted tools (`Backend::Blood`) come from
+# `Family::Tools`.
+blood_tools = true
+
+[identity]
+os_name = "BLOODLOSS"
+os_id = "bloodloss"
+os_version = "0.1"
+release_serial = 1
+release_notes = "https://levitateos.org/releases/bloodloss/0.1"
+home_url = "https://levitateos.org"
+bug_report_url = "https://github.com/LevitateOS/bloodloss/issues"
+support_url = "https://levitateos.org/docs/troubleshooting/"
+# Matches LevitateOS's Fedora 45 support window.
+support_end = "2027-07-01"
+
+[profile]
+packages = "rpm"
+init = "systemd"
+libc = "glibc"
+privilege = "sudo"
+desktop = "plasma"
+kernel_line = "latest"
+appearance = "dark"
+
+# Black, bone, and one red line that beats ("Atlas with a pulse").
+# Dark values match `blood/desktop/color-schemes/Blood.colors` and
+# `blood/web/bloodloss/bloodloss.css`.
+[look.light]
+surface = "#F1EEEA"
+surface_raised = "#FAF8F5"
+surface_sunken = "#E3DDD6"
+text = "#0A0909"
+text_secondary = "#3B3533"
+text_muted = "#6E6763"
+rule = "#C9C4BF"
+hairline = "#DDD7D1"
+accent = "#0A0909"
+highlight = "#C81D38"
+band = "#0A0909"
+on_band = "#F1EEEA"
+ok = "#3D5E31"
+warn = "#8C5D00"
+bad = "#B31932"
+
+[look.dark]
+surface = "#0A0909"
+surface_raised = "#141111"
+surface_sunken = "#1B1615"
+text = "#F1EEEA"
+text_secondary = "#C9C4BF"
+text_muted = "#99938E"
+rule = "#3B3533"
+hairline = "#3B3533"
+accent = "#F1EEEA"
+highlight = "#E82F4A"
+band = "#0A0909"
+on_band = "#F1EEEA"
+ok = "#9DB08A"
+warn = "#D9B26A"
+bad = "#FF4A60"
+
+[sources.rootfs_source]
+recipe_script = "distro/builder/os-recipes/fedora-rpm-source-rootfs.rhai"
+preseed_recipe_script = "distro/builder/os-recipes/bloodloss-rpm-preseed.rhai"
+
+# Same Fedora 45 base package set as LevitateOS; `cargo xtask base lock bloodloss`
+# writes its lock file.
+[sources.rootfs_source.base]
+release = "45"
+signing_key = "keys/RPM-GPG-KEY-fedora-45-primary"
+provided_elsewhere = ["system-release", "system-logos", "/usr/sbin/semanage", "/usr/sbin/restorecon"]
+packages = [
+  "filesystem",
+  "setup",
+  "bash",
+  "bash-completion",
+  "coreutils",
+  "findutils",
+  "grep",
+  "gawk",
+  "sed",
+  "diffutils",
+  "systemd",
+  "systemd-udev",
+  "systemd-sysusers",
+  "iproute",
+  "kmod",
+  "util-linux",
+  "util-linux-core",
+  "util-linux-script",
+  "zram-generator",
+  "e2fsprogs",
+  "ntfsprogs",
+  "dosfstools",
+  "cryptsetup",
+  "systemd-boot-unsigned",
+  "iputils",
+  "curl",
+  "pciutils",
+  "usbutils",
+  "less",
+  "ncurses",
+  "vim-minimal",
+  "vim-enhanced",
+  "which",
+  "tar",
+  "gzip",
+  "htop",
+  "smartmontools",
+  "hdparm",
+  "chrony",
+  "shadow-utils",
+  "sudo",
+  "openssh-server",
+  "openssh",
+  "openssh-clients",
+  "dbus",
+  "dbus-common",
+  "dbus-daemon",
+  "dbus-broker",
+  "glibc",
+  "glibc-all-langpacks",
+  "kbd",
+  "pam",
+  "audit",
+  "audit-rules",
+  "procps-ng",
+  "tzdata",
+  "wireless-regdb",
+  "iw",
+  "linux-firmware",
+  "amd-gpu-firmware",
+  "amd-ucode-firmware",
+  "intel-gpu-firmware",
+  "nvidia-gpu-firmware",
+  "iwlwifi-dvm-firmware",
+  "iwlwifi-mvm-firmware",
+  "iwlwifi-mld-firmware",
+  "iwlbluetooth-firmware",
+  "realtek-firmware",
+  "mt7xxx-firmware",
+  "atheros-firmware",
+  "brcmfmac-firmware",
+  "alsa-sof-firmware",
+  "intel-audio-firmware",
+  "cirrus-audio-firmware",
+  "microcode_ctl",
+  "systemd-pam",
+]
+
+# Same default software set as LevitateOS; Plasma and Konsole switch to the
+# BLOODLOSS look and fonts (`blood/desktop/`).
+[desktop]
+recipes = [
+  "plasma", "login-screen", "konsole", "dolphin", "kwrite", "ark", "spectacle",
+  "plasma-systemmonitor", "kcalc", "skanlite", "drkonqi", "print-manager", "firefox",
+  "audio", "network", "network-ui", "bluetooth", "printing", "firewall", "fonts",
+  "fonts-office", "fonts-cjk", "spelling", "screen-reader", "thumbnailers",
+  "graphics-drivers", "filesystems", "thunderbolt", "manuals", "vm-guest", "dev-tools", "rec-apps",
+]
+exclude = [
+  "fedora-logos", "plasma-lookandfeel-fedora", "kde-settings", "kde-settings-plasma",
+  "desktop-backgrounds-kde", "f45-backgrounds-base", "f45-backgrounds-kde",
+]
+preseed_recipe_script = "distro/builder/os-recipes/bloodloss-rpm-desktop-preseed.rhai"
+apps_build_packages = [
+  "gcc-c++", "make", "cmake", "qt6-qtbase-devel", "qt6-qtsvg-devel",
+  "rust", "cargo", "pam-devel", "libinput-devel", "libxkbcommon-devel",
+]
+apps_build_preseed_recipe_script = "distro/builder/os-recipes/bloodloss-rpm-apps-build-preseed.rhai"
+apps_build_root_recipe_script = "distro/builder/os-recipes/bloodloss-rpm-apps-build-root.rhai"
+
+[[desktop.categories]]
+name = "desktop"
+recipes = [
+  "plasma", "login-screen", "konsole", "dolphin", "kwrite", "ark", "spectacle",
+  "plasma-systemmonitor", "kcalc", "skanlite", "drkonqi", "print-manager",
+  "thumbnailers", "manuals",
+]
+[[desktop.categories]]
+name = "browser"
+recipes = ["firefox"]
+[[desktop.categories]]
+name = "system"
+recipes = [
+  "audio", "network", "network-ui", "bluetooth", "printing", "firewall",
+  "graphics-drivers", "filesystems", "thunderbolt", "vm-guest", "dev-tools",
+]
+[[desktop.categories]]
+name = "fonts"
+recipes = ["fonts", "fonts-office", "fonts-cjk", "spelling", "screen-reader"]
+[[desktop.categories]]
+name = "apps"
+recipes = ["rec-apps"]

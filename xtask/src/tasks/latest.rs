@@ -1,12 +1,11 @@
-//! `check latest`: our own open requests and the newer RPM and apk packages, which both
-//! stop an image build (the owner, 2026-12-25), then the other third-party versions, for
-//! information only. A newer kernel or pinned program stops nothing.
+//! `check latest`: our own open requests, the newer RPM and apk packages (the owner, 2026-12-25)
+//! and the newer programs the recipes pin (the owner, 2026-12-29), which all stop an image
+//! build, then what is for information only: a newer kernel stops nothing.
 
 use anyhow::{Context, Result, bail};
 use regex::Regex;
 use serde_json::Value;
 use std::fs;
-use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -16,11 +15,11 @@ pub struct Problem {
     pub text: String,
 }
 
-fn problem(id: impl Into<String>, text: impl Into<String>) -> Problem {
+pub fn problem(id: impl Into<String>, text: impl Into<String>) -> Problem {
     Problem { id: id.into(), text: text.into() }
 }
 
-fn curl_get(url: &str) -> Result<String> {
+pub fn curl_get(url: &str) -> Result<String> {
     let out = Command::new("timeout")
         .args(["-k", "3", "30", "curl", "-fsSL", "--retry", "1", "--connect-timeout", "10", "--max-time", "25", url])
         .stdin(Stdio::null())
@@ -32,7 +31,7 @@ fn curl_get(url: &str) -> Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-fn curl_bytes(url: &str) -> Result<Vec<u8>> {
+pub fn curl_bytes(url: &str) -> Result<Vec<u8>> {
     let out = Command::new("timeout")
         .args(["-k", "3", "30", "curl", "-fsSL", "--retry", "1", "--connect-timeout", "10", "--max-time", "25", url])
         .stdin(Stdio::null())
@@ -44,7 +43,7 @@ fn curl_bytes(url: &str) -> Result<Vec<u8>> {
     Ok(out.stdout)
 }
 
-fn github_latest_tag(repo: &str) -> Result<String> {
+pub fn github_latest_tag(repo: &str) -> Result<String> {
     let url = format!("https://github.com/{repo}/releases/latest");
     let out = Command::new("timeout")
         .args([
@@ -116,10 +115,6 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
     latest.len() > current.len()
 }
 
-fn clean_version(text: &str) -> String {
-    text.split_whitespace().next().unwrap_or("").to_string()
-}
-
 fn kernel_problems(_root: &Path, _distro: &str, variant: &distro_contract::Variant) -> Vec<Problem> {
     let pin = match distro_builder::kernel::pin(variant) {
         Ok(pin) => pin,
@@ -167,7 +162,7 @@ fn kernel_problems(_root: &Path, _distro: &str, variant: &distro_contract::Varia
     }
 }
 
-fn lock_problems(root: &Path, distro: &str) -> Vec<Problem> {
+pub fn lock_problems(root: &Path, distro: &str) -> Vec<Problem> {
     let out = Command::new("timeout")
         .args(["-k", "5", "100"])
         .arg(crate::util::repo::own_program())
@@ -255,174 +250,32 @@ fn requested_problems(root: &Path, distro: &str, os_id: &str) -> Vec<Problem> {
     problems
 }
 
-struct PinnedRecipe {
-    name: String,
-    version: String,
-    github: Option<String>,
-    prefix: String,
-    text: String,
+/// The recipes of a system whose maker has a newer release, and what could not be found out.
+fn recipe_problems(root: &Path, os_id: &str) -> Vec<Problem> {
+    let (moves, mut problems) = super::recipe_pins::look(root, os_id);
+    problems.extend(moves.iter().map(|m| problem(m.id(), format!("program {}: pinned {}, newest stable is {}", m.name, m.from, m.to))));
+    problems
 }
 
-fn pinned_recipes(root: &Path) -> Vec<PinnedRecipe> {
-    let dir = root.join("recipes");
-    let Ok(entries) = fs::read_dir(&dir) else {
-        return Vec::new();
+/// Whether the recipes' package pins (`.pins`) are what today's locks give.
+pub fn group_problems(root: &Path, distro: &str) -> Vec<Problem> {
+    let out = Command::new("timeout")
+        .args(["-k", "5", "1800"])
+        .arg(crate::util::repo::own_program())
+        .args(["base", "groups", distro, "--check"])
+        .current_dir(root)
+        .stdin(Stdio::null())
+        .output();
+    let why = match out {
+        Ok(out) if out.status.success() => return Vec::new(),
+        Ok(out) => String::from_utf8_lossy(&out.stderr)
+            .lines()
+            .rev()
+            .find_map(|line| line.strip_prefix("error: ").map(str::to_string))
+            .unwrap_or_else(|| "the check of the recipes' packages failed".into()),
+        Err(error) => format!("could not run the check of the recipes' packages: {error}"),
     };
-    let package_re = Regex::new(r#"(?s)const PACKAGE\s*=\s*#\{\s*name:\s*"([^"]+)"(?:\s*,\s*version:\s*"([^"]+)")?"#).unwrap();
-    let upstream_re = Regex::new(r#"(?s)const UPSTREAM\s*=\s*#\{\s*github:\s*"([^"]+)"(?:\s*,\s*prefix:\s*"([^"]+)")?"#).unwrap();
-    let mut recipes = Vec::new();
-    let mut paths: Vec<_> = entries.flatten().map(|e| e.path()).collect();
-    paths.sort();
-    for path in paths {
-        if path.extension().and_then(|e| e.to_str()) != Some("rhai") {
-            continue;
-        }
-        let Ok(text) = fs::read_to_string(&path) else { continue };
-        let Some(package) = package_re.captures(&text) else { continue };
-        let Some(version) = package.get(2).map(|m| m.as_str().to_string()) else { continue };
-        let name = package[1].to_string();
-        let (github, prefix) = upstream_re
-            .captures(&text)
-            .map(|c| (Some(c[1].to_string()), c.get(2).map(|m| m.as_str().to_string()).unwrap_or_default()))
-            .unwrap_or((None, String::new()));
-        // Versions that are dates of our own packages or distro packages are not upstream pins.
-        if matches!(name.as_str(), "login-screen" | "rec-apps" | "web-console" | "backup" | "codecs" | "gxx") {
-            continue;
-        }
-        recipes.push(PinnedRecipe { name, version, github, prefix, text });
-    }
-    recipes
-}
-
-fn recipe_latest(recipe: &PinnedRecipe) -> Result<String> {
-    if let Some(repo) = &recipe.github {
-        let tag = github_latest_tag(repo)?;
-        return Ok(if recipe.prefix.is_empty() {
-            tag
-        } else {
-            tag.strip_prefix(&recipe.prefix)
-                .map(str::to_string)
-                .with_context(|| format!("newest release tag `{tag}` of {repo} does not start with `{}`", recipe.prefix))?
-        });
-    }
-    match recipe.name.as_str() {
-        "claude-code" => Ok(clean_version(&curl_get("https://downloads.claude.ai/claude-code-releases/latest")?)),
-        "muse" => {
-            let body = curl_get("https://api.meta.ai/muse-code/channels/muse-stable")?;
-            let json: Value = serde_json::from_str(&body)?;
-            json["version"]
-                .as_str()
-                .map(str::to_string)
-                .context("Meta's Muse channel answer has no version")
-        }
-        "go" => {
-            let body = curl_get("https://go.dev/VERSION?m=text")?;
-            let first = body.lines().next().unwrap_or("").trim();
-            Ok(first.strip_prefix("go").unwrap_or(first).to_string())
-        }
-        "python" => {
-            let date = github_latest_tag("astral-sh/python-build-standalone")?;
-            let sums = curl_get(&format!(
-                "https://github.com/astral-sh/python-build-standalone/releases/download/{date}/SHA256SUMS"
-            ))?;
-            let line_re = Regex::new(r"cpython-(\d+\.\d+\.\d+)\+(\d+)-x86_64-unknown-linux-gnu-install_only_stripped\.tar\.gz").unwrap();
-            for line in sums.lines() {
-                if let Some(c) = line_re.captures(line) {
-                    return Ok(format!("{}+{}", &c[1], &c[2]));
-                }
-            }
-            bail!("the newest python-build-standalone release ({date}) lists no linux amd64 stripped file")
-        }
-        "chrome" => {
-            let bytes = curl_bytes("https://dl.google.com/linux/chrome/rpm/stable/x86_64/repodata/primary.xml.gz")?;
-            let mut decoder = flate2::read::GzDecoder::new(&bytes[..]);
-            let mut xml = String::new();
-            decoder.read_to_string(&mut xml)?;
-            let pkg_re = Regex::new(r"(?s)<package[^>]*>.*?</package>").unwrap();
-            let ver_re = Regex::new(r#"<version\s+epoch="[^"]*"\s+ver="([^"]+)"\s+rel="([^"]+)""#).unwrap();
-            for pkg in pkg_re.find_iter(&xml) {
-                let block = pkg.as_str();
-                if !block.contains("<name>google-chrome-stable</name>") {
-                    continue;
-                }
-                if let Some(c) = ver_re.captures(block) {
-                    return Ok(format!("{}-{}", &c[1], &c[2]));
-                }
-            }
-            bail!("Google's primary metadata lists no google-chrome-stable package")
-        }
-        "antigravity" => {
-            let page = curl_get("https://antigravity.google/download/")?;
-            let re = Regex::new(r"antigravity-hub/([0-9]+\.[0-9]+\.[0-9]+)-[0-9]+/linux-x64/Antigravity\.tar\.gz").unwrap();
-            re.captures(&page)
-                .map(|c| c[1].to_string())
-                .context("antigravity.google/download names no linux x64 tarball")
-        }
-        "onlyoffice" => {
-            let pinned_re = Regex::new(r"releases/download/v([^/]+)/onlyoffice-desktopeditors").unwrap();
-            let pinned = pinned_re
-                .captures(&recipe.text)
-                .map(|c| c[1].to_string())
-                .context("onlyoffice recipe names no release tag")?;
-            let _ = pinned;
-            let tag = github_latest_tag("ONLYOFFICE/DesktopEditors")?;
-            Ok(tag.strip_prefix('v').unwrap_or(&tag).to_string())
-        }
-        "spotify" => {
-            let body = curl_get("https://repository.spotify.com/dists/stable/non-free/binary-amd64/Packages")?;
-            let mut in_pkg = false;
-            for line in body.lines() {
-                if line.starts_with("Package: ") {
-                    in_pkg = line.trim_start_matches("Package: ").trim() == "spotify-client";
-                } else if in_pkg && line.starts_with("Version: ") {
-                    let v = line.trim_start_matches("Version: ").trim();
-                    return Ok(v.strip_prefix("1:").unwrap_or(v).to_string());
-                }
-            }
-            bail!("Spotify's Packages lists no spotify-client version")
-        }
-        other => bail!("no way to check the newest release of pinned program `{other}`"),
-    }
-}
-
-fn recipe_problems(root: &Path, distro: &str, variant: &distro_contract::Variant) -> Vec<Problem> {
-    let os_id = variant.contract.identity.os_id.as_str();
-    let recipes: Vec<PinnedRecipe> = pinned_recipes(root)
-        .into_iter()
-        .filter(|r| {
-            let systems = crate::tasks::base::declared_systems(&r.text);
-            systems.is_empty() || systems.iter().any(|s| s == os_id)
-        })
-        .collect();
-    std::thread::scope(|scope| {
-        let handles: Vec<_> = recipes
-            .into_iter()
-            .map(|recipe| {
-                scope.spawn(move || {
-                    match recipe_latest(&recipe) {
-                        Ok(latest) if is_newer(&latest, &recipe.version) => vec![problem(
-                            format!("pin:{}", recipe.name),
-                            format!(
-                                "program {}: pinned {}, newest stable is {}",
-                                recipe.name, recipe.version, latest
-                            ),
-                        )],
-                        Ok(_) => Vec::new(),
-                        Err(error) => vec![problem(
-                            format!("pin:{}", recipe.name),
-                            format!("program {}: newest release could not be checked: {error:#}", recipe.name),
-                        )],
-                    }
-                })
-            })
-            .collect();
-        let mut problems = Vec::new();
-        for handle in handles {
-            problems.extend(handle.join().unwrap_or_else(|_| vec![problem("pins", "a pinned-program check panicked")]));
-        }
-        let _ = distro;
-        problems
-    })
+    vec![problem("groups", format!("{distro} recipes: {why}"))]
 }
 
 fn metadata_pin_problems(root: &Path, os_id: &str) -> Vec<Problem> {
@@ -443,7 +296,7 @@ fn metadata_pin_problems(root: &Path, os_id: &str) -> Vec<Problem> {
     let version_re = Regex::new(r#"fn version\(\)\s*\{\s*"([^"]+)"\s*\}"#).unwrap();
     let mut results = Vec::new();
     for (name, file, repo, prefix) in metadata {
-        if name == "sudo-rs" && os_id != "levitateos" && os_id != "emberos" {
+        if name == "sudo-rs" && os_id != "levitateos" && os_id != "emberos" && os_id != "bloodloss" {
             continue;
         }
         let Ok(text) = fs::read_to_string(root.join(file)) else { continue };
@@ -532,75 +385,82 @@ fn is_newer_date(a: &str, b: &str) -> bool {
     a > b
 }
 
-/// The newer third-party versions other than packages, and the lookups that failed. For
-/// information only.
-fn third_party(root: &Path, distro: &str, variant: &distro_contract::Variant) -> Vec<Problem> {
-    let os_id = variant.contract.identity.os_id.as_str();
-    let mut found: Vec<Problem> = Vec::new();
+/// What is not the newest in the recipes of a system and in the programs its image pins itself,
+/// and the lookups that failed. All of it stops an image build.
+pub fn pin_problems(root: &Path, os_id: &str) -> Vec<Problem> {
     std::thread::scope(|scope| {
-        let kernel = scope.spawn(|| kernel_problems(root, distro, variant));
-        let recipes = scope.spawn(|| recipe_problems(root, distro, variant));
+        let recipes = scope.spawn(|| recipe_problems(root, os_id));
         let metadata = scope.spawn(|| metadata_pin_problems(root, os_id));
         let xlibre = scope.spawn(|| xlibre_problems(root, os_id));
-        let mcp = scope.spawn(|| mcp_spec_problems(root));
-        let joined = [
-            kernel.join().unwrap_or_else(|_| vec![problem("kernel", "the kernel check panicked")]),
-            recipes.join().unwrap_or_else(|_| vec![problem("pins", "the pinned-program check panicked")]),
-            metadata.join().unwrap_or_else(|_| vec![problem("pins", "the metadata pin check panicked")]),
-            xlibre.join().unwrap_or_else(|_| vec![problem("pins", "the XLibre check panicked")]),
-            mcp.join().unwrap_or_else(|_| vec![problem("mcp-spec", "the MCP specification check panicked")]),
-        ];
-        for list in joined {
-            found.extend(list);
-        }
-    });
+        sorted(
+            [recipes, metadata, xlibre]
+                .into_iter()
+                .flat_map(|check| check.join().unwrap_or_else(|_| vec![problem("pins", "a pinned-program check panicked")]))
+                .collect(),
+        )
+    })
+}
+
+/// [`pin_problems`] without the recipes: the programs an image pins in distro/builder, which only
+/// a person can move.
+pub fn builder_pin_problems(root: &Path, os_id: &str) -> Vec<Problem> {
+    let mut found = metadata_pin_problems(root, os_id);
+    found.extend(xlibre_problems(root, os_id));
+    sorted(found)
+}
+
+fn sorted(mut found: Vec<Problem>) -> Vec<Problem> {
     found.sort_by(|a, b| a.id.cmp(&b.id).then_with(|| a.text.cmp(&b.text)));
     found.dedup_by(|a, b| a.id == b.id && a.text == b.text);
     found
 }
 
-/// `cargo xtask check latest <distro>`. Fails when a request of ours is open or a locked
-/// package is not the newest.
+/// A newer kernel or MCP specification: said, but it stops nothing.
+pub fn information(root: &Path, distro: &str, variant: &distro_contract::Variant) -> Vec<Problem> {
+    let mut found = kernel_problems(root, distro, variant);
+    found.extend(mcp_spec_problems(root));
+    found
+}
+
+/// `cargo xtask check latest <distro>`. Fails when a request of ours is open or something in the
+/// image or the recipes is not the newest.
 pub fn run(distro: &crate::cli::Distro) -> Result<()> {
     let root = crate::util::repo::repo_root()?;
     let distro = distro.id();
     let variant = distro_contract::load(&root, distro)?;
-    let requests = requested_problems(&root, distro, &variant.contract.identity.os_id);
-    let (packages, newer) = std::thread::scope(|scope| {
+    let os_id = variant.contract.identity.os_id.as_str();
+    let requests = requested_problems(&root, distro, os_id);
+    let (packages, pins, newer) = std::thread::scope(|scope| {
         let packages = scope.spawn(|| lock_problems(&root, distro));
-        let newer = third_party(&root, distro, &variant);
-        (packages.join().unwrap_or_else(|_| vec![problem("locks", "the lock check panicked")]), newer)
+        let pins = scope.spawn(|| pin_problems(&root, os_id));
+        let newer = information(&root, distro, &variant);
+        (
+            packages.join().unwrap_or_else(|_| vec![problem("locks", "the lock check panicked")]),
+            pins.join().unwrap_or_else(|_| vec![problem("pins", "the pinned-program check panicked")]),
+            newer,
+        )
     });
-    if requests.is_empty() {
-        println!("{distro}: no open request of ours applies.");
-    } else {
-        println!("{distro}: {} open request(s) of ours; they stop an image build:", requests.len());
-        for p in &requests {
+    let print = |title: &str, none: &str, list: &[Problem]| {
+        println!("{title}");
+        if list.is_empty() {
+            println!("  {none}");
+        }
+        for p in list {
             println!("  [{}] {}", p.id, p.text);
         }
-    }
-    println!();
-    println!("Newer packages; they stop an image build:");
-    if packages.is_empty() {
-        println!("  none, every lock is current");
-    }
-    for p in &packages {
-        println!("  [{}] {}", p.id, p.text);
-    }
-    println!();
-    println!("Other third-party versions, for information; they stop nothing:");
-    if newer.is_empty() {
-        println!("  nothing newer found");
-    }
-    for p in &newer {
-        println!("  [{}] {}", p.id, p.text);
-    }
-    if !requests.is_empty() || !packages.is_empty() {
+        println!();
+    };
+    print("Open requests of ours; they stop an image build:", "none", &requests);
+    print("Newer packages:", "none, every lock is current", &packages);
+    print("Newer programs in the recipes and the image:", "none", &pins);
+    print("For information; these stop nothing:", "nothing newer found", &newer);
+    if !requests.is_empty() || !packages.is_empty() || !pins.is_empty() {
         bail!(
-            "{distro}: {} open request(s) of ours and {} package problem(s); for newer packages run \
-             `cargo xtask base lock {distro}`, then commit and push",
+            "{distro}: {} open request(s) of ours, {} package problem(s) and {} program problem(s); \
+             `cargo xtask build PRODUCT {distro}` moves the packages and recipes itself, `--plan` shows how",
             requests.len(),
-            packages.len()
+            packages.len(),
+            pins.len()
         );
     }
     Ok(())
@@ -616,20 +476,35 @@ pub fn build_blockers(root: &Path, distro: &str, without: &[(String, String)]) -
     waive(requested_problems(root, distro, &variant.contract.identity.os_id), without)
 }
 
-/// The packages of one distro's locks that have a newer build, or why that could not be
-/// checked, without the ones waived on the owner's word. True when one was waived. A failed
-/// check cannot be waived.
+/// What of one distro's packages, recipes and pinned programs is not the newest, or could not be
+/// checked, without what is waived on the owner's word. True when something was waived. Only a
+/// named package or program can be waived, not a check that failed.
 pub fn package_blockers(root: &Path, distro: &str, without: &[(String, String)]) -> (Vec<Problem>, bool) {
-    let found = lock_problems(root, distro);
+    let os_id = match distro_contract::load(root, distro) {
+        Ok(variant) => variant.contract.identity.os_id,
+        Err(error) => return (vec![problem("locks", format!("cannot load {distro}: {error:#}"))], false),
+    };
+    let found: Vec<Problem> = std::thread::scope(|scope| {
+        let checks = [
+            scope.spawn(|| lock_problems(root, distro)),
+            scope.spawn(|| group_problems(root, distro)),
+            scope.spawn(|| pin_problems(root, &os_id)),
+        ];
+        checks.into_iter().flat_map(|c| c.join().unwrap_or_else(|_| vec![problem("locks", "a check panicked")])).collect()
+    });
     let all = found.len();
-    let without: Vec<_> = without.iter().filter(|(id, _)| id.starts_with("lock:")).cloned().collect();
-    let left = waive(found, &without);
+    let left = waive(found, &named(without));
     let waived = left.len() < all;
     (left, waived)
 }
 
+/// The waivers of one package or program.
+pub fn named(without: &[(String, String)]) -> Vec<(String, String)> {
+    without.iter().filter(|(id, _)| id.starts_with("lock:") || id.starts_with("pin:")).cloned().collect()
+}
+
 /// `problems` without the ones `--without` names, each with a warning.
-fn waive(problems: Vec<Problem>, without: &[(String, String)]) -> Vec<Problem> {
+pub fn waive(problems: Vec<Problem>, without: &[(String, String)]) -> Vec<Problem> {
     problems
         .into_iter()
         .filter(|p| match without.iter().find(|(id, _)| id == &p.id) {

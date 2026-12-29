@@ -1769,6 +1769,12 @@ fn render_pins(
         .max()
         .unwrap_or(pinned_on)
         .replace('-', ".");
+    // A group can have moved without the locks (its own program, `recipe_pins::bump_version`):
+    // its version never goes back, or a computer would not see the update.
+    let version = match existing.and_then(|text| text.lines().find_map(|line| line.strip_prefix("version "))) {
+        Some(before) if super::latest::is_newer(before, &version) => before.to_string(),
+        _ => version,
+    };
     let mut text = format!(
         "# {name}.pins: written by `cargo xtask base groups`; do not edit.\n# {}\nversion {version}\n",
         fragments.join(" ")
@@ -1835,13 +1841,18 @@ fn render_os_facts(root: &Path) -> Result<String> {
             PackageBackend::Rpm => "rpm",
             PackageBackend::Apk => "apk",
         };
-        if c.profile.has_desktop()
-            && let Some(prev) = by_format.insert(format, c.identity.os_id.clone())
-        {
-            bail!(
-                "two desktop variants ({prev} and {}) use the {format} package format; os-facts.rhai `of(format)` maps one desktop variant per format",
-                c.identity.os_id
-            );
+        if c.profile.has_desktop() {
+            // `of(format)` defaults to `levitateos` for rpm and `acornos` for apk;
+            // additional desktop variants on the same format (e.g. `bloodloss`) are
+            // looked up via `of_os(os_id)`.
+            match (format, c.identity.os_id.as_str()) {
+                ("rpm", "levitateos") | ("apk", "acornos") => {
+                    by_format.insert(format, c.identity.os_id.clone());
+                }
+                _ => {
+                    by_format.entry(format).or_insert_with(|| c.identity.os_id.clone());
+                }
+            }
         }
         text.push_str(&format!(
             "    // {name}: distro/variants/{id}/distro.toml\n\

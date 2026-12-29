@@ -24,25 +24,29 @@ system.
 What differs is declared in each variant's `distro.toml`
 ([LevitateOS](distro/variants/levitate/distro.toml),
 [EmberOS](distro/variants/ember/distro.toml),
-[AcornOS](distro/variants/acorn/distro.toml)). AcornOCI is built from AcornOS's:
+[AcornOS](distro/variants/acorn/distro.toml),
+[BLOODLOSS](distro/variants/bloodloss/distro.toml)). AcornOCI is built from AcornOS's:
 
-| | LevitateOS | EmberOS | AcornOCI | AcornOS |
-| --- | --- | --- | --- | --- |
-| Packages | Fedora RPM | Rocky Linux RPM | Alpine APK | Alpine APK |
-| C library | glibc | glibc | musl | musl |
-| Init | systemd | systemd | none is started | OpenRC |
-| Admin tool | sudo (sudo-rs) | sudo (sudo-rs) | none (starts as root) | doas |
-| Desktop | Plasma | none (headless server) | none (container) | LXQt |
-| Kernel line | latest | LTS | the host's | LTS |
+| | LevitateOS | BLOODLOSS | EmberOS | AcornOCI | AcornOS |
+| --- | --- | --- | --- | --- | --- |
+| Packages | Fedora RPM | Fedora RPM | Rocky Linux RPM | Alpine APK | Alpine APK |
+| C library | glibc | glibc | glibc | musl | musl |
+| Init | systemd | systemd | systemd | none is started | OpenRC |
+| Admin tool | sudo (sudo-rs) | sudo (sudo-rs) | sudo (sudo-rs) | none (starts as root) | doas |
+| Desktop | Plasma | Plasma (Blood look) | none (headless server) | none (container) | LXQt |
+| Kernel line | latest | latest (LevitateOS's) | LTS | the host's | LTS |
+| Our tools | Rust (`tools/`) | Blood (`blood/`) | Rust (`tools/`) | Rust (`tools/`) | Rust (`tools/`) |
 
 LevitateOS is the daily-driver workstation: software built for mainstream
-Linux runs on it. EmberOS is the headless server: no desktop environment or
+Linux runs on it. BLOODLOSS is a desktop system built on the same Fedora 45
+base and kernel as LevitateOS, with our own tools written in Blood (`blood/`)
+and a black, bone, and red look. EmberOS is the headless server: no desktop environment or
 login screen at all, administered over SSH, with `recweb` (the `web-console`
 group) as its web console. AcornOCI is the container system: an OCI image for a
 container engine, with one root and nothing that boots
 (`cargo xtask build container acorn`). AcornOS is the small, strict desktop
-system: the fewest parts that do the job. LevitateOS, EmberOS and AcornOS each
-ship one release ISO.
+system: the fewest parts that do the job. LevitateOS, BLOODLOSS, EmberOS and
+AcornOS each ship one release ISO.
 
 ### Why it exists
 
