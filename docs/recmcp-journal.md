@@ -148,7 +148,7 @@ changes of the system.
 
 - `tools/recmcp`: `src/ops/system.rs` (reading), a new `src/ops/journal.rs` (kinds, comparison, changes), `src/tools.rs`, `src/tools/system.rs`,
   `src/events.rs`, `src/syslog.rs`, `src/grant.rs`; the skill `find-what-is-wrong` starts with `logs()`.
-- It is an update of recmcp by itself, on 1.3 too. No system release: no new service, no new package, and the files under `/etc` are only made when a
+- It comes with 1.4 (the owner, 2026-12-29: nothing more goes to 1.3). There is no new service, no new package, and the files under `/etc` are only made when a
   person agrees to a change.
 - Test on the 1.3 machine on infra: a made flood, a failing service, two starts to compare, a full log, a line with an instruction in it, each
   change and its way back.

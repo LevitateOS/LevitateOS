@@ -3,6 +3,10 @@
 Status: **plan, 2026-12-29. Nothing is built or tested.** The design is `own-programs-as-packages.md`; "section N" below means a section there. Part 1 is its
 step 1 (updates for 1.3). Part 2 is its step 2 (system release 1.4).
 
+**Changed on 2026-12-29: nothing more goes to 1.3** (the owner: "don't fix things for 1.3 anymore"). So A10 is dropped, and all of Part 1 reaches computers with
+1.4. What exists only to serve 1.3 with program updates in between is not built: above all the move of the old reader in A2, which B11 would take out again.
+What makes the crossing from 1.3 to 1.4 safe stays as it is. Where the text below says otherwise, this counts.
+
 ## 1. How to read this
 
 - Steps of Part 1 are A1 to A10, those of Part 2 B1 to B15. "1.3" and "1.4" always mean releases.
