@@ -15,9 +15,9 @@ blood_tools = true
 [identity]
 os_name = "BLOODLOSS"
 os_id = "bloodloss"
-os_version = "0.1"
+os_version = "1.0"
 release_serial = 1
-release_notes = "https://levitateos.org/releases/bloodloss/0.1"
+release_notes = "https://levitateos.org/releases/bloodloss/1.0"
 home_url = "https://levitateos.org"
 bug_report_url = "https://github.com/LevitateOS/bloodloss/issues"
 support_url = "https://levitateos.org/docs/troubleshooting/"
