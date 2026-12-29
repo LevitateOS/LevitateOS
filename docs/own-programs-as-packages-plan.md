@@ -1,6 +1,6 @@
 # Our own programs as Recipe packages: the plan of work
 
-Status: **plan, revised 2026-12-29. A1 to A8, B1 to B7 and B9 are written (sections 3 and 4 say what was checked); the rest is not.** The design is `own-programs-as-packages.md`;
+Status: **plan, revised 2026-12-29. A1 to A8 and B1 to B9 are written (sections 3 and 4 say what was checked); the rest is not.** The design is `own-programs-as-packages.md`;
 "section N" below means a section there.
 
 **Everything ships with system release 1.4. Nothing more is published for 1.3** (the owner, 2026-12-29). So nothing is built that only served 1.3 in between, and
@@ -133,12 +133,17 @@ unpacked published 1.3 base and compare paths. **The image itself is untested un
 `desktop_apps.rs` and `release-medium.rhai` stop copying menu entries. Needs: B2. Done: a mode names one app package. Check: compile; print recsetup's plan for
 both modes.
 
-**B8 The publisher.** `xtask/src/tasks/release/`: one way for all programs, which writes `channels/<os>/programs/index.json`, its signature and the recipes.
+**B8 The publisher. Written.** `xtask/src/tasks/release/`: one way for all programs, which writes `channels/<os>/programs/index.json`, its signature and the recipes.
 `publish` puts the first index in the same push as the release. `refresh`, `resign`, `revoke`, `withdraw` and `status` know the second file, which also has an
 end date. An update is compared with the package before it: a file beside the keys, a new service or a changed file under `/etc` is refused. So is a recipe of ours that starts a program (new). Another Ginux asks
 for the statement of section 5. It replaces the old way in one go. The channel file itself keeps the form 1.3 reads. Needs: B1, and B4 for its check. Done: one way, and 1.3's recupdate accepts the
 channel file it writes (`channel-trust compat`). Check:
 a dry run of each command into a local folder, read by Recipe of B4.
+Checked with throwaway keys on such a folder (`RELEASE_TRY_DIR`), with made-up releases and small stand-in archives: every command, a second release that keeps the list, the
+refusals, and updates that Recipe then installed with what they need. The builder made the real archive of recab once in a dry run. recupdate 0.4.0, which 1.3 systems have as
+an update, accepts the channel file; 0.3.1 of the 1.3 image was not at hand. Not tried: anything against GitHub or the mirror, `publish` as a whole on a built release, an
+update of Firefox to its end, and AcornOS, EmberOS and BLOODLOSS.
+`publish` takes the archives from `programs/` in the release folder, where the builder links every file of the system part (`Part::link_outputs`).
 
 **B9 recab. Written.** `src/receipt.rs`: the folder `recipe/signed` beside the old one. Its start-up service stays as it is. Needs: B1. Done: both folders are known as
 signed updates. Check: compile.

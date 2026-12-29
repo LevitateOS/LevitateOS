@@ -343,6 +343,14 @@ Every file it uploads must be, byte for byte, the one the gate report recorded
 for the release product, and the tag `<os>-<serial>` must be free or already
 name the release's commit; both are checked before anything is sent.
 
+Publish also makes the signed list of program updates of the system
+(`docs/release-engineering.md`, sections 4 and 10). The release folder must hold the
+archives of our own programs in `programs/`, as the release's recipes name them. It refuses a
+program that is older than an update systems already have, signs `programs.json` as the third file
+beside `release.json` and `stable.json`, uploads the archives to `LevitateOS/prebuilt` and the mirror,
+and pushes the list with the channel in one push. The uploads to `LevitateOS/prebuilt` use your
+everyday `gh` login.
+
 It signs (the offline key, through the installed signer), checks, uploads and
 updates the channel; each step prints `[ok]` or `[fail]`. Assets go into a draft
 release, which is made public only after they are checked, as the last step
@@ -453,13 +461,13 @@ download page, notes page and `releases.json` show the new serial, its
   published website data, then swap it into place. Change nothing else on infra, and
   record what was checked.
 - `cargo xtask release status all` must show all channels fresh.
-- The channel file lasts 45 days; a month without a release needs `release
-  refresh` before then.
+- The channel file and the list of program updates last 45 days each; a month without a release
+  needs `release refresh` before then, which renews both.
 
 ### Firefox between two releases
 
 Mozilla ships about every two weeks. When Fedora or Alpine has a newer signed build, put it into the
-channel of the release that is published now, with no image build:
+list of program updates of the release that is published now, with no image build:
 
 ```sh
 cargo xtask release app-update <distro> firefox --notes <advisory URL> --dry-run
@@ -467,30 +475,18 @@ cargo xtask release app-update <distro> firefox --notes <advisory URL>
 ```
 
 Our own programs go the same way, each by itself: `cargo xtask release app-update <distro> NAME
---from-serial N --dry-run`, then without `--dry-run`. Build and publish its prebuilt first. The
-names, what an update may bring and what 1.3 can take: `docs/release-engineering.md`, section 8,
-items 8 and 9.
+--from-serial N --dry-run`, then without `--dry-run`. Raise the program's version and commit it
+first. For the apps and the groups (`recab-gui`, `updater-gui`, `rec-apps`, `web-console`,
+`login-screen`, `firewall`) build and publish the prebuilt first; the command makes the archive of the
+other programs itself. The names and what an update may bring: `docs/release-engineering.md`, section 8,
+items 8 and 9. The first list comes with `release publish`; before it, the command refuses.
 
-For 1.3 the updates of `recipe` and then `recupdate` come before all others. For DISTRO
-`levitate`, then `ember`:
+A program that others need goes first (`UPDATE-NEEDS`); the refusal names it. An update of `recipe` with
+another Ginux needs `--ginux-tried-on N`: first run one recipe that starts a program inside Ginux on an
+installed system of release N, the oldest the update is for.
 
-```sh
-cargo xtask release app-update DISTRO recipe --leave-out data/profile.sh,data/environment.conf,src/bin/recipe/runtime.rs,data/sudoers-recipe-ginux --dry-run
-cargo xtask release app-update DISTRO recupdate --leave-out dist/recupdate-notice.service --dry-run
-```
-
-Read what each prints, then run it again without `--dry-run`. Publish Recipe first: recupdate
-needs it, so the second command is refused until the first update is published. Before
-`recipe` goes out, try on a 1.3 system one recipe that starts a program inside Ginux: the
-update leaves a change of `src/bin/recipe/runtime.rs` out. The files left out come with the
-next system release. After these two, updates that bring more than programs reach 1.3 as
-well. `recboot` needs `--leave-out src/bin/recinit_boot.rs`.
-
-`recab` needs `--leave-out src/services/recab-started.openrc` (AcornOS alone uses it). `recab-gui`
-needs `--leave-out recab/data/org.levitateos.recab.desktop`: the menu entry in the 1.3 image belongs
-to no package, so after an update that changes it `recab copy` says it was changed by hand, and the
-answer it suggests removes the entry. An update that brings such a file also goes into `more`, which
-an untouched 1.3 does not read in its first round.
+`RELEASE_TRY_DIR=DIR` tries any release command on a folder in place of GitHub, with a key made for it;
+`cargo xtask release --help` says what the folder holds.
 
 LevitateOS takes the newest build of the Fedora updates repository, AcornOS `firefox-esr` from Alpine's
 community repository (the app update and the recipe keep the name `firefox`). The package comes from the
@@ -501,14 +497,14 @@ updates yet (`https://kojipkgs.fedoraproject.org/packages/firefox/.../data/signe
 an unsigned build is refused. The command checks the package's signature, that its install scripts are
 the ones we reviewed, and that everything it needs is in the published release (not in today's locks);
 when the release lacks something, only a new release can bring that Firefox. It uploads the package to
-the mirror, signs and pushes the channel and reads it back. Signing on another machine works as for
+the mirror, signs and pushes the list and its recipe and reads the list back. Signing on another machine works as for
 `publish` (`--prepare`, `--signatures`).
 
 Before publishing, install the update once on a system of that release: the command checks that the
 packages fit, not that the browser starts. A bad update cannot be taken back. Publish a newer one, which
 gets the next number. A new release must not have an older Firefox than the update systems already
-have: relock first, or `release publish` refuses (`--allow-older-apps` goes on). Only releases whose
-recupdate and Recipe know app updates offer it; the ones before ignore it.
+have: relock first, or `release publish` refuses (`--allow-older-apps` goes on). Releases before 1.4
+do not read the list.
 
 ## 11. Withdraw the 1.0 boot media (once, after 1.1 is on stable)
 

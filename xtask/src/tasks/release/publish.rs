@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::keys::{self, PubKey};
+use super::programs;
 use super::remote;
 use super::signer::{self, Signing};
 use super::sources;
@@ -291,13 +292,19 @@ pub fn run(args: &[String]) -> Result<()> {
         })(),
     );
 
-    // A new release drops the channel's app updates, so it must not take the app back.
-    if let Some(c) = &current {
-        step(
-            "app updates",
-            super::app_update::publish_gate(&root, &distro, &c.manifest, &ctx.dir, flag(&options, ALLOW_OLDER_APPS)),
-        );
-    }
+    // The release comes with the next list of program updates, the first one empty. What systems
+    // were offered stays in it, so the release must not have an older one of those programs.
+    let recipes = tempfile::tempdir()?;
+    let old_list = step("list of program updates", programs::current(&root, &ctx.os));
+    let archives = step(
+        "programs",
+        (|| {
+            super::own_update::unpack_recipes(&ctx.dir.join("recipes.tar.zst"), recipes.path())?;
+            let channel = current.as_ref().map_or(&Value::Null, |c| &c.manifest);
+            super::app_update::publish_gate(&root, &distro, channel, old_list.as_ref(), recipes.path(), flag(&options, ALLOW_OLDER_APPS))?;
+            programs::release_archives(recipes.path(), &ctx.dir.join(distro_builder::own_programs::ARCHIVES))
+        })(),
+    );
 
     let security_override = step("security", security_gate(&root, &options));
     let release_body = step("notes", body(&root, &distro, &options, &ctx, &manifest, security_override.as_deref()));
@@ -305,21 +312,27 @@ pub fn run(args: &[String]) -> Result<()> {
     let release_bytes = super::manifest_bytes(&manifest)?;
     let release = ctx.dir.join("release.json");
     let stable = ctx.dir.join("stable.json");
+    let list = ctx.dir.join(programs::FILE);
+    // A commit of the releases repository for a first list, which names no recipe yet.
+    let next_list = |commit: &str| programs::next(&root, &ctx.os, old_list.as_ref(), serial, commit, None);
 
     if let Some(dir) = &prepare {
         let channel = super::new_channel_object();
         let stable_bytes = super::manifest_bytes(&super::channel_copy(&manifest, &channel)?)?;
         super::write_file(dir, "release.json", &release_bytes)?;
         super::write_file(dir, "stable.json", &stable_bytes)?;
-        super::write_sums(dir, &["release.json", "stable.json"])?;
+        super::write_file(dir, programs::FILE, &programs::bytes(&next_list(&remote::clone()?.head()?)?)?)?;
+        super::write_sums(dir, &["release.json", "stable.json", programs::FILE])?;
         println!(
-            "prepared {} in {}. On the offline machine run\n  levitate-release-key sign KEY.age {}/release.json {}/stable.json\n\
+            "prepared {} in {}. On the offline machine run\n  levitate-release-key sign KEY.age {}/release.json {}/stable.json {}/{}\n\
              compare the SHA-256 it prints with {}/SHA256SUMS, bring the folder back and run\n  \
              cargo xtask release publish {distro} --dir {} --signatures {}\nwithin {} days.",
             ctx.tag,
             dir.display(),
             dir.display(),
             dir.display(),
+            dir.display(),
+            programs::FILE,
             dir.display(),
             ctx.dir.display(),
             dir.display(),
@@ -329,7 +342,18 @@ pub fn run(args: &[String]) -> Result<()> {
     }
 
     let signing = if let Some(dir) = &signatures {
-        step("signatures", take_signatures(dir, &manifest, &release_bytes, &release, &stable));
+        step(
+            "signatures",
+            (|| {
+                take_signatures(dir, &manifest, &release_bytes, &release, &stable)?;
+                let prepared = dir.join(programs::FILE);
+                let value: Value = serde_json::from_slice(&fs::read(&prepared)?)?;
+                let bytes = programs::prepared(&prepared, next_list(value["commit"].as_str().unwrap_or_default())?)?;
+                fs::write(&list, bytes)?;
+                fs::copy(super::sig_path(&prepared), super::sig_path(&list))?;
+                Ok(())
+            })(),
+        );
         None
     } else {
         let signing = step("signer", Signing::from_options(&options));
@@ -340,7 +364,8 @@ pub fn run(args: &[String]) -> Result<()> {
                 let stable_bytes = super::manifest_bytes(&super::channel_copy(&manifest, &channel)?)?;
                 fs::write(&release, &release_bytes)?;
                 fs::write(&stable, &stable_bytes)?;
-                let public = signing.sign(&[release.clone(), stable.clone()])?;
+                fs::write(&list, programs::bytes(&next_list(&remote::clone()?.head()?)?)?)?;
+                let public = signing.sign(&[release.clone(), stable.clone(), list.clone()])?;
                 eprintln!("[info] the signer used the key {public} ({})", signing.key().display());
                 Ok(())
             })(),
@@ -363,6 +388,8 @@ pub fn run(args: &[String]) -> Result<()> {
             check_signature("release.json", &release_bytes, &release_sig, &own, trusted_now.as_deref(), &revoked)?;
             check_signature("stable.json", &stable_bytes, &stable_sig, &own, trusted_now.as_deref(), &revoked)?;
             keys::require_one_line_before_cutoff(&root, &stable_sig, "stable.json.sig")?;
+            let list_sig = fs::read_to_string(super::sig_path(&list))?;
+            check_signature(programs::FILE, &fs::read(&list)?, &list_sig, &own, trusted_now.as_deref(), &revoked)?;
             Ok(())
         })(),
     );
@@ -396,11 +423,24 @@ pub fn run(args: &[String]) -> Result<()> {
         }
         println!("  set the body of {} to:\n---\n{release_body}---", ctx.tag);
         println!("  make the release {} public", ctx.tag);
-        println!("  push {} and its .sig ({})", channel_path(&ctx.os), stable.display());
+        for (url, _) in &archives {
+            println!("  upload {url} unless it is there");
+        }
+        println!("  push {} and its .sig ({}), and in the same push", channel_path(&ctx.os), stable.display());
+        println!("  {} and its .sig ({})", programs::path(&ctx.os), list.display());
         println!("  read back {}", remote::raw_url(&channel_path(&ctx.os)));
         return Ok(());
     }
 
+    // The archives of our own programs, whose addresses the release's recipes name. Both writes are
+    // of the everyday gh login.
+    step(
+        "program archives",
+        archives.iter().try_for_each(|(url, sha256)| {
+            programs::upload_archive(url, sha256, &ctx.dir.join(distro_builder::own_programs::ARCHIVES))?;
+            crate::tasks::mirror::hold(&root, url, sha256)
+        }),
+    );
     step("token", signer::use_publish_token(&options, signing.as_ref()));
     step("sources upload", source_gate.upload());
     step("upload", upload(&ctx, &files, current.as_ref().map(Current::serial), &release_body, flag(&options, RESUME)));
@@ -420,12 +460,13 @@ pub fn run(args: &[String]) -> Result<()> {
     }
     step("sources check", source_gate.recheck());
     step("publish release", remote::publish_release(&ctx.tag));
-    step("channel", push_channel(&ctx.os, &stable, &format!(
+    step("channel", push_channel(&ctx.os, &stable, Some(&list), &format!(
         "Channel stable: {} {} (serial {serial})",
         ctx.os,
         manifest["version"].as_str().unwrap_or("")
     ), serial));
     step("read back", read_back(&root, &ctx.os, &stable_bytes));
+    step("read back the programs", programs::read_back(&root, &ctx.os, &fs::read(&list)?));
     let commit = manifest["source"]["commit"].as_str().unwrap_or_default();
     step("tag", crate::tasks::mirror::tag_release(&root, &ctx.os, serial, commit));
     println!(
@@ -781,7 +822,8 @@ fn push_container(ctx: &Ctx, manifest: &Value) -> Result<()> {
 }
 
 /// Step 8 (and `refresh`): commit and push `channels/<os>/stable.json` and its `.sig`.
-pub fn push_channel(os: &str, stable: &Path, message: &str, serial: u64) -> Result<()> {
+/// With `list`, the signed list of program updates goes along in the same push.
+pub fn push_channel(os: &str, stable: &Path, list: Option<&Path>, message: &str, serial: u64) -> Result<()> {
     let clone = remote::clone()?;
     let folder = clone.dir.join("channels").join(os);
     let target = folder.join("stable.json");
@@ -802,6 +844,9 @@ pub fn push_channel(os: &str, stable: &Path, message: &str, serial: u64) -> Resu
     fs::create_dir_all(&folder)?;
     fs::copy(stable, &target)?;
     fs::copy(super::sig_path(stable), folder.join("stable.json.sig"))?;
+    if let Some(list) = list {
+        programs::put(&clone, os, list)?;
+    }
     if !clone.commit_and_push(&["channels"], message)? {
         eprintln!("[info] the channel already holds these bytes");
     }

@@ -60,9 +60,29 @@ impl PubKey {
     }
 }
 
+/// Where the list of withdrawn keys lies beside the keys that count.
+pub fn folder(root: &Path) -> std::path::PathBuf {
+    match super::remote::trial() {
+        Some(dir) => dir.join("keys"),
+        None => root.join(KEYS_DIR),
+    }
+}
+
 /// The public keys committed in `distro/keys/release/`: `git ls-files` only, so an
 /// untracked `.pub` left in the folder is never read as a committed key.
 pub fn committed(root: &Path) -> Result<Vec<PubKey>> {
+    if let Some(dir) = super::remote::trial() {
+        let mut keys = Vec::new();
+        for item in fs::read_dir(dir.join("keys")).with_context(|| format!("reading {}/keys", dir.display()))? {
+            let path = item?.path();
+            if path.extension().is_some_and(|end| end == "pub") {
+                let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+                keys.push(PubKey::parse(&name, &fs::read_to_string(&path)?)?);
+            }
+        }
+        keys.sort_by(|a, b| a.name.cmp(&b.name));
+        return Ok(keys);
+    }
     let output = std::process::Command::new("git")
         .arg("-C")
         .arg(root)

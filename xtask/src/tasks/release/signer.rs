@@ -169,6 +169,10 @@ pub fn token_file(options: &Options) -> Result<Option<PathBuf>> {
 /// Make the publish token the GitHub credential of every `gh` and `git` call of this run
 /// (`GH_TOKEN`, D11). Without a token file the everyday `gh` login is used, and the run says so.
 pub fn use_publish_token(options: &Options, signer: Option<&Signing>) -> Result<()> {
+    if let Some(dir) = super::remote::trial() {
+        eprintln!("[info] everything goes to {}, nothing to GitHub", dir.display());
+        return Ok(());
+    }
     match token_file(options)? {
         Some(file) => {
             let token = match signer {
@@ -203,6 +207,7 @@ pub fn key_path(options: &Options) -> Result<PathBuf> {
     if let Some(key) = super::option(options, "--key") {
         return Ok(PathBuf::from(key));
     }
+    ensure!(super::remote::trial().is_none(), "with RELEASE_TRY_DIR, --key names the key: one made for the trial");
     if let Some(key) = std::env::var_os(KEY_ENV).filter(|v| !v.is_empty()) {
         return Ok(PathBuf::from(key));
     }

@@ -2,7 +2,8 @@
 //!
 //! `--add NAME` writes the next unsigned list into the current folder (the root key signs it
 //! offline); it refuses while a release on offer has no signature by another key, because
-//! withdrawing that key would stop its ISO and its resumed updates. `--publish FILE` pushes a
+//! withdrawing that key would stop its ISO and its resumed updates; the same for the list of
+//! program updates. `--publish FILE` pushes a
 //! signed list, copies it into `distro/keys/release/` as the next base's floor, and reads it
 //! back; it refuses while a release on offer trusts no root key that verifies the list, because
 //! systems on that release cannot apply it.
@@ -13,6 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::keys::{self, PubKey};
+use super::programs;
 use super::remote;
 use super::signer;
 use super::{option, options_all, step, time};
@@ -93,13 +95,26 @@ fn add(root: &Path, name: &str, options: &super::Options) -> Result<()> {
                     }
                 }
             }
+            // A list of program updates signed by this key alone would count for nothing.
+            for os in super::OSES {
+                let Some(list) = programs::read(os)? else { continue };
+                let tag = format!("{os}{}", programs::TAG);
+                if keys::signers(&committed, &list.bytes, &list.sig).into_iter().any(|k| k.raw != key.raw) {
+                    continue;
+                }
+                if leave.contains(&tag.as_str()) {
+                    eprintln!("[warn] the list of program updates of {os} is signed by {name} alone; left so because of --leave-unsigned {tag}");
+                } else {
+                    unsigned.push(tag);
+                }
+            }
             Ok(unsigned)
         })(),
     );
     if !unsigned.is_empty() {
         bail!(
-            "these releases are signed by {name} alone: {}. Withdrawing {name} now would stop their ISOs and resumed \
-             updates. Re-sign each first with `cargo xtask release resign <tag>` (offline with the root key: \
+            "these releases and lists of program updates are signed by {name} alone: {}. Withdrawing {name} now would stop their ISOs, resumed \
+             updates and program updates. Re-sign each first with `cargo xtask release resign <tag>` (offline with the root key: \
              --prepare / --signatures), or pass --leave-unsigned <tag> for a release whose base trusts only {name}",
             unsigned.join(", ")
         );
@@ -208,10 +223,10 @@ fn publish(root: &Path, file: &Path, options: &super::Options) -> Result<()> {
     step(
         "floor",
         (|| {
-            let dir = root.join(keys::KEYS_DIR);
+            let dir = keys::folder(root);
             fs::write(dir.join("revoked.json"), &bytes)?;
             fs::write(dir.join("revoked.json.sig"), &sig)?;
-            eprintln!("[info] copied the list into {} for the next base; commit it", keys::KEYS_DIR);
+            eprintln!("[info] copied the list into {} for the next base; commit it", dir.display());
             Ok(())
         })(),
     );

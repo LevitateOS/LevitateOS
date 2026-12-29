@@ -26,6 +26,19 @@ pub fn run_capture(root: &Path, command: &Command) -> Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+/// Run this xtask with `args` as the builder runs, for what the builder makes as a library, and
+/// return what it printed on standard output.
+pub fn run_self(root: &Path, args: &[&std::ffi::OsStr]) -> Result<String> {
+    let bin = crate::util::repo::own_program();
+    let mut cmd = if elevated() { sudo_command(root, &bin) } else { std::process::Command::new(&bin) };
+    let out = cmd.args(args).current_dir(root).stderr(std::process::Stdio::inherit()).output().with_context(|| format!("running {}", bin.display()))?;
+    if !out.status.success() {
+        let args: Vec<_> = args.iter().map(|arg| arg.to_string_lossy()).collect();
+        bail!("xtask {} failed as root ({})", args.join(" "), out.status);
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
 /// The builder binary, its arguments and the command that starts it (elevated when the
 /// current user is not root).
 fn prepare(root: &Path, command: &Command) -> Result<(std::path::PathBuf, Vec<std::ffi::OsString>, std::process::Command)> {

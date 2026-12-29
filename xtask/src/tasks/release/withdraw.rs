@@ -9,7 +9,11 @@
 
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
+use std::path::Path;
 
+use super::keys;
+use super::programs;
+use super::publish;
 use super::remote;
 use super::{flag, option, parse, step};
 
@@ -45,9 +49,13 @@ pub fn run(args: &[String]) -> Result<()> {
     // The serial systems are offered, from the channel file verified with the committed keys.
     let newest = step(
         "channel",
-        install_tests::release_cache::channel_serial(&root, os).with_context(|| {
-            format!("reading the signed channel of {os} in {}; without it nothing says a newer release is on offer", remote::REPO)
-        }),
+        (|| {
+            let current = publish::current_channel(os)?.with_context(|| {
+                format!("{} has no channel of {os}; without it nothing says a newer release is on offer", remote::REPO)
+            })?;
+            by_us(&root, &current.bytes, &current.sig, &publish::channel_path(os))?;
+            Ok(current.serial())
+        })(),
     );
     let newest_tag = format!("{os}-{newest}");
     let newest_url = format!("https://github.com/{}/releases/tag/{newest_tag}", remote::REPO);
@@ -71,13 +79,24 @@ pub fn run(args: &[String]) -> Result<()> {
             "channels/{os}/stable.json still names serial {newest}; systems are offered {tag}, so its assets stay. \
              Publish a newer release first, or pass --keep-assets \"<reason>\""
         );
+        if let Some(list) = programs::current(&root, os)? {
+            ensure!(
+                list.value["serial"].as_u64() >= Some(newest),
+                "{} is still of serial {}, and the channel is at {newest}; look at what happened before withdrawing anything",
+                programs::path(os),
+                list.value["serial"]
+            );
+        }
         Ok(())
     })());
 
     let names = step("assets", (|| {
         // The release's own manifest, verified with the committed keys, names the files.
-        let published = install_tests::release_cache::fetch(&root, os, serial, Default::default())?;
-        let manifest: &Value = &published.manifest;
+        let url = |file: &str| format!("https://github.com/{}/releases/download/{tag}/{file}", remote::REPO);
+        let read = |file: &str| remote::fetch_url(&url(file))?.with_context(|| format!("{} does not exist", url(file)));
+        let bytes = read("release.json")?;
+        by_us(&root, &bytes, &String::from_utf8_lossy(&read("release.json.sig")?), &format!("{tag}'s release.json"))?;
+        let manifest: Value = serde_json::from_slice(&bytes).with_context(|| format!("{tag}'s release.json is not JSON"))?;
         let mut names = Vec::new();
         for kind in &kinds {
             let member = KINDS.iter().find(|(k, _)| k == kind).map(|(_, m)| *m).unwrap_or(*kind);
@@ -128,6 +147,12 @@ pub fn run(args: &[String]) -> Result<()> {
     } else {
         println!("{tag}: deleted {}; its notes point at {newest_tag}; every other asset stays", deleted.join(", "));
     }
+    Ok(())
+}
+
+/// A committed key signed `bytes`.
+fn by_us(root: &Path, bytes: &[u8], sig: &str, what: &str) -> Result<()> {
+    ensure!(keys::signer(&keys::committed(root)?, bytes, sig).is_some(), "no key of {} signed {what}", keys::KEYS_DIR);
     Ok(())
 }
 

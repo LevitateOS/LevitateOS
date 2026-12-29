@@ -526,6 +526,10 @@ fn upload(tag: &str, path: &Path) -> Result<bool> {
 /// Make the mirror hold the one file `hex` that `url` serves (`release app-update`). Like
 /// `sync`, it writes with the everyday `gh` login.
 pub fn hold(root: &Path, url: &str, hex: &str) -> Result<()> {
+    if super::release::is_trial() {
+        eprintln!("[info] a trial: the mirror would hold {url}");
+        return Ok(());
+    }
     if in_mirror(BASE, hex)? {
         eprintln!("[info] {} is there already", object_url(BASE, hex));
         return Ok(());

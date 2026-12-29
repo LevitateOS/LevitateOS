@@ -2,13 +2,15 @@
 //! (before a revocation, so its ISO and resumed updates keep verifying), and with `--bridge` a
 //! byte copy `bridge.json` signed by the old key alone, for systems that trust only that key.
 //! The bytes of `release.json` never change; only `release.json.sig` (and the bridge pair) are
-//! uploaded, the one exception to "a release the channel shows is frozen".
+//! uploaded, the one exception to "a release the channel shows is frozen". `<os>-programs` as TAG
+//! is the signed list of program updates of that OS.
 
 use anyhow::{Context, Result, ensure};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::keys::{self, PubKey};
+use super::programs;
 use super::publish;
 use super::remote;
 use super::signer::{self, Signing};
@@ -16,6 +18,95 @@ use super::{SIGNING_FLAGS, SIGNING_VALUED, flag, option, step};
 
 fn asset_url(tag: &str, name: &str) -> String {
     format!("https://github.com/{}/releases/download/{tag}/{name}", remote::REPO)
+}
+
+/// The lines of `old` but those by the key `replace`, and the new ones; the dropped lines too.
+fn merge(keys: &[PubKey], replace: Option<&str>, bytes: &[u8], old: &str, new: &str, what: &str) -> Result<(Vec<String>, Vec<String>)> {
+    let trimmed = |text: &str| text.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect::<Vec<_>>();
+    let (dropped, mut lines) = match replace {
+        Some(name) => {
+            let key = keys.iter().find(|k| k.name == name).with_context(|| format!("no key {name} among the committed keys and those of {what}"))?;
+            let (dropped, kept) = keys::split_lines(key, bytes, old);
+            ensure!(!dropped.is_empty(), "the signature of {what} has no line by {name}");
+            (dropped, kept)
+        }
+        None => (Vec::new(), trimmed(old)),
+    };
+    for line in trimmed(new) {
+        if !lines.contains(&line) {
+            lines.push(line);
+        }
+    }
+    Ok((lines, dropped))
+}
+
+/// `resign <os>-programs`: one more signature line on the list of program updates. Its bytes and
+/// number stay, so it is the same list to a computer that has it.
+fn list(root: &Path, os: &str, options: &super::Options) -> Result<()> {
+    let tag = format!("{os}{}", programs::TAG);
+    let replace = option(options, "--replace");
+    ensure!(!flag(options, "--bridge"), "--bridge is for a release; systems of 1.0 read no list of program updates");
+    let list = step("download", programs::read(os).and_then(|list| list.with_context(|| format!("{} has no {}", remote::REPO, programs::path(os)))));
+    let mut signing = None;
+    let new = if let Some(dir) = option(options, "--prepare").map(PathBuf::from) {
+        super::write_file(&dir, programs::FILE, &list.bytes)?;
+        super::write_sums(&dir, &[programs::FILE])?;
+        println!(
+            "prepared {tag} in {0}. On the offline machine run\n  levitate-release-key sign KEY.age {0}/{1}\n\
+             then bring the folder back and run\n  cargo xtask release resign {tag}{2} --signatures {0}",
+            dir.display(),
+            programs::FILE,
+            replace.map(|name| format!(" --replace {name}")).unwrap_or_default()
+        );
+        return Ok(());
+    } else if let Some(dir) = option(options, "--signatures").map(PathBuf::from) {
+        step(
+            "signatures",
+            (|| {
+                super::check_sums(&dir)?;
+                let file = dir.join(programs::FILE);
+                ensure!(fs::read(&file)? == list.bytes, "{} is not the list that is published now; prepare and sign again", file.display());
+                fs::read_to_string(super::sig_path(&file)).with_context(|| format!("reading the signature of {}", file.display()))
+            })(),
+        )
+    } else {
+        let signer = step("signer", Signing::from_options(options));
+        let scratch = tempfile::tempdir()?;
+        let file = super::write_file(scratch.path(), programs::FILE, &list.bytes)?;
+        step("sign", signer.sign(std::slice::from_ref(&file)).map(|_| ()));
+        signing = Some(signer);
+        fs::read_to_string(super::sig_path(&file))?
+    };
+    let sig = step(
+        "verify",
+        (|| {
+            let current = publish::current_channel(os)?.with_context(|| format!("{os} has no channel"))?;
+            let own = publish::current_trust(root, &current)?;
+            ensure!(!keys::signers(&own, &list.bytes, &new).is_empty(), "the new signature verifies with none of the keys systems of {os} trust");
+            let (lines, _) = merge(&keys::union(&keys::committed(root)?, &own), replace, &list.bytes, &list.sig, &new, &tag)?;
+            let sig = lines.join("\n") + "\n";
+            let revoked = publish::current_revoked(root)?;
+            ensure!(
+                keys::signers(&own, &list.bytes, &sig).into_iter().any(|key| !revoked.iter().any(|r| r.raw == key.raw)),
+                "the new signature verifies with no key that is not withdrawn"
+            );
+            Ok(sig)
+        })(),
+    );
+    step("token", signer::use_publish_token(options, signing.as_ref()));
+    step(
+        "publish",
+        (|| {
+            let clone = remote::clone()?;
+            let path = clone.dir.join(programs::path(os));
+            ensure!(fs::read(&path)? == list.bytes, "the list of {os} changed meanwhile; run the command again");
+            fs::write(super::sig_path(&path), &sig)?;
+            clone.commit_and_push(&["channels"], &format!("Program updates of {os}: signatures")).map(|_| ())
+        })(),
+    );
+    step("read back", programs::read_back(root, os, &list.bytes));
+    println!("re-signed the list of program updates of {os}, number {}", list.number());
+    Ok(())
 }
 
 pub fn run(args: &[String]) -> Result<()> {
@@ -26,6 +117,13 @@ pub fn run(args: &[String]) -> Result<()> {
     let (positional, options) = super::parse(args, &valued, &flags)?;
     ensure!(positional.len() == 1, "resign needs the release tag (<os>-<serial>)\n\n{}", super::USAGE);
     let tag = positional[0].clone();
+    if let Some(os) = tag.strip_suffix(programs::TAG).filter(|os| super::OSES.contains(os)) {
+        ensure!(
+            option(&options, "--prepare").is_none() || option(&options, "--signatures").is_none(),
+            "--prepare and --signatures are two separate runs"
+        );
+        return list(&crate::util::repo::repo_root()?, os, &options);
+    }
     let replace = option(&options, "--replace").map(str::to_owned);
     let bridge = flag(&options, "--bridge");
     ensure!(!bridge || replace.is_some(), "--bridge keeps the replaced key's line for 1.0 systems; name that key with --replace NAME");
@@ -99,23 +197,7 @@ pub fn run(args: &[String]) -> Result<()> {
                  ignore it",
                 release_keys.iter().map(|k| k.name.as_str()).collect::<Vec<_>>().join(", ")
             );
-            let (dropped, kept) = match &replace {
-                Some(name) => {
-                    let key: &PubKey = all.iter().find(|k| &k.name == name).with_context(|| {
-                        format!("no key {name} among the committed keys and {tag}'s own keys")
-                    })?;
-                    let (dropped, kept) = keys::split_lines(key, &bytes, &old_sig);
-                    ensure!(!dropped.is_empty(), "{tag}'s release.json.sig has no line by {name}");
-                    (dropped, kept)
-                }
-                None => (Vec::new(), old_sig.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect()),
-            };
-            let mut lines = kept;
-            for line in new_sig.lines().map(str::trim).filter(|l| !l.is_empty()) {
-                if !lines.iter().any(|l| l == line) {
-                    lines.push(line.to_owned());
-                }
-            }
+            let (lines, dropped) = merge(&all, replace.as_deref(), &bytes, &old_sig, &new_sig, &tag)?;
             let merged = lines.join("\n") + "\n";
             // 1.0 systems read the bridge release's release.json.sig and accept only one line.
             if let Some((os, serial)) = tag.rsplit_once('-')

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use super::keys::{self, PubKey};
 use super::publish::{self, Current};
+use super::programs::{self, List};
 use super::remote;
 use super::signer::{self, Signing};
 use super::{SIGNING_FLAGS, SIGNING_VALUED, option, step, time};
@@ -25,7 +26,7 @@ fn oses(root: &Path, which: Option<&str>) -> Result<Vec<String>> {
 }
 
 /// The current channel without what only a channel carries: the release's own manifest.
-pub(super) fn release_manifest(channel: &Value) -> Value {
+fn release_manifest(channel: &Value) -> Value {
     let mut copy = channel.clone();
     if let Some(object) = copy.as_object_mut() {
         object.remove("channel");
@@ -45,6 +46,8 @@ pub(super) fn release_asset(os: &str, serial: u64) -> Result<Value> {
 pub(super) struct Refresh {
     pub os: String,
     pub current: Current,
+    /// The signed list of program updates, once a release came with one.
+    pub list: Option<List>,
     trusted_now: Vec<PubKey>,
     own: Vec<PubKey>,
     pub file: PathBuf,
@@ -79,7 +82,17 @@ pub(super) fn check_current(root: &Path, os: &str, folder: &Path) -> Result<Refr
     let own = keys::from_manifest(&current.manifest)?;
     // A release from before `keys` was recorded (1.0): its systems trust what verifies its channel.
     let own = if own.is_empty() { trusted_now.clone() } else { own };
+    let list = programs::current(root, os)?;
+    if let Some(list) = &list {
+        ensure!(
+            list.value["serial"] == serde_json::json!(serial),
+            "{} is of serial {}, and the channel is at {serial}; `release publish` pushes both in one go, so look at what happened",
+            programs::path(os),
+            list.value["serial"]
+        );
+    }
     Ok(Refresh {
+        list,
         file: folder.join(os).join("stable.json"),
         os: os.to_owned(),
         current,
@@ -114,6 +127,9 @@ pub fn refresh(args: &[String]) -> Result<()> {
                     let (bytes, prepared) = r.prepared()?;
                     let fresh = super::manifest_bytes(&super::channel_copy(&r.current.manifest, &prepared["channel"])?)?;
                     ensure!(fresh == bytes, "{} is not the current {} channel with a new channel object; prepare again", r.file.display(), r.os);
+                    if let Some(next) = r.next_list(&root)? {
+                        programs::prepared(&programs::file_in(&folder, &r.os), next)?;
+                    }
                 }
                 Ok(())
             })(),
@@ -125,32 +141,47 @@ pub fn refresh(args: &[String]) -> Result<()> {
             let bytes = super::manifest_bytes(&super::channel_copy(&r.current.manifest, &channel)?)?;
             fs::create_dir_all(r.file.parent().unwrap())?;
             fs::write(&r.file, bytes)?;
+            if let Some(next) = r.next_list(&root)? {
+                fs::write(programs::file_in(&folder, &r.os), programs::bytes(&next)?)?;
+            }
         }
+        let files: Vec<PathBuf> = checked.iter().flat_map(|r| r.files(&folder)).collect();
         if prepare.is_some() {
-            let names: Vec<String> = checked.iter().map(|r| format!("{}/stable.json", r.os)).collect();
+            let names = files.iter().map(|file| Ok(file.strip_prefix(&folder)?.to_string_lossy().into_owned())).collect::<Result<Vec<_>>>()?;
             super::write_sums(&folder, &names.iter().map(String::as_str).collect::<Vec<_>>())?;
             println!(
                 "prepared in {}. On the offline machine run\n  levitate-release-key sign KEY.age {}\nthen bring the folder \
                  back and run\n  cargo xtask release refresh {} --signatures {}",
                 folder.display(),
-                checked.iter().map(|r| r.file.display().to_string()).collect::<Vec<_>>().join(" "),
+                files.iter().map(|file| file.display().to_string()).collect::<Vec<_>>().join(" "),
                 positional[0],
                 folder.display()
             );
             return Ok(());
         }
         let signing = step("signer", Signing::from_options(&options));
-        step("sign", signing.sign(&checked.iter().map(|r| r.file.clone()).collect::<Vec<_>>()).map(|_| ()));
+        step("sign", signing.sign(&files).map(|_| ()));
         Some(signing)
     };
-    verify(&root, &checked);
+    verify(&root, &checked, &folder);
     step("token", signer::use_publish_token(&options, signing.as_ref()));
-    push(&root, &checked, "refresh")
+    push(&root, &checked, &folder)
 }
 
 impl Refresh {
+    /// The list with new dates and the next number.
+    fn next_list(&self, root: &Path) -> Result<Option<Value>> {
+        self.list.as_ref().map(|list| programs::next(root, &self.os, Some(list), self.current.serial(), "", None)).transpose()
+    }
+
+    /// The files to sign.
+    fn files(&self, folder: &Path) -> Vec<PathBuf> {
+        let list = self.list.as_ref().map(|_| programs::file_in(folder, &self.os));
+        std::iter::once(self.file.clone()).chain(list).collect()
+    }
+
     /// The channel file a `--prepare` run wrote, signed since: its bytes and what they say.
-    pub(super) fn prepared(&self) -> Result<(Vec<u8>, Value)> {
+    fn prepared(&self) -> Result<(Vec<u8>, Value)> {
         let bytes = fs::read(&self.file)?;
         let prepared: Value = serde_json::from_slice(&bytes)?;
         let issued = prepared["channel"]["issued"].as_str().and_then(time::parse).context("no channel.issued")?;
@@ -167,7 +198,7 @@ impl Refresh {
 }
 
 /// Step `verify`: systems on each channel's release accept the signed files.
-pub(super) fn verify(root: &Path, checked: &[Refresh]) {
+fn verify(root: &Path, checked: &[Refresh], folder: &Path) {
     step(
         "verify",
         (|| {
@@ -177,31 +208,65 @@ pub(super) fn verify(root: &Path, checked: &[Refresh]) {
                 let sig = fs::read_to_string(super::sig_path(&r.file))?;
                 publish::check_signature(&format!("{} stable.json", r.os), &bytes, &sig, &r.own, Some(&r.trusted_now), &revoked)?;
                 keys::require_one_line_before_cutoff(root, &sig, &format!("{} stable.json.sig", r.os))?;
+                if r.list.is_some() {
+                    verify_list(root, r, &programs::file_in(folder, &r.os))?;
+                }
             }
             Ok(())
         })(),
     );
 }
 
-/// Push each signed channel file and read it back; `what` names the change in the commit.
-pub(super) fn push(root: &Path, checked: &[Refresh], what: &str) -> Result<()> {
+/// Systems on the release accept the signed list `file`.
+pub(super) fn verify_list(root: &Path, r: &Refresh, file: &Path) -> Result<()> {
+    let sig = fs::read_to_string(super::sig_path(file))?;
+    let revoked = publish::current_revoked(root)?;
+    publish::check_signature(&format!("{} list of program updates", r.os), &fs::read(file)?, &sig, &r.own, Some(&r.trusted_now), &revoked)
+}
+
+/// Push each signed channel file with its list, and read them back.
+fn push(root: &Path, checked: &[Refresh], folder: &Path) -> Result<()> {
     for r in checked {
         let serial = r.current.serial();
+        let list = r.list.as_ref().map(|_| programs::file_in(folder, &r.os));
         step(
             &format!("channel {}", r.os),
-            publish::push_channel(&r.os, &r.file, &format!("Channel stable: {what} {} (serial {serial})", r.os), serial),
+            publish::push_channel(&r.os, &r.file, list.as_deref(), &format!("Channel stable: refresh {} (serial {serial})", r.os), serial),
         );
         let bytes = fs::read(&r.file)?;
         step(&format!("read back {}", r.os), publish::read_back(root, &r.os, &bytes));
+        if let Some(list) = &list {
+            step(&format!("read back the programs of {}", r.os), programs::read_back(root, &r.os, &fs::read(list)?));
+        }
         let manifest: Value = serde_json::from_slice(&bytes)?;
         println!(
-            "{what} {} done (serial {serial}): issued {}, expires {}",
+            "refresh {} done (serial {serial}): issued {}, expires {}",
             r.os,
             manifest["channel"]["issued"].as_str().unwrap_or(""),
             manifest["channel"]["expires"].as_str().unwrap_or("")
         );
     }
     Ok(())
+}
+
+/// What `status` says of the list of program updates.
+fn list_status(os: &str, list: &List, keys: &[PubKey], serial: u64, failed: &mut Vec<String>) {
+    println!("  {}", programs::summary(list));
+    let signers = keys::signers(keys, &list.bytes, &list.sig);
+    match signers.is_empty() {
+        true => failed.push(format!("{os}: the signature of the list of program updates does not verify")),
+        false => println!("    signer: {}", signers.iter().map(|k| k.name.as_str()).collect::<Vec<_>>().join(", ")),
+    }
+    if list.value["serial"] != serde_json::json!(serial) {
+        failed.push(format!("{os}: the list of program updates is of serial {}, and the channel is at {serial}", list.value["serial"]));
+    }
+    let date = |name: &str| list.value[name].as_str().unwrap_or("?").to_owned();
+    let days = time::parse(&date("expires")).map_or(-1, |until| (until - time::now()).div_euclid(time::DAY));
+    println!("    issued {}, expires {}, {days} day(s) left", date("issued"), date("expires"));
+    if days < super::STATUS_MIN_DAYS {
+        failed.push(format!("{os}: {days} day(s) left for the program updates; run `cargo xtask release refresh {os}`"));
+    }
+    println!("    read by systems at {}", remote::raw_url(&programs::path(os)));
 }
 
 pub fn status(args: &[String]) -> Result<()> {
@@ -234,7 +299,6 @@ pub fn status(args: &[String]) -> Result<()> {
                 keys::sig_lines(&current.sig).map(|l| l.len()).unwrap_or(0)
             );
         }
-        println!("  {}", super::app_update::summary(manifest));
         let issued = manifest["channel"]["issued"].as_str();
         let expires = manifest["channel"]["expires"].as_str();
         match (issued, expires.and_then(time::parse)) {
@@ -248,6 +312,14 @@ pub fn status(args: &[String]) -> Result<()> {
             _ => {
                 println!("  no channel object (issued, expires): systems report it as stale");
                 failed.push(format!("{os}: the channel carries no expiry date; run `cargo xtask release refresh {os}`"));
+            }
+        }
+        match programs::read(&os)? {
+            Some(list) => list_status(&os, &list, &candidates, current.serial(), &mut failed),
+            // Releases up to 1.3 have the updates in the channel file, and no list.
+            None => {
+                let old: Vec<String> = programs::offered(manifest, None).iter().map(|(name, version)| format!("{name} {version}")).collect();
+                println!("  program updates: no list yet; in the channel file: {}", if old.is_empty() { "none".into() } else { old.join(", ") });
             }
         }
         println!("  read by systems at {}", remote::raw_url(&publish::channel_path(&os)));

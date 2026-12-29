@@ -8,7 +8,8 @@
 //! an asset whose SHA-256 digest matches is skipped), moves the channel pointer
 //! (`channels/<os>/stable.json`, the manifest plus a `channel` object with its expiry) and
 //! reads it back. xtask never reads a private key: the installed `levitate-release-key` signs
-//! (`signer`). `refresh` re-signs the channels before they expire, `status` shows them,
+//! (`signer`). `programs` is the signed list of program updates beside the channel, which
+//! `app-update` adds to and every other command knows. `refresh` re-signs the channels before they expire, `status` shows them,
 //! `resign` adds a signature line to a published release, `revoke` publishes the root-signed
 //! list of withdrawn keys. `site` records a prepared release in the website's data file and the
 //! runs that proved it in its notes file.
@@ -17,8 +18,9 @@
 //! an old release's ISO and boot part once the channel names a newer one.
 
 pub mod app_update;
-mod group_update;
 mod keys;
+mod own_update;
+mod programs;
 mod publish;
 mod remote;
 mod resign;
@@ -27,7 +29,6 @@ mod signer;
 mod sources;
 mod status;
 mod time;
-mod tool_update;
 mod withdraw;
 
 use anyhow::{Context, Result, bail, ensure};
@@ -79,13 +80,11 @@ pub const USAGE: &str = "usage:
   cargo xtask release refresh OS|all [SIGNING] [--token FILE] [--prepare DIR | --signatures DIR]
   cargo xtask release app-update DISTRO firefox [--package URL] [--notes URL] [--recipe-from-tree]
         [SIGNING] [--token FILE] [--dry-run] [--prepare DIR | --signatures DIR]
-  cargo xtask release app-update DISTRO recab|recab-gui|updater-gui|recagent|recboot|recipe|recmcp|recupdate [--from-serial N]
-        [--works-with-release-ginux] [--leave-out SOURCE[,SOURCE]] [--notes URL] [SIGNING] [--token FILE] [--dry-run]
-        [--prepare DIR | --signatures DIR]
-  cargo xtask release app-update DISTRO rec-apps|web-console|login-screen|firewall [--from-serial N]
-        [--notes URL] [SIGNING] [--token FILE] [--dry-run] [--prepare DIR | --signatures DIR]
+  cargo xtask release app-update DISTRO recab|recagent|recboot|recguest|recipe|recmcp|recupdate|recab-gui|updater-gui|
+        firewall|login-screen|rec-apps|web-console [--from-serial N] [--ginux-tried-on N] [--notes URL]
+        [SIGNING] [--token FILE] [--dry-run] [--prepare DIR | --signatures DIR]
   cargo xtask release status [OS|all]
-  cargo xtask release resign TAG [SIGNING] [--token FILE] [--replace NAME [--bridge]]
+  cargo xtask release resign TAG|OS-programs [SIGNING] [--token FILE] [--replace NAME [--bridge]]
         [--prepare DIR | --signatures DIR]
   cargo xtask release revoke --add NAME [--reason TEXT] [--public KEY] [--leave-unsigned TAG]...
   cargo xtask release revoke --publish FILE [--token FILE] [--allow-unreached TAG]...
@@ -124,19 +123,22 @@ trusts), test hooks (the live initramfs, the live overlay and the ISO's live UKI
 hook and no video=; --allow-test-hooks publishes anyway and records `test_hooks: true` in the
 signed manifest), provenance (`source` committed, pushed and clean; --allow-dirty, --allow-unpushed), mirror
 (every file the tree pins is in the LevitateOS mirror; --skip-mirror-check), tag free, serial
-(exactly the channel's serial + 1; --allow-serial-gap allows more), app updates (the release's
-Firefox is not older than the signed update of it in the channel, which the new channel no longer
-carries; --allow-older-apps publishes anyway), sign (release.json and the
-channel copy stable.json with `channel` {issued, expires = issued + 45 days}, one signer run),
-verify (both signatures with a key of this release's `keys` and with a key systems on the current
+(exactly the channel's serial + 1; --allow-serial-gap allows more), programs (no program is older
+than its signed update, for Firefox --allow-older-apps publishes anyway, and the archives its own
+recipes name are in programs/ of the release folder), sign (release.json, the
+channel copy stable.json with `channel` {issued, expires = issued + 45 days}, and programs.json, the
+next list of program updates with everything it had, the first one empty; one signer run),
+verify (the signatures with a key of this release's `keys` and with a key systems on the current
 release trust, none withdrawn), trust path (both signatures verify with the keys the bases of
 serial 1 and of the current channel serial carry, one signature line for serial 1; --break-trust-of
-N, repeatable, accepts that serial N's systems lose the update path), token, sources upload (as
+N, repeatable, accepts that serial N's systems lose the update path), program archives (uploaded to
+LevitateOS/prebuilt and the mirror when they lack them, with the everyday gh login), token, sources upload (as
 `release sources`: upload what the buckets lack, push index.tsv, HEAD-check every mirror URL), upload
 (into a draft release; an asset is skipped only when GitHub's SHA-256 digest matches; a release the
 channel already shows is never changed, and one already public needs --resume), check assets,
 sources check (every mirror URL of SOURCES.txt answers 200 with its size, again), publish release
-(the draft becomes public), channel (commit and push channels/<os>/stable.json + .sig), read back (from the raw URL, as recupdate reads it), tag
+(the draft becomes public), channel (commit and push channels/<os>/stable.json and
+channels/<os>/programs/index.json, each with its .sig, in one push), read back (from the raw URL, as recupdate reads it), tag
 (the superproject commit `source` names, as <os>-<serial>, pushed).
 --dry-run runs the steps up to trust path and sends nothing. --prepare DIR runs the steps up to serial
 and writes the bytes to sign into DIR (with SHA256SUMS) for an offline signer; --signatures DIR
@@ -163,41 +165,47 @@ reads that tag's release.json, and defaults the notes file to its version (--not
 another, whose version must be the tag's), so one release's notes never replace another's. The
 ISO's SHA-512 comes from the release folder --dir names, which must hold that tag's version, else
 from the website's data file when that holds this version.
-refresh re-signs the channel of an OS (or both, one passphrase) with new issued and expires dates,
-everything else unchanged (the app updates too), then pushes and reads it back. app-update puts a
-newer Firefox into the channel of the release that is published now, and changes nothing else:
-systems of that release then offer it, and older recupdates ignore it. It takes the recipe and the
-pins the channel or else the release has (--recipe-from-tree: this tree's firefox.rhai), and the
-newest build in the distribution's stable repository or the one at --package URL (a signed build
-at Koji, or a file of the Alpine release). Steps: current (as refresh), release tree (the source
-the release names), package (newer than what systems have; the distribution's signature),
-scripts (the ledger distro/package-scripts/), requirements (rpm or apk itself, over the packages
-the release has for certain), recipe (pins written, Recipe reads the result), channel size, sign,
-verify, mirror (uploads the package to LevitateOS/mirror when it lacks it, with the everyday gh
-login), channel and read back. --notes URL is the advisory. --dry-run stops before sign and prints
-what would be published. A bad update is replaced by a newer one; there is no way to take one
-back. With the name of a rec* tool it publishes that tool alone: the archive LevitateOS/prebuilt has
-for this tree's source, when its version is higher than what systems have. It brings the programs, and
-the tool's own files under /usr that changed since the release (a service file, a menu entry, an
-icon). It is refused, with the case named, when it needs a system release: a changed file under
-/etc, a new service, another runtime or other libraries, or a change to recinit-boot, recboot's
-program that starts the computer. --leave-out SOURCE: the program works on the release without this
-change, which then waits for the system release.
---works-with-release-ginux: Recipe was tried with the release's Ginux. --from-serial N offers it to
-systems still on the releases from N on too. rec-apps (Recipe and Recdirstat), web-console (recweb),
-login-screen (reclogin) and firewall (recfirewall) are groups: the update is this tree's recipe of
-the group with that archive and the release's distribution packages, for systems that have the
-group. Recipe makes the release's tree and the new one, and a difference in /etc, in what starts
-with the computer or in the accounts refuses it. These, and a tool that brings more than its programs, go
-into the list `more`, which a recupdate before 0.4.0 does not read. status prints each channel's serial,
-signer, app updates, issued, expires and days left (exit 1 below 10 days), and the bridge URL for 1.0 systems
-once a cut-off is set in distro/keys/release/README.md.
+refresh re-signs the channel of an OS (or all, one passphrase) and its list of program updates with
+new issued and expires dates, everything else unchanged but the list's number, which goes up, then
+pushes both in one go and reads them back.
+app-update puts a newer version of one program into the signed list of program updates,
+channels/<os>/programs/index.json, with its recipe beside it: systems of the releases it is for then
+offer it. The first list comes with a release. Steps for one of our own programs: current (as
+refresh), list, program (this tree's version is above what systems have; its archive, made here or
+the one LevitateOS/prebuilt has for this tree's source; its recipe, filled in; Recipe makes the
+package of each release from --from-serial N on, default the newest, that of the update before and
+the new one, and compares them), list to sign, sign, verify, archive (uploaded to LevitateOS/prebuilt
+when it is one of ours that is not there yet, and to LevitateOS/mirror, with the everyday gh login),
+token, publish (the recipe in one commit, the list that names that commit in the next, one push) and
+read back. It is refused, with the case named, when it needs a system release: a file beside the
+release keys, a new or removed service, a change under /etc, in what starts with the computer or in
+the accounts, other distribution packages or libraries. So is a recipe that starts a program.
+--ginux-tried-on N: Recipe brings another Ginux than the release has, and a recipe was run with it
+on an installed system of release N, the one of --from-serial, with the compiler image of that
+release. firewall (recfirewall), login-screen (reclogin), rec-apps (Recipe and Recdirstat) and
+web-console (recweb) are groups: this tree's recipe of the group with that archive and the release's
+distribution packages, for systems that have the group.
+Firefox takes the recipe and the pins of the update before or else of the release
+(--recipe-from-tree: this tree's firefox.rhai), and the newest build in the distribution's stable
+repository or the one at --package URL (a signed build at Koji, or a file of the Alpine release).
+Its own steps: release tree (the source the release names), package (newer than what systems have;
+the distribution's signature), scripts (the ledger distro/package-scripts/), requirements (rpm or apk
+itself, over the packages the release has for certain).
+--notes URL is the advisory. --dry-run stops before the list and prints the entry and the recipe. A
+bad update is replaced by a newer one; there is no way to take one back.
+status prints each channel's serial, signer, issued, expires and days left, and the same of its list
+of program updates with what is in it (exit 1 below 10 days for either, or when the two are not of
+the same release), and the bridge URL for 1.0 systems once a cut-off is set in
+distro/keys/release/README.md.
+RELEASE_TRY_DIR=DIR tries any of these on a local folder in place of GitHub: DIR/releases.git is the
+releases repository, DIR/OWNER/REPO/TAG/ holds the assets of a release, DIR/keys the public keys, and
+--key must name a key made for it.
 resign adds one signature line to a published release's release.json.sig (the bytes of release.json
 never change); --replace NAME drops the lines of key NAME instead of keeping them, and --bridge
 then also uploads bridge.json + bridge.json.sig signed by NAME alone, for systems that trust only
-that key.
+that key. OS-programs in place of a tag adds the line to that OS's list of program updates.
 revoke --add writes the next unsigned revoked.json into the current folder and prints the offline
-signing command; it refuses while a release on offer has no signature by another key
+signing command; it refuses while a release on offer or a list of program updates has no signature by another key
 (--leave-unsigned TAG for a release whose base trusts only NAME). revoke --publish verifies FILE.sig
 with a committed root key, refuses while a release on offer names no root key in its `keys` that
 verifies the list (--allow-unreached TAG), pushes channels/revoked.json (+ .sig), copies both
@@ -256,6 +264,7 @@ pub fn run(args: &[String]) -> Result<()> {
         Some("publish") => publish::run(&args[1..]),
         Some("refresh") => status::refresh(&args[1..]),
         Some("app-update") => app_update::run(&args[1..]),
+        Some(own_update::MAKE_ARCHIVE) => own_update::make_archive(&args[1..]),
         Some("status") => status::status(&args[1..]),
         Some("resign") => resign::run(&args[1..]),
         Some("revoke") => revoke::run(&args[1..]),
@@ -337,8 +346,8 @@ fn manifest_bytes(manifest: &Value) -> Result<Vec<u8>> {
     Ok(text.into_bytes())
 }
 
-/// The channel copy of a manifest: the manifest plus its `channel` object. The channel's own
-/// `app_updates`, when `manifest` is a channel's, stay.
+/// The channel copy of a manifest: the manifest plus its `channel` object. The `app_updates` that
+/// the channel of a release up to 1.3 has stay.
 fn channel_copy(manifest: &Value, channel: &Value) -> Result<Value> {
     let mut copy = manifest.clone();
     copy.as_object_mut()
@@ -999,6 +1008,28 @@ pub(crate) fn newest_release_dir(root: &Path, distro: &str) -> Result<PathBuf> {
             base.display()
         )
     })
+}
+
+/// Whether everything goes to a local folder ([`remote::trial`]).
+pub(crate) fn is_trial() -> bool {
+    remote::trial().is_some()
+}
+
+/// The variant whose systems call themselves `os`.
+fn variant_of(root: &Path, os: &str) -> Result<distro_contract::Variant> {
+    for item in fs::read_dir(root.join("distro/variants"))? {
+        let id = item?.file_name().to_string_lossy().into_owned();
+        if let Ok(variant) = distro_contract::load(root, &id)
+            && variant.contract.identity.os_id == os
+        {
+            return Ok(variant);
+        }
+    }
+    bail!("no variant in distro/variants is {os}")
+}
+
+fn sha256(bytes: &[u8]) -> String {
+    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn sha256_file(path: &Path) -> Result<String> {
