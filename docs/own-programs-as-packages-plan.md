@@ -89,7 +89,7 @@ first. Needs: the answers. Done: Recipe reads both forms; nothing uses them. Che
 The list is `src/own_programs.rs`, the index `catalog::programs`. For B6: `recipe_digest` in the list is Recipe's own digest of the recipe
 (`Declaration::producer_digest`), not the SHA-256 of the file; with a wrong one the program counts as not yet updated.
 
-**B2 Each program's recipe and its files.** Eight small jobs, one per repository: recab, recupdate, recmcp, recboot, recagent, recguest, `tools/gui` (recab-gui
+**B2 Each program's recipe and its files. Written, but for recipe's own.** Eight small jobs, one per repository: recab, recupdate, recmcp, recboot, recagent, recguest, `tools/gui` (recab-gui
 and updater-gui) and recipe. Each gets its recipe beside the code, and its archive carries all files of section 3.
 - recboot: the archive also holds recinit-boot, and the recipe does not name it.
 - recguest: its service and device rule are copied from `os-recipes/installed-system.rhai`. B6 takes them out there, so an image made in between still has them.
