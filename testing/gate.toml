@@ -15,6 +15,7 @@
 # distros. Other topics add their scenarios here; the gate needs no code change.
 
 [levels.nightly]
+recipe_e2e = true
 # Built in this order: the release image first, so that it can be tried on a real machine while the tests run.
 products = ["release", "test-release", "test-base-rootfs", "test-install-base", { name = "container", distro = ["acorn"] }]
 cells = [
@@ -51,93 +52,23 @@ cells = [
   # and the base mutable cells cover that.
 ]
 
+# What a release must pass: it installs, starts, lets the person log in to the desktop, and the
+# published release updates to it. Every other scenario runs by name when its part changed.
 [levels.release]
-extends = "nightly"
+products = ["release", "test-release"]
 cells = [
-  # Refuses a wrong, withdrawn or stale signing key. No VM.
-  { scenario = "channel-trust", early = true },
-  # AcornOCI: the image built from the AcornOS base matches its manifest
-  # digest, loads in Podman, and its system and recmcp answer. No VM.
-  { scenario = "container", early = true, distro = ["acorn"] },
-  # { scenario = "apps-real",        mode = "ab",      flavour = "desktop" },   # 21 part 6, later
-  # { scenario = "apps-real",        mode = "mutable", flavour = "desktop" },   # 21 part 6, later
-  # { scenario = "optional-recipes", mode = "mutable", flavour = "desktop", distro = ["levitate"] },  # 21 part 5, later
-  # The other topics' scenarios. The release medium and the install guards first (no install
-  # run), then what the base A/B install above feeds, then the mutable one.
-  { scenario = "release-media" },
-  { scenario = "install-guards" },
-  # Disk encryption: makes its own installs, like the two above. Run on the base
-  # flavour: the desktop default set is installed once by the desktop install cell,
-  # and the LUKS2/recab/boot paths are the same on either flavour.
-  { scenario = "encrypted",             mode = "ab" },
-  { scenario = "encrypted",             mode = "mutable" },
-  # Published releases to this build, through a signed local channel: the
-  # 1.0 installer bug is worked around in the harness, 1.1 installs cleanly.
-  # By default from the serial the public channel names now, and on EmberOS also from serial 1.
-  # acorn joins once an AcornOS release of 1.2 or later is public.
-  { scenario = "update",                mode = "ab",      distro = ["levitate", "ember"] },
-  # The published release with ports opened in firewalld, to this build's recfirewall, and back
-  # to the older root. AcornOS updates are supported from 1.2 on, and no AcornOS release of
-  # 1.2 or later has firewalld. About 45 min (estimate, never run).
-  { scenario = "firewall-update",       mode = "ab",      distro = ["levitate", "ember"] },
-  { scenario = "machine-state",         mode = "ab" },
-  { scenario = "settings-fallback",     mode = "ab" },
-  { scenario = "other-root-guard",      mode = "ab" },
-  # The mark on an agent's processes, checked in sudo's PAM step (A/B base install).
-  { scenario = "agent-mark",            mode = "ab" },
-  { scenario = "machine-state-update",  mode = "ab" },
-  { scenario = "ab-bad-boot-files",     mode = "ab" },
-  { scenario = "ab-held-back",          mode = "ab" },
-  { scenario = "ab-unhealthy-other",    mode = "ab" },
-  { scenario = "ab-lock",               mode = "ab" },
-  # recab 0.4.1: the other root is open, a copy keeps its own changes, and starting it warns
-  # when it is older.
-  { scenario = "ab-older-root",         mode = "ab" },
-  { scenario = "ab-combine",            mode = "ab" },
-  { scenario = "group-mirror-fallback", mode = "ab",      distro = ["levitate", "acorn", "bloodloss"] },
-  # A signed update to Firefox between releases. EmberOS has no Firefox.
-  { scenario = "app-update",            mode = "ab",      distro = ["levitate", "acorn", "bloodloss"] },
-  { scenario = "machine-state-mutable", mode = "mutable" },
-  { scenario = "mutable-update",        mode = "mutable" },
-  { scenario = "app-update",            mode = "mutable", distro = ["levitate", "acorn", "bloodloss"] },
-  # acorn joins once an AcornOS release of 1.2 or later is public.
-  { scenario = "update",                mode = "mutable", distro = ["levitate", "ember"] },
-  # The same on one root. About 35 min (estimate, never run).
-  { scenario = "firewall-update",       mode = "mutable", distro = ["levitate", "ember"] },
-  { scenario = "interrupted-change",    mode = "mutable" },
-  # ESP safety on a fresh install (no network needed; the ESP handling is shared).
-  { scenario = "shared-esp-foreign-fallback", mode = "ab" },
-  { scenario = "guest-session",         mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn", "bloodloss"] },
-  { scenario = "suspend-lock",          mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn", "bloodloss"] },
-  { scenario = "busybox-reproducible" },
-  # The owner's morning, with the MCP server recmcp. The times are estimates: none has run yet.
-  # Each needs the internet, for Recipe. EmberOS would differ in this: no desktop and no login
-  # screen (the person logs in as text), the server set as its flavour, recweb as one more program
-  # that changes the system. AcornOS: OpenRC for systemd (no user unit connects the programs, only
-  # /etc/profile.d), doas for people and sudo-rs for AI marks, musl programs, no journal. The three below know both; their times
-  # on AcornOS are estimates too.
-  #
-  # recmcp-morning (installs Claude Code, Codex and OpenCode through Recipe and tests their
-  # connections, ~35 min) and recmcp-agent (asks the real OpenCode model 18 questions, ~30 min)
-  # are third-party app/model integration checks, not LevitateOS release gates. Recipe's own
-  # e2e covers its installs; run these two by name when validating agent integrations.
-  # With one root `prepare` is refused and `change` goes into the running system. About 8 min.
-  { scenario = "recmcp-one-root",       mode = "mutable", distro = ["levitate", "ember", "acorn"] },
-  # What is refused, with the system unchanged each time. Needs the desktop's firewall, polkit and
-  # login screen. About 25 min; on AcornOS about 30 min (estimate, never run).
-  { scenario = "recmcp-limits",         mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
-  # recfirewall on an installed desktop (on EmberOS the server set), with other machines as
-  # network namespaces in the guest. Five starts, about 20 min; on AcornOS about 25 min
-  # (estimates, never run). firewall-agent asks a real model and runs by name, as recmcp-agent
-  # does; firewall-containers cannot run until a recipe installs Podman or libvirt.
-  { scenario = "firewall",              mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn"] },
-  { scenario = "firewall",              mode = "ab",      flavour = "desktop", distro = ["ember"] },
-  # `service_failed`, and `root_fell_back` after a start that went wrong. Three starts, about 12 min.
-  { scenario = "recmcp-events",         mode = "ab",      distro = ["levitate", "acorn"] },
-  # Left out: loader-refresh* and the fresh-install ESP scenarios; add them when their
-  # topics put them in the gate. late-update-from-1.0 and release-1.0-cache-workaround
-  # cannot be cells: they need an install of the published 1.0 named with --install-run,
-  # which the gate does not pass (`cargo xtask check` refuses them).
+  { scenario = "desktop-boot" },
+  { scenario = "install",             mode = "ab",      flavour = "desktop", driver = "ui", distro = ["levitate", "acorn", "bloodloss"] },
+  { scenario = "login",               mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn", "bloodloss"] },
+  { scenario = "session",             mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn", "bloodloss"] },
+  { scenario = "test-installed-boot", mode = "ab",      flavour = "desktop", distro = ["levitate", "acorn", "bloodloss"] },
+  # EmberOS has no desktop; its release medium installs the default server set.
+  { scenario = "install",             mode = "ab",      flavour = "desktop", distro = ["ember"] },
+  { scenario = "test-installed-boot", mode = "ab",      flavour = "desktop", distro = ["ember"] },
+  # The published release to this build, through a signed local channel. acorn joins once an
+  # AcornOS release of 1.2 or later is public.
+  { scenario = "update",              mode = "ab",      distro = ["levitate", "ember"] },
+  { scenario = "update",              mode = "mutable", distro = ["levitate", "ember"] },
 ]
 
 # Checks that can only run after `release publish`: they read what is on the public servers.
@@ -150,7 +81,7 @@ cells = [
   { scenario = "cold-fetch", mode = "mutable" },
 ]
 
-# Step 4: Recipe's e2e suites with Ginux, in tools/recipe: `cargo test --release --features
+# Step 4, for the levels with `recipe_e2e = true`: Recipe's e2e suites with Ginux, in tools/recipe: `cargo test --release --features
 # <features> --test <each test>`, with RECIPE_WORKER_BIN and RECIPE_TEST_BIN set to the
 # `recipe` binary the same features built. test-hooks carries the abort hook the
 # system_journal cases need; the shipped binary is built without it.

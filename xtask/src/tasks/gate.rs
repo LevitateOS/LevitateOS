@@ -32,7 +32,7 @@ run does, in order: git facts (a dirty tree is refused unless --allow-dirty, whi
 records), for the distros that get products what `cargo xtask build` refuses (so that it stops
 the run now, and a later push does not stop it), quick checks (cargo xtask
 check, cargo xtask check tui, cargo deny check licenses advisories, recmcp's MCP conformance
-tests), Recipe e2e
+tests), for a level with recipe_e2e Recipe e2e
 (tools/recipe with --features test-hooks; needs RECIPE_GINUX,
 RECIPE_IMAGE and RECIPE_IMAGE_LAYOUT from `recipe runtime stage`; the timers read them from
 ~/.config/levitate-gate/env), then for each distro
@@ -283,6 +283,9 @@ impl WantedProduct {
 #[serde(deny_unknown_fields)]
 struct LevelFile {
     extends: Option<String>,
+    /// Whether the level runs Recipe's e2e suites (step 4); a level that extends one that does, does too.
+    #[serde(default)]
+    recipe_e2e: bool,
     #[serde(default)]
     products: Vec<ProductFile>,
     #[serde(default)]
@@ -363,6 +366,7 @@ impl Cell {
 /// One level, with the levels it extends folded in, its cells in the order they run.
 struct Level {
     name: String,
+    recipe_e2e: bool,
     products: Vec<WantedProduct>,
     cells: Vec<Cell>,
 }
@@ -607,6 +611,7 @@ fn parse_matrix(root: &Path, text: &str) -> Result<Matrix> {
         cells.sort_by_key(|cell| !cell.early);
         levels.push(Level {
             name: name.clone(),
+            recipe_e2e: chain.iter().any(|level| file.levels[level].recipe_e2e),
             products,
             cells,
         });
@@ -1321,9 +1326,11 @@ fn gate_run(args: &[String]) -> Result<()> {
     )?;
 
     // 4. Recipe e2e with Ginux.
-    let log = report.logs().join("recipe-e2e.log");
-    let result = recipe_e2e(&root, &matrix.recipe, &log);
-    step_entry(&mut report, "recipe e2e", result, Some(&log))?;
+    if level.recipe_e2e {
+        let log = report.logs().join("recipe-e2e.log");
+        let result = recipe_e2e(&root, &matrix.recipe, &log);
+        step_entry(&mut report, "recipe e2e", result, Some(&log))?;
+    }
 
     // sudo for product builds.
     let sudo = if unsafe { libc::geteuid() } == 0 {

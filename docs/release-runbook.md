@@ -234,12 +234,10 @@ only what changed.
 
 ## 7. Scenarios
 
-```sh
-cargo xtask test all <distro> --flavour desktop --mode ab
-cargo xtask test all <distro> --flavour desktop --mode mutable
-cargo xtask test update <distro> --mode ab
-cargo xtask test update <distro> --mode mutable
-```
+The release level of `testing/gate.toml` is the whole list: the medium starts, a desktop install made
+through the install screen starts and lets the person log in, and the published release updates to
+the new one, with two roots and with one. The gate of step 8 runs it. Any other scenario runs by name
+(`cargo xtask test <scenario> <distro>`) when the part it covers changed; none is needed to publish.
 
 `test update` installs published releases of the OS from their own ISOs,
 changes them as a person does (a catalog program, an `/etc/profile` line, a
