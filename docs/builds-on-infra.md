@@ -1,7 +1,7 @@
 # Kernel and system builds on infra: the plan
 
 Status: **2026-12-29: the machine exists (step 1 of section 4) and the store is being copied (step 2). No build has run on it.** Its scripts and README are in
-`.artifacts/infra-build/`. Until step 4 has passed, every build runs on the development computer
+`.artifacts/infra-build/`, a checkout of the repository `LevitateOS/build-machine`. Until step 4 has passed, every build runs on the development computer
 (`levitate-dev`). Afterwards it only holds the code, compiles single programs, and signs and publishes.
 
 ## 1. The choice: a build machine, not a build on infra itself
