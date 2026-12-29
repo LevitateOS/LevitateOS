@@ -43,6 +43,7 @@ pub fn run_self(root: &Path, args: &[&std::ffi::OsStr]) -> Result<String> {
 /// current user is not root).
 fn prepare(root: &Path, command: &Command) -> Result<(std::path::PathBuf, Vec<std::ffi::OsString>, std::process::Command)> {
     let bin = crate::util::repo::cargo_bin(root, "distro-builder", "distro-builder")?;
+    fetch_crates(root)?;
     let args = command.to_args(root);
     let mut cmd = if elevated() {
         sudo_command(root, &bin)
@@ -51,6 +52,27 @@ fn prepare(root: &Path, command: &Command) -> Result<(std::path::PathBuf, Vec<st
     };
     cmd.args(&args);
     Ok((bin, args, cmd))
+}
+
+/// Download the crates the lock files name, for every platform: the builder packs our programs'
+/// sources offline, with all of them. Without the network it works when they are there already.
+fn fetch_crates(root: &Path) -> Result<()> {
+    static DONE: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    if DONE.get().is_some() {
+        return Ok(());
+    }
+    for manifest in ["Cargo.toml", "tools/ginux/Cargo.toml"] {
+        let status = std::process::Command::new("cargo")
+            .args(["fetch", "--quiet", "--locked", "--manifest-path"])
+            .arg(root.join(manifest))
+            .status()
+            .context("running cargo fetch")?;
+        if !status.success() {
+            bail!("cargo fetch --locked of {manifest} failed ({status})");
+        }
+    }
+    let _ = DONE.set(());
+    Ok(())
 }
 
 /// Whether the builder needs sudo: this process is not root.
@@ -79,6 +101,7 @@ fn check(status: std::process::ExitStatus, args: &[std::ffi::OsString]) -> Resul
 /// and publishing, which uses the user's own `gh` login).
 pub fn run_unprivileged(root: &Path, command: &Command) -> Result<()> {
     let bin = crate::util::repo::cargo_bin(root, "distro-builder", "distro-builder")?;
+    fetch_crates(root)?;
     let args = command.to_args(root);
     let status = std::process::Command::new(&bin)
         .args(&args)
