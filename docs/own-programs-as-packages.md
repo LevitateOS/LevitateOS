@@ -370,9 +370,8 @@ Price: a security fix in one program then means a full system update for a 1.3 c
 old publishing way and two forms of each recipe alive.
 
 **3. Is the root key made before 1.4?**
-Recommended: **yes**. Without it a withdrawn key does not count anywhere: no computer can refuse a stolen release key today.
-Only a system release can bring the root key. So if it misses 1.4, it waits for the next one.
-Price: your own work with the USB sticks and the paper copy, as `release-keys.md` describes. Nobody can do it for you.
+**No** (the owner, 2026-12-29). The release key `2026-11` alone is enough, as for 1.3.
+Price: a computer can't refuse a stolen release key.
 
 **4. Do recupdate's fixed list of states and its sentences come along in step 1?**
 This is not part of the uncoupling. `state-machine-audit.md` asks for it, and it touches the same files.

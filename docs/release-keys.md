@@ -11,8 +11,8 @@ short version for users is in `SECURITY.md`. The file formats are in
 | Key | Public half | Private half | Signs |
 | --- | --- | --- | --- |
 | `2026-11` | `distro/keys/release/2026-11.pub` | today `~/.config/levitate/release.key` (plain); after the encrypt step `~/.config/levitate/release-keys/2026-11.age` | releases and channels until the cut-off |
-| `2026-12` (planned) | `distro/keys/release/2026-12.pub` | `~/.config/levitate/release-keys/2026-12.age`, plus the USB sticks and paper | releases and channels after the cut-off |
-| `2026-12.root` (planned) | `distro/keys/release/2026-12.root.pub` | two USB sticks in two buildings, plus paper; never decrypted on the dev machine | `revoked.json`; a release only to recover |
+| `2026-12` (not made) | `distro/keys/release/2026-12.pub` | `~/.config/levitate/release-keys/2026-12.age`, plus the USB sticks and paper | releases and channels after the cut-off |
+| `2026-12.root` (not made) | `distro/keys/release/2026-12.root.pub` | two USB sticks in two buildings, plus paper; never decrypted on the dev machine | `revoked.json`; a release only to recover |
 
 The file name gives the role: `<name>.root.pub` is a root key, any other
 `<name>.pub` a release key. `distro/keys/release/revoked.json` (+ `.sig`) is the
@@ -24,9 +24,9 @@ is published. The build refuses a floor that no committed `*.root.pub` verifies
 is the plain file `~/.config/levitate/release.key`. 1.1 is signed with that
 file and ships `2026-11.pub` alone: no new release key, no root key, no floor.
 <!-- true while distro/keys/release holds no *.root.pub; change when one is added -->
-After the 1.1 publish the owner encrypts the key and signs only through the
-installed signer; the new release key, the root key and the first list come in
-the first release after 1.1.
+The owner decided on 2026-12-29 that this key is enough: 1.4 is signed with it
+alone too, and no root key is made. The parts below about a root key and the
+list of withdrawn keys describe what the tools can do, not work that waits.
 
 A private key file is the Ed25519 seed encrypted with the `age` passphrase
 format (scrypt). The standard `age -d` opens it on any machine; inside is

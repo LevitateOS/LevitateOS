@@ -85,7 +85,6 @@ published preview).
 
 ## Shared open owner items (not solved by EmberOS)
 
-- [ ] Root key and revocation list; no-revocation limit remains until then.
 - [ ] Secure Boot signing/chain; Secure Boot stays off and UEFI-only for now.
 - [ ] SELinux/MAC policy; no-mac limit remains until then.
 - [ ] Encrypt the plain release signing key (the signer warned that

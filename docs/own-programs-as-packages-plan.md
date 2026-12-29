@@ -1,6 +1,6 @@
 # Our own programs as Recipe packages: the plan of work
 
-Status: **plan, revised 2026-12-29. A1 to A9 and B1 to B11 are written (sections 3 and 4 say what was checked). B12 to B15 are left; the first three wait for the owner.** The design is `own-programs-as-packages.md`;
+Status: **plan, revised 2026-12-29. A1 to A9 and B1 to B11 are written (sections 3 and 4 say what was checked). B12 is dropped. B13 to B15 are left; the first two wait for the owner.** The design is `own-programs-as-packages.md`;
 "section N" below means a section there.
 
 **Everything ships with system release 1.4. Nothing more is published for 1.3** (the owner, 2026-12-29). So nothing is built that only served 1.3 in between, and
@@ -19,11 +19,8 @@ installs 1.4 with its own old recupdate, Recipe and recab.
 ## 2. Before the start: the owner's answers [OWNER]
 
 **Given on 2026-12-29: yes to all five suggestions of section 12.** The first, our programs as packages in 1.4, is an
-item in `docs/requested.toml`. It becomes `in` with the commit of B11, which it names; the build refuses an open one. What still waits:
-
-| Answer | Needed before |
-| --- | --- |
-| 3. The root key | B12. Only the owner can make it (`docs/release-keys.md`) |
+item in `docs/requested.toml`. It becomes `in` with the commit of B11, which it names; the build refuses an open one.
+The third, the root key, was taken back the same day: 1.4 is signed with the release key `2026-11` alone, like 1.3.
 
 ## 3. Part 1: recupdate knows only system releases
 
@@ -157,8 +154,7 @@ A 1.3 computer can hold an update that recupdate kept, with that folder in its r
 - The publisher reads `apps` and `more` of the published channel: 1.4 may not bring an older program than they have, and `refresh` keeps them in 1.3's channel.
 - recupdate's answer to `app-updates`, and recab's two folders.
 
-**B12 The root key. [OWNER]** The owner makes it; `docs/release-keys.md` has the steps. Then `*.root.pub` and the first signed list of withdrawn keys go into
-`distro/keys/release/`. Needs: answer 3. Any time, but before B13.
+**B12 is dropped** (the owner, 2026-12-29): no root key is made.
 
 **B13 Build 1.4. [OWNER]** The image that is built anyway, for LevitateOS and EmberOS, with everything else that waits for it. Never for this work alone. Needs:
 all above.
@@ -180,7 +176,7 @@ On `infra`, never on the development computer. No image is built for them. A rou
 
 | Test | Machine | What only this can show | When |
 | --- | --- | --- | --- |
-| **T1** | T2's machine, after its `recab copy` | `recipe refresh` finds a signed update on a local channel, and Recipe installs it in the other root; it starts, and the daily job and the notice at login run. A withdrawn key is refused. One recipe that runs inside Ginux | in B14 |
+| **T1** | T2's machine, after its `recab copy` | `recipe refresh` finds a signed update on a local channel, and Recipe installs it in the other root; it starts, and the daily job and the notice at login run. One recipe that runs inside Ginux | in B14 |
 | **T2** | the same machine, a fresh copy | the crossing on A/B: 1.3 takes 1.4, restarts, lists seven packages. An update answers `recab copy`; after it, one program and the Recab app are updated. A folder with a `recab` 99 changes nothing. Then, on the same copy: a broken Recipe is refused, and an update of Recipe with another Ginux is followed by one recipe inside Ginux | in B14 |
 | **T3** | a 1.3 with one root | the crossing with the power cut once while the base is written; `recupdate apply` finishes it; Recipe updates itself | in B14 |
 | **T4** | a new disk, the 1.4 image | a fresh A/B install lists the packages and the Recab app, and not the Updater | in B14 |
@@ -198,7 +194,6 @@ A1 → A3 → A4 → A5 → ( A6 | A7 → A8 )                    → A9 → B10
 B1 → ( B2, eight jobs → B6 | B7 )
    → ( B3 → B4 → B5 )             → B10 → B11 → B13 [OWNER] → B14 [OWNER] → B15
    → ( B8 ) ( B9 )
-B12 [OWNER] at any time before B13
 ```
 
 - Never side by side: B3, B4, B5 and B11, and the `recipe` job of B2. They change the same files of Recipe.
