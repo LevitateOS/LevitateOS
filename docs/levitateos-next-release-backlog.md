@@ -77,8 +77,8 @@ published preview).
   manifest and release notes.
 - [ ] Describe the security baseline and post-update boot-options note in the
   release notes.
-- [ ] Decide whether the next LevitateOS release stays a preview or becomes a
-  production release, and update `docs/support-policy.md` accordingly.
+- [x] Decided 2026-12-30: LevitateOS 1.4 is a production release.
+  `docs/support-policy.md` says so.
 - [ ] Collect real hardware records for `intel-laptop` and `amd-laptop`, or
   record the missing-hardware reason. The VM gate does not verify real laptop
   Wi-Fi, graphics, suspend or audio.

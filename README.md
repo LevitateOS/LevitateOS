@@ -203,7 +203,7 @@ design, and [`xtask/README.md`](xtask/README.md) says what xtask owns.
 
 | System | Newest release | Status |
 | --- | --- | --- |
-| LevitateOS | [1.3](https://levitateos.org/releases/levitateos/1.3/) | preview |
+| LevitateOS | [1.4](https://levitateos.org/releases/levitateos/1.4/) | production release, tested in virtual machines only |
 | EmberOS | [1.3](https://levitateos.org/releases/emberos/1.3/) | production release, tested in virtual machines only |
 | AcornOS | [1.1](https://levitateos.org/releases/acornos/1.1/) | preview, behind the other two |
 | AcornOCI | 1.1 (`acornoci.oci.tar` in the AcornOS 1.1 release) | published with AcornOS |
