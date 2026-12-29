@@ -547,7 +547,16 @@ pub fn hold(root: &Path, url: &str, hex: &str) -> Result<()> {
         create_release(&tag)?;
     }
     upload(&tag, &file)?;
-    ensure!(in_mirror(BASE, hex)?, "{} is not served after the upload; run the command again", object_url(BASE, hex));
+    // GitHub answers 404 for a new asset for up to a few minutes.
+    let since = std::time::Instant::now();
+    while !in_mirror(BASE, hex)? {
+        ensure!(
+            since.elapsed().as_secs() < 600,
+            "{} is not served ten minutes after the upload; run the command again",
+            object_url(BASE, hex)
+        );
+        std::thread::sleep(std::time::Duration::from_secs(10));
+    }
     Ok(())
 }
 

@@ -39,14 +39,14 @@ limits by id (`limits.json` holds their text). Step 8 writes `tested` and
 is empty, so write the file when the release's runs exist, or record them in
 the same commit.
 
-Due in the notes of the first LevitateOS and the first EmberOS release that has
-sudo-rs as its sudo (delete this paragraph after both): "Before you update, keep
+Due in the notes of the first EmberOS release that has
+sudo-rs as its sudo (delete this paragraph after it; LevitateOS 1.3 has it): "Before you update, keep
 a root shell open, and run `visudo -c` after the update: sudo is now sudo-rs,
 which skips rules of kinds it does not support." Link the list of those kinds, the
 docs page "Variants", part "sudo".
 
-Due in the notes of the first LevitateOS, EmberOS and AcornOS release that has
-recfirewall (delete this paragraph after the three):
+Due in the notes of the first EmberOS and AcornOS release that has
+recfirewall (delete this paragraph after both; LevitateOS 1.4 has it):
 
 - New: "recfirewall replaces firewalld. One file, `/etc/recfirewall.toml`, says what may
   reach this computer, from where and why; everything else is refused, as before. Your
@@ -66,19 +66,9 @@ recfirewall (delete this paragraph after the three):
 - Updating, two roots: "The older root still has firewalld, with its own old settings. Ports
   you open or close in the new release are not opened or closed there."
 
-Due in the notes of the first LevitateOS release whose Plasma group starts KDE Wallet for
-`org.freedesktop.secrets` (delete this paragraph after it):
-
-- Fixed: "Programs can save sign-ins in KDE Wallet after an automatic login too. Before, they
-  failed with 'The name is not activatable'. After an automatic login KDE Wallet asks for its
-  password the first time a program needs it; after a login with your password it is open.
-  Over SSH, programs reach the wallet while you are also logged in to the desktop."
-- Updating: "If you signed in to a program while this was broken, it may have saved your
-  sign-in unencrypted. Sign in to it again, for example with `cf auth login --use-keyring`."
-
-Due in the notes of the first LevitateOS and the first EmberOS release whose core utilities are
+Due in the notes of the first EmberOS release whose core utilities are
 only the Rust ones (`docs/requested.toml`, `rust-coreutils-only`; delete this paragraph after
-the two):
+it; LevitateOS 1.4 has it):
 
 - Changed: "The core utilities are the Rust ones alone. `/usr/lib/gnu-coreutils` is gone, and so
   are `chcon` and `runcon`."
