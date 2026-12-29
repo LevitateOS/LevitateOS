@@ -55,7 +55,7 @@ Once, and again after every change to `tools/release-key`:
 2. Build a static binary:
 
    ```
-   cargo build --release --locked -p release-key --target x86_64-unknown-linux-musl
+   CC_x86_64_unknown_linux_musl=gcc cargo build --release --locked -p release-key --target x86_64-unknown-linux-musl
    ```
 
 3. Install it root-owned:
