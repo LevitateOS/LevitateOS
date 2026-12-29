@@ -1,6 +1,6 @@
 # Our own programs as Recipe packages: the plan of work
 
-Status: **plan, revised 2026-12-29. A1 to A8, B1 to B5 (but for the recipe of Recipe itself) and B9 are written (sections 3 and 4 say what was checked); the rest is not.** The design is `own-programs-as-packages.md`;
+Status: **plan, revised 2026-12-29. A1 to A8, B1 to B7 and B9 are written (sections 3 and 4 say what was checked); the rest is not.** The design is `own-programs-as-packages.md`;
 "section N" below means a section there.
 
 **Everything ships with system release 1.4. Nothing more is published for 1.3** (the owner, 2026-12-29). So nothing is built that only served 1.3 in between, and
@@ -85,7 +85,7 @@ first. Needs: the answers. Done: Recipe reads both forms; nothing uses them. Che
 The list is `src/own_programs.rs`, the index `catalog::programs`. For B6: `recipe_digest` in the list is Recipe's own digest of the recipe
 (`Declaration::producer_digest`), not the SHA-256 of the file; with a wrong one the program counts as not yet updated.
 
-**B2 Each program's recipe and its files. Written, but for recipe's own.** Eight small jobs, one per repository: recab, recupdate, recmcp, recboot, recagent, recguest, `tools/gui` (recab-gui
+**B2 Each program's recipe and its files. Written.** Eight small jobs, one per repository: recab, recupdate, recmcp, recboot, recagent, recguest, `tools/gui` (recab-gui
 and updater-gui) and recipe. Each gets its recipe beside the code, and its archive carries all files of section 3.
 - recboot: the archive also holds recinit-boot, and the recipe does not name it.
 - recguest: its service and device rule are copied from `os-recipes/installed-system.rhai`. B6 takes them out there, so an image made in between still has them.
@@ -123,13 +123,13 @@ table. Check: compile; `--root` on a temporary root with a program that exits 1:
 Checked in the same program: also a newer version that stays, all that go back when the release dropped the key, and `recab copy` with a stand-in for recab. Also a new Recipe
 that updates itself, with a script around the built one. Not tried: a try-out of the programs with a window.
 
-**B6 The builder.** `pipeline/live_tools.rs` (the system half), `base_apps.rs`, `parts.rs`, `os-recipes/install-tools.rhai`, `installed-system.rhai`,
+**B6 The builder. Written.** `pipeline/live_tools.rs` (the system half), `base_apps.rs`, `parts.rs`, `os-recipes/install-tools.rhai`, `installed-system.rhai`,
 `distro/contract/src/schema.rs`, `container.rs`. It unpacks each program by its recipe, puts the recipes in `system-recipes`, and writes `own-programs.json`. recguest's two files leave the base recipe.
 The keys become files of the base itself. LevitateOS's base keeps the four app files, marked as being for 1.3. AcornOCI leaves out our packages by name in place of
 their files; recinit-boot and the other files that belong to no package stay in its list. Needs: B2. Done: the base has every file it has today, plus the list. Check: compile; `cargo xtask check`; run the new writer of the list on the
-unpacked published 1.3 base and compare paths. **The image itself is untested until B13.**
+unpacked published 1.3 base and compare paths. **The image itself is untested until B13.** The code is `distro/builder/src/own_programs.rs`; the writer ran for LevitateOS, AcornOS and BLOODLOSS on small stand-in roots with older binaries, not for EmberOS.
 
-**B7 The installer.** `tools/recstrap` (recsetup) installs `recab-gui` on A/B or `updater-gui` on mutable from the release's recipes, like the Recipe app;
+**B7 The installer. Written.** `tools/recstrap` (recsetup) installs `recab-gui` on A/B or `updater-gui` on mutable from the release's recipes, like the Recipe app;
 `desktop_apps.rs` and `release-medium.rhai` stop copying menu entries. Needs: B2. Done: a mode names one app package. Check: compile; print recsetup's plan for
 both modes.
 

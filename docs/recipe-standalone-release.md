@@ -17,9 +17,8 @@ downstream `ginux launch`. For a standalone release that means:
 - **The sudoers requirement.** To run anything in Ginux a user must be root or
   a member of the group named by the rule `recipe runtime stage --sudoers GROUP`
   writes to `/etc/sudoers.d/recipe-ginux` (mode 0440; the rule lets `%GROUP` run
-  `/usr/libexec/recipe/recipe-ginux-guard --protocol 1 --state-root /var/lib/recipe/ginux
-  --run-root /run/recipe/ginux *` as root without a password). The rule names the
-  guard, never the helper: the guard (root-owned, 0755, in a root-owned
+  `/usr/libexec/recipe/recipe-ginux-guard --protocol 1 *` as root without a
+  password). The rule names the guard, never the helper: the guard (root-owned, 0755, in a root-owned
   directory) allows only Recipe's verbs (`import`, `inject`, `start`, `status`,
   `stop`, `delete`, `extract`) on instances named `recipe-<uid>-*`, re-renders
   the instance config Recipe imports from validated fields, clears the
