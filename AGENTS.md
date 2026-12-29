@@ -1,84 +1,70 @@
-# Development Guidelines
+# LevitateOS: the rules
 
-Keep development fast. Fix the actual behavior, use judgment, and keep process proportional to the change.
+They hold in this repository and in every submodule. A guide in a submodule adds facts about its own code, no rules of its own about working. When two rules
+clash, the owner's latest word wins: change the older text, never add a rule beside it.
 
-These rules apply to every directory and submodule, recursively, across Git repository boundaries. Nested guides may add domain details but must not reintroduce unit tests or mandatory development bureaucracy, except for the ginux unit-testing exception below.
+## What we make
 
-## Why this exists
-**The premise of every system here (the owner, 2026-12-15): these operating systems are built to be run, maintained and administered by your AI.** LevitateOS, EmberOS and AcornOS alike; they differ in what they are (workstation, server, small desktop), not in who runs them. Recipe, recab, Ginux and the other tools are there to give that AI better and safer tools. The person brings the agent and its harness (Claude Code, Codex, OpenCode, Antigravity, any other) and downloads it or installs it with a recipe; we do not supply a harness, and none of our tools calls a model. AcornOCI stands a little apart: a container that is a computer for another agent. A public page, picture or design that can be read without learning this premise has missed the point.
+- **LevitateOS, EmberOS and AcornOS are built to be run, maintained and administered by your AI agent.** They differ in what they are (workstation, server, small
+  desktop). The person brings the agent; none of our tools calls a model or starts an agent by itself, except recagent, which starts the agent the person chose. AcornOCI is a
+  container that is a computer for another agent. BLOODLOSS is an operating system too, always in capitals.
+- The order in which it came (`docs/product-handoff.md`, section 1a): **Recipe**, so that a new version doesn't wait for a human packager; **the OS**, so
+  that Recipe could exist; **recab**, because an agent with root will one day break something.
+- **Software comes through Recipe**, foreign programs run in Ginux, and recab owns the two roots. Never propose another package manager, store or sandbox (Flatpak,
+  Snap, Nix, `dnf` or `apk` for users). What Recipe can't do yet is work on Recipe. Look for a tool of ours before you name one from outside.
+- When something of ours fails, repair it. Never offer another system or an older version as the way out.
+- **recab:** say first what it is for, that an agent's mistakes can be undone. Only the root filesystem exists twice. `/etc` and home folders are shared, so going
+  back doesn't undo those. The way back lasts until the other root is overwritten.
+- Read `docs/product-handoff.md` before you change installing, starting, recab, Recipe, the desktop apps or public wording.
 
-The owner's reasons, in this order (2026-12-15). Keep them in mind for every design choice and every public text; the full version is `docs/product-handoff.md` §1a.
-1. **Recipe came first.** On other systems a new version reaches you when a human maintainer has packaged it. The owner wanted the update immediately. With Recipe, your own agent writes or updates the recipe, and you install it.
-2. **The OS was made so that Recipe could exist**, as the system whose software comes through it.
-3. **recab came from handing the computer to an agent.** The owner lets an LLM manage, control and administer the computer. An agent with root will one day get something wrong. So the system has two root partitions, A and B: the agent changes the one that is not running, and if that one is broken, you go back to the one you came from. recab limits the risk of an AI doing the root tasks of an operating system.
-- So never explain recab only by its mechanism (two roots, one locked) or as ordinary update safety. Say first what it is for: an agent administers this computer, and its mistakes must be undoable.
-- Judge a change to recab by that purpose: would it still bring the owner back after an agent made a mess? Settings in `/etc` and home folders are shared by both roots, so going back to the other root does not undo a mess there. Never write that it undoes everything.
-- Explain it exactly. Only the root filesystem exists twice, not the disk: never write "two copies of the system". The way back does not last forever: once B has started and is the default, A holds the previous system only until `recab copy` (or `recab update`) overwrites it, at a moment the person chooses. And an app someone installs for themselves goes into their own store and needs neither the other root nor a restart: never use one as the example of a system change.
+## Working
 
-## Recipe is the product
-- Recipe is the star of these systems, not one tool among others. LevitateOS and AcornOS are the systems whose software is acquired, built, installed and updated through Recipe, inside Ginux; recab owns the system image. Everything else in this repository serves that.
-- There is no vacancy to fill. Whenever a need amounts to getting, building, installing, updating, removing or isolating software, during the build or for the person using the installed system or its desktop, the answer is Recipe. Never propose, compare against as an option, or add another package manager, app store, bundle format or sandbox for it: no Flatpak, Snap, AppImage, Nix, Homebrew, Discover or other store back-ends, and no dnf or apk workflow for users.
-- Where Recipe cannot do the job yet, say exactly what Recipe lacks and extend Recipe (or Ginux, or recab). A gap in Recipe is work on Recipe, never a reason to bring in a substitute.
-- The same holds for the other tools here (ginux, recab, recstrap, recpart, recinit, the TUIs): before naming an outside tool for a job, check whether one of ours owns it.
+- Fix the cause, in the code that owns it, with the smallest direct change. No paperwork, checklists, approval rounds or frameworks.
+- Work in `~/Projects/LevitateOS`, on the one branch each repository has (`master` or `main`, see `.gitmodules`). No other branches, worktrees or clones. Exceptions:
+  pull requests to upstream Ginux, and a check that needs a clean tree; delete that tree in the same session.
+- Several agents work in this folder. Commit your own files by name: `git commit -s -m "…" -- FILES` (`git add -N FILE` first for a new one), never `git add -A` or a plain
+  `git commit`. Look at `git status` first, and leave files somebody is working on.
+- Commit and push each finished step, submodules first. A commit here that needs new code of a submodule also carries its pointer.
+- Run `cargo xtask check` before you push code. There is no CI on this repository.
+- **No unit tests**, under any name; remove one you find. Only `tools/ginux` has them, because upstream does.
+- Say honestly what failed and what was never run. Never hide a failure.
+- JavaScript and TypeScript are ESM only. The only target is Linux x86_64.
 
-## How a rec* fix reaches a computer
-- Pushed is not delivered. A fix to a rec* tool goes: pushed, built into `LevitateOS/prebuilt`, published (by itself with `cargo xtask release app-update`, or in a system release), installed by the person. Only our own builds read `LevitateOS/prebuilt`; installed systems read the signed release channel. So `recupdate check` can say "up to date" while a newer tool is already built. When you report a fix, say which of these steps it has reached.
-- Raise a rec* tool's version when a change to its behavior is going to be shipped. With the same number, neither the person nor their agent can tell whether a computer has the fix.
-- **A change ships as an update of its own program, not in the next OS version** (the owner, 2026-12-26). It needs a system release only when it (1) changes what we take from Fedora, Rocky or Alpine, the kernel or the start of the computer, (2) adds, replaces or removes a part of the system itself, or (3) cannot work on the installed release. Size does not matter. Never propose "the next release" without naming which of the three applies; for (3), first look whether the program can offer the new part only where what it needs is installed. The full rule: `docs/release-engineering.md`, "When a change needs a system release".
-- Every one of our programs updates by itself between releases (the owner, 2026-12-22 and 2026-12-26; `docs/release-engineering.md` section 8, items 8 and 9), the ones that are a group too: the Recipe and Recdirstat apps, recweb, reclogin and recfirewall. The program's own files under `/usr` (a service file, a menu entry, an icon) travel with it. A changed file under `/etc`, a new service, other distribution packages or other libraries need a system release: the publisher refuses the update and names the case. So do not touch a shipped file under `/etc` for a comment alone. When a tool needs a newer version of another, write that in `UPDATE-NEEDS` in its folder. Never make an installed system take a tool from `LevitateOS/prebuilt` without the signed channel naming it.
+## Testing and building
 
-## Working style
-- ginux (`tools/ginux` and all of its branches and worktrees) is Greg Kurtzer's external upstream project (`gmkurtzer/ginux`); `LevitateOS/ginux:main` is our maintained delivery repository as authorized on 2026-11-08. Upstream Ginux leads: retain its history, reconcile incoming upstream changes, and replace or drop our changes when upstream provides the behavior. Keep Recipe-required changes available in our repository while upstream takes its own direction. No upstream PRs or comments are authorized by this delivery decision. Respect upstream ownership, conventions, existing tests, and CI coverage. Keep LevitateOS-specific policies and exceptions in this superproject's instructions; do not put them in ginux files, commits, or pull requests. Do not remove upstream tests or weaken validation to impose LevitateOS workspace rules.
-- Act on authorized work without repeated permission requests, plans, audits, checklists, decision matrices, or approval gates.
-- Bureaucracy is prohibited: do not introduce mandatory paperwork, review ceremonies, coverage targets, or process-only blockers.
-- Use the existing owner of a behavior. Prefer a small direct change over a new framework or parallel implementation.
-- Preserve unrelated edits. Do not commit secrets, caches, or generated junk.
-- No branches. Every repository, the superproject and each submodule, has exactly one branch: `master` or `main`, as `.gitmodules` names it. Do not create, push, check out or rename any other branch, for features, experiments, pull requests, agents or anything else; there are no pull-request or review-branch workflows. Commit and push straight to that branch. Work that is not ready stays uncommitted. The one exception is `tools/ginux`: contributions to the upstream project go as pull requests from branches of our fork, as upstream requires.
-- Work in the canonical folder, `~/Projects/LevitateOS`. No worktrees and no second clones: the owner starts every session in the canonical folder, so work that sits elsewhere is invisible there and gets built a second time. The one reason for a worktree is a running build that must not be disturbed, or a check that needs a clean tree. Then tell the owner, push everything from it, and delete it in the same session. Work that is only in a worktree is not done. Worktrees for upstream pull requests of `tools/ginux` are allowed, and are deleted when the pull request is merged or closed.
-- A submodule checkout ahead of the superproject pin is normal while nothing in the superproject needs the newer code. A superproject commit that uses new code from a submodule (xtask calling a new builder command, say) must carry that submodule's pointer: push the submodule first, then include its path in the same commit's pathspec. Local checks cannot catch a missing pointer, because cargo builds the checked-out submodule: before pushing such a commit, run `cargo xtask check` in a clean worktree at the pins (`git submodule update --init`), and delete that worktree right after. The gate builds from the pins and refuses a submodule that is not the tip of its remote.
-- Commit early and often. Commit each coherent, working step as it lands rather than batching a session's work into one large commit at the end.
-- Never leave a dirty tree. Commit and push every completed change before finishing a turn (committing and pushing changed submodules first, then the superproject pointer if needed). Do not stop with uncommitted edits sitting in the working tree waiting for permission to commit.
+- **Write all the code first, then test it together.** Between changes, only checks that take seconds. Nobody waits for a build, a machine or CI to get the
+  next change in. Say what is unbuilt, and don't propose a build as the next step.
+- **Images, kernels and other long builds start only when the owner asks.** Never build an image for a test: use what is already installed, or let the test wait for
+  the next image.
+- **Tests in a virtual machine run on `infra`, never on this computer** (`.artifacts/infra-vm/README.md`: LevitateOS 1.3, a clean copy at each start). So don't start `cargo xtask test`, `run` or
+  `gate run` here. Size a test to the change. Machines run under libvirt, so that the owner sees them in Cockpit.
+- One heavy job at a time: `cargo xtask` queues its own, and `cargo xtask queue --limit MINUTES -- COMMAND` queues any other. Don't hold the turn while idle.
+- Never wait by looking again and again: one background command, whose end is the message. Every agent and job gets a time limit.
+- Kernels that exist are used again. Outputs go in `.artifacts`.
 
-## Validation
-- Exception: the ginux repository (`tools/ginux`, including its branches and worktrees) permits unit tests, assertion-based unit doctests, their runners, and unit-test CI coverage. Preserve its existing tests and coverage; add or update focused tests when useful. The following unit-test prohibition and removal requirement do not apply to ginux.
-- Unit testing, including assertion-based unit doctests, is prohibited. Do not add, retain, run, require, or replace unit tests with renamed equivalents, snapshots of isolated helpers, or mock-only unit suites.
-- Remove unit tests and their runners rather than marking them ignored or reporting them as passing.
-- Use compilation, typechecking, and focused integration, CLI, boot, install, or runtime checks when they help establish the changed behavior. Choose checks appropriate to the work; do not run a full suite for every edit or commit.
-- **Know what a test costs before you run it, ask for it or make other work wait for it** (the owner, 2026-12-28). Count everything it needs, not only its own run: the image, the kernel or prebuilt build, the virtual machine, the time in the queue, and the work of others that it holds up. Then take the cheapest test that still answers the question, on what already exists. A test that needs a new image or kernel is not worth it for one small change: let it wait for the next image that is built anyway, together with every other test that needs one, and say that the change is untested until then. Never call the cheaper test the full one. For AcornOS, LevitateOS and EmberOS that means: a test on an installed system uses an existing image, or waits for the next one.
-- Do not build after each change. Rootfs, ISO and kernel builds and VM scenario runs take hours, and the next change invalidates them. A change to a declaration (a package list, a capability, a pin, a kconfig line, a recipe, docs) is done when it is edited and committed: make it, check it by reading and with checks that take seconds, commit it, say it is unbuilt, and take the next request. Start a build or a scenario run only when the user asks for one; it then covers every change since the last build. Never make the user wait on a build to get the next change in.
-- Why, and what it covers (the owner, 2026-11-16): the rule is not against verifying. It is against **waiting between changes**. Verifying after every change (a build, a scenario, a test run) made the work take days: change, wait, change, wait. The order is: write **all** the planned code first, with no wait in between; when everything is implemented, the ban is lifted, and all of it is verified together by running it, and what that shows is fixed. Until then nothing that makes the user wait counts as a check. Do not start a workflow run (`gh workflow run`, a re-run, a publishing job) to confirm a fix, and do not offer one as the next step. A proof run on another machine is the same wait.
-- One heavy job at a time on a computer: its SSD stalls when image, kernel or prebuilt builds, big compiles and VM runs overlap. `cargo xtask` takes turns by itself; run any other heavy command through the same line, with its time limit inside: `cargo xtask queue --limit MINUTES -- COMMAND`. Hold the turn only while the job works: do not keep an idle VM, or a script that waits for somebody, inside it.
-- Never wait by polling (between 9 and 27 December 2026 agents spent 31 hours in 1,138 commands that slept and looked again). Start a slow job as one background command whose exit is the message, and do other work or end the turn. No `sleep` loops, no `pgrep` waiters, and no agent whose task is to watch a job. Give every delegated run a time limit.
-- There is no CI on pushes to the superproject (removed by the owner, 2026-12-20: releases never went through it, it was red for days without anybody reading it, and agents waited on it). Releases are verified by the local gate (`cargo xtask gate run`): the quick checks (`cargo xtask check`, `cargo xtask check tui`, `cargo deny`, recmcp's MCP conformance tests), the Recipe e2e, the products and the scenarios of `testing/gate.toml`. Run `cargo xtask check` before pushing. The reusable workflows in `.github/workflows` stay for the submodules' own CI.
-- No mandatory build, lint, test, or policy-audit pipeline on local commits. Keep those commands available explicitly.
-- Report failures and unverified behavior honestly. Fix causes; do not fabricate success, suppress failures, or silently substitute outputs.
+## An image is always the newest
 
-## Build and runtime
-- The supported execution target is native Linux x86_64. Work on additional CPU architectures is deferred indefinitely and must not be added as a requirement or delivery blocker for Recipe, recab, or the distros unless the user explicitly changes this scope.
-- Filesystem iteration uses the `test-install-base` product. Named integration/e2e scenarios run independently against existing artifacts; do not reintroduce numbered composition, numeric aliases, or ordered test gates.
-- Before changing installer UX, recab, Recipe, the desktop apps, Acorn/Levitate installation and boot behavior, or public wording about the OSes, read `docs/product-handoff.md`. It records the settled product design, the work order (upstream Ginux first), and the known defects.
-- Long builds (OS image/EROFS/ISO builds, kernel compiles, full workspace builds, image rebuilds, anything expected to run for many minutes) only on the user's explicit permission: never start one on a whim or merely because it is the next step. Name the build and wait for the user to say they want it built.
-- Builds happen at exactly two moments: (1) when **all** planned work is ready and the accumulated changes are built together, or (2) when the user says to build. **Never in between, and never just to test on a whim.** Do not write builds into plans, work orders, or handoffs as intermediate verification steps: “fix, then rebuild and retest” is not an allowed plan shape. A change is verified by reading, by checks that take seconds, and by installing into an existing environment where one can take it; the build at the end covers everything since the last build.
-- Never plan long rebuilds as the way to prove or deliver a change when it can be installed into an existing environment instead (running VMs, installed systems, staged trees already on the machine). Install into the existing environment first; a rebuild belongs in a plan only when no existing environment can take the change.
-- Recipes own source/package facts and acquisition/build/install behavior. Rust/TOML owns orchestration, output locations, and contracts. Normal public recipes run without required defines.
-- Build payload through its producers. Keep build commands explicit; scenario commands consume existing artifacts.
-- Use `.artifacts` for current outputs and tooling.
-- **No VM tests on the development computer (`levitate-dev`) any more; they run on `infra`** (the owner, 2026-12-29). `ssh infra` has a LevitateOS 1.3 machine that is installed once and starts from a clean copy each time: `~/levitate-vm` there, its commands and README in `.artifacts/infra-vm/` here. This goes before the next line and before every `cargo xtask test`, `run` and `gate run` in these guides: those start their machines on the computer they run on, so do not start them here. Size a test to the change, and build no ISO for one.
-- Every VM runs under libvirt: scenarios and `cargo xtask run` boot transient domains on the user session (`qemu:///session`), named `<distro>-<scenario>`, so they can be watched and managed in Cockpit (Virtual Machines). Do not start QEMU directly. Test LevitateOS and AcornOS both this way: `cargo xtask test all levitate` and `cargo xtask test all acorn`, plus `cargo xtask test other-root <distro>` for each.
-- **HARD RULE: an image build first makes everything the newest, by itself, before it builds anything** (the owner, 2026-12-29): the RPM or apk packages, every recipe the system can install (also those not in the image) with the version of the software in it, and all of our own rec* and Blood programs. Packages are downloaded, programs of our own without a current build are built. What cannot be asked for, fetched, built or published stops the build and is named: it never goes on with an older one and never skips one in silence. A newer kernel is only reported.
-- `cargo xtask build` (ISOs, erofs, container) does that on the development computer: it writes the package locks, the recipes' pins and our prebuilts, commits and pushes them, then builds the image on the build machine and waits. `--plan` says what it would do and changes nothing, `--here` builds on this computer, `--without ID REASON` is only on the owner's word. It refuses first, with a list, for what a person must fix: uncommitted changes, a superproject or submodule that is not the tip of its remote, open requests in `docs/requested.toml`, no kernel. Fix the list; never work around it (no direct distro-builder call). On the build machine and in `gate run` nothing is moved, and what is not the newest refuses. It is asked at the start of every new image build; a failed build of the same commit keeps its packages for 12 hours and a gate run for 3 days, so a push or a new package never stops one under way. A HEAD at a tag builds a release again as it was. **Do not run `recipe index` between the first image build of a release and its publication**: installed systems read the recipes at the commit `recipes/index.json` names (`docs/release-runbook.md`, section 3).
-- Nothing more is made or published for 1.3 (the owner, 2026-12-29): fixes and app updates go into 1.4. The crossing from 1.3 to 1.4 must keep working.
-- Reuse existing kernel artifacts during ordinary development. Rebuild kernels explicitly with `cargo xtask build kernel <distro>` (or `--all`).
-- Keep runtime checks that prevent invalid artifacts or destructive operations. Fail with useful errors.
-- For releases, produce reproducible artifacts and validate declared products, provenance, and relevant integration/e2e behavior. Development convenience is not release evidence.
+- **An image build first makes everything the newest, by itself:** the RPM or apk packages, every recipe the system can install with its software, and our own programs. What
+  can't be fetched or built stops the build and is named. A newer kernel is only reported.
+- `cargo xtask build` does that for that one system, commits and pushes it, and builds on the build machine. `--plan` only shows it, `--here` builds on this computer. If it refuses,
+  fix what it lists; never go around it. `--without ID REASON` only on the owner's word.
+- "Newest" is settled once, at the start. A push or a new package after that stops nothing, so pushing is always fine.
+- Don't run `recipe index` between the first image build of a release and its publication: installed systems read what it names. All details: `docs/release-runbook.md`.
 
-## Code ownership
-- Active work lives in `distro/*` (builder, contract, variants), `gui`, `testing/*`, `tools/*`, `tui`, and `xtask`.
-- Keep JavaScript/TypeScript ESM-only.
-- Run workflows through `cargo xtask` (`cargo xtask --help` lists them; `just` has short aliases). Direct commands are fine.
-- When asked to commit everything, commit and push changed submodules first, then the superproject pointers.
+## How a change reaches a computer
 
-- `.hdae` upstream: the installed copy in `.hdae/` (and the one in `tools/ginux/.hdae/`) comes from Greg Kurtzer's [`gmkurtzer/hdae`](https://github.com/gmkurtzer/hdae) (`https://github.com/gmkurtzer/hdae.git@main`, the same owner as upstream ginux). The installed version and skills digest are recorded in `.hdae/VERSION` and `.hdae/manifest`. To check whether we need an update, compare that repository's `skills/` tree against `.hdae/skills/` — identical means current (verified 2026-11-15: upstream `main` `12d1a33`, version `0.1.1`, identical).
+- **Until 1.4 is out, everything goes into 1.4.** Nothing more is made or published for 1.3. The crossing from 1.3 to 1.4 must work.
+- **After that, a change ships as an update of its own program.** It needs a new OS version only when it changes distribution packages, the kernel or the start of the
+  computer; adds or removes a part of the system or a file in `/etc`; or can't work on the installed release (`docs/release-engineering.md`).
+- Pushed is not delivered: pushed, built, published, installed. Say how far a fix has come.
+- Raise a program's version when its behaviour changes. If it needs a newer version of another one, write that in its `UPDATE-NEEDS`.
+
+## Ginux
+
+`tools/ginux` is our fork of Greg Kurtzer's project. Upstream leads: keep its history, tests and conventions, take in its changes, and drop ours when it has the same. Our
+fork carries what Recipe needs. No upstream pull request or comment without the owner's go. Never put rules of LevitateOS in its files.
+
+`.hdae/` comes from `gmkurtzer/hdae`; it is current when its `skills/` are the same as upstream's.
 
 <!-- hdae:context-recovery:start -->
 ## HDAE context recovery
