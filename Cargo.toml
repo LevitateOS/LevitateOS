@@ -23,6 +23,8 @@ members = [
     "tools/recupdate",
     "tools/recagent",
     "tools/recfirewall",
+    "tools/recsecret",
+    "tools/recsecret/pam",
     "tools/recmcp",
     "tools/recweb",
     "tools/reclogin",
