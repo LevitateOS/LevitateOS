@@ -1282,6 +1282,9 @@ fn gate_run(args: &[String]) -> Result<()> {
             let mut c = xtask(&root)?;
             // A gate's evidence is what this run saw, not an earlier pass.
             c.args(["check", "--again"]);
+            for distro in &distros {
+                c.args(["--distro", distro]);
+            }
             c
         }),
         ("cargo xtask check tui --skip-scripts", "check-tui", {

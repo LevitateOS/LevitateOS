@@ -195,15 +195,15 @@ fn look(root: &Path, image: &Image) -> Result<Found> {
         }
     }
     found.stops.dedup_by(|a, b| a.id == b.id && a.text == b.text);
-    found.prebuilts = stale_prebuilts(root)?;
+    found.prebuilts = stale_prebuilts(root, &image.distros)?;
     Ok(found)
 }
 
-/// Every recipe's, not only this system's: `cargo xtask check` and the gate want all of them.
-fn stale_prebuilts(root: &Path) -> Result<Vec<StalePart>> {
-    let found = crate::util::parallel::map(check::PREBUILT_PINS, |&(_, recipe, family, assets)| {
-        check::stale_parts(root, recipe, family, assets)
-    });
+/// Ours that the recipes of these systems pin at an old build.
+fn stale_prebuilts(root: &Path, distros: &[Distro]) -> Result<Vec<StalePart>> {
+    let ids: Vec<String> = distros.iter().map(|distro| distro.id().to_string()).collect();
+    let (wanted, _) = check::wanted_pins(root, &ids)?;
+    let found = crate::util::parallel::map(&wanted, |pin| check::stale_parts(root, pin));
     Ok(found.into_iter().collect::<Result<Vec<_>>>()?.into_iter().flatten().collect())
 }
 
@@ -284,7 +284,7 @@ fn renew(root: &Path, image: &Image, ids: &[String]) -> Result<Option<(String, S
         }
         push_all(root, ids)?;
     }
-    let stale = stale_prebuilts(root)?;
+    let stale = stale_prebuilts(root, &image.distros)?;
     if !stale.is_empty() {
         renew_prebuilts(root, image, stale, ids)?;
     }
@@ -474,7 +474,7 @@ fn renew_prebuilts(root: &Path, image: &Image, stale: Vec<StalePart>, ids: &[Str
     }
     commit(&dir, &files, &format!("Our newest programs for the next {} image", ids.join(" and ")))?;
     push_all(root, ids)?;
-    let left = stale_prebuilts(root)?;
+    let left = stale_prebuilts(root, &image.distros)?;
     ensure!(left.is_empty(), "the recipes still pin an old build of {}", left.iter().map(|p| p.part).collect::<Vec<_>>().join(", "));
     Ok(())
 }

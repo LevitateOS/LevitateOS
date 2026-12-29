@@ -292,8 +292,10 @@ fn metadata_pin_problems(root: &Path, os_id: &str) -> Vec<Problem> {
             "trifectatechfoundation/sudo-rs",
             "v",
         ),
+        ("bun", "distro/builder/os-recipes/bun-toolchain.rhai", "oven-sh/bun", "bun-v"),
+        ("busybox", "distro/builder/os-recipes/busybox-static.rhai", "", ""),
     ];
-    let version_re = Regex::new(r#"fn version\(\)\s*\{\s*"([^"]+)"\s*\}"#).unwrap();
+    let version_re = Regex::new(r#"(?:fn version\(\)\s*\{\s*|const PACKAGE = .*\bversion: )"([^"]+)""#).unwrap();
     let mut results = Vec::new();
     for (name, file, repo, prefix) in metadata {
         if name == "sudo-rs" && os_id != "levitateos" && os_id != "emberos" && os_id != "bloodloss" {
@@ -301,12 +303,13 @@ fn metadata_pin_problems(root: &Path, os_id: &str) -> Vec<Problem> {
         }
         let Ok(text) = fs::read_to_string(root.join(file)) else { continue };
         let Some(pinned) = version_re.captures(&text).map(|c| c[1].to_string()) else { continue };
-        let result = github_latest_tag(repo).map(|tag| {
+        let newest = if repo.is_empty() { busybox_latest() } else { github_latest_tag(repo) };
+        let result = newest.map(|tag| {
             let latest = tag.strip_prefix(prefix).unwrap_or(&tag);
             if is_newer(latest, &pinned) {
                 vec![problem(
                     format!("pin:{name}"),
-                    format!("program {name}: pinned {pinned}, newest stable is {latest}"),
+                    format!("program {name}: pinned {pinned}, newest release is {latest}"),
                 )]
             } else {
                 Vec::new()
@@ -321,6 +324,14 @@ fn metadata_pin_problems(root: &Path, os_id: &str) -> Vec<Problem> {
             Err(error) => vec![problem("pins", format!("program pin check failed: {error:#}"))],
         })
         .collect()
+}
+
+/// Not on GitHub: the newest archive its maker offers.
+fn busybox_latest() -> Result<String> {
+    let page = curl_get("https://busybox.net/downloads/")?;
+    let archive = Regex::new(r"busybox-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.bz2").unwrap();
+    let versions = archive.captures_iter(&page).map(|c| c[1].to_string());
+    versions.reduce(|best, v| if is_newer(&v, &best) { v } else { best }).context("busybox.net named no release")
 }
 
 fn xlibre_problems(root: &Path, os_id: &str) -> Vec<Problem> {

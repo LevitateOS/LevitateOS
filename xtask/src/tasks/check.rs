@@ -42,8 +42,10 @@ const RECAB_ENV_ALLOWLIST: &[(&str, &str, &str)] = &[
 const JS_FOLDERS: &[&str] = &["docs/content", "docs/website", "tools/tui"];
 const JS_ROOT_FILES: &[&str] = &["package.json", "bun.lock", ".oxlintrc.json", ".oxfmtrc.json"];
 
-/// `again`: run the package scripts also when they passed for the same files.
-pub fn run(again: bool) -> Result<()> {
+/// `again`: run the package scripts also when they passed for the same files. `distros`: the
+/// systems whose prebuilts must be current; with none, only the ones every system shares must be,
+/// and an old one of a single system is a note.
+pub fn run(again: bool, distros: &[String]) -> Result<()> {
     let root = crate::util::repo::repo_root()?;
     let mut sweep = Sweep::default();
 
@@ -101,9 +103,18 @@ pub fn run(again: bool) -> Result<()> {
         "package script ledgers (distro/package-scripts) fit the locks",
         crate::tasks::package_scripts::check_ledgers(&root),
     );
-    let pins = parallel::map(PREBUILT_PINS, |&(_, recipe, family, assets)| prebuilt_pins(&root, recipe, family, assets));
-    for (&(name, ..), result) in PREBUILT_PINS.iter().zip(pins) {
-        sweep.step(name, result);
+    match wanted_pins(&root, distros) {
+        Ok((wanted, others)) => {
+            for (pin, result) in wanted.iter().zip(parallel::map(&wanted, |pin| prebuilt_pins(&root, pin))) {
+                sweep.step(pin.name, result);
+            }
+            if distros.is_empty() {
+                for error in parallel::map(&others, |pin| prebuilt_pins(&root, pin)).into_iter().filter_map(Result::err) {
+                    sweep.note(&format!("{error:#}. The next image build of that system does this by itself"));
+                }
+            }
+        }
+        Err(e) => sweep.step("the prebuilts the recipes pin", Err(e)),
     }
     sweep.step("testing/gate.toml: every consumer follows its producer", crate::tasks::gate::check_matrix(&root));
     if let Some(note) = crate::tasks::gate::last_note() {
@@ -255,7 +266,8 @@ impl Sweep {
 type PrebuiltPin = (&'static str, &'static str, distro_builder::prebuilt::Family, &'static [(&'static str, &'static str)]);
 
 /// The recipes that pin a prebuilt of ours, as the check names them: the step's name, the recipe,
-/// the prebuilt family, and each distro's asset. `check` and every image build read this one list.
+/// the prebuilt family, and each distro's asset. `check` and every image build read this one list,
+/// through [`wanted_pins`].
 ///
 /// The desktop apps the ISO installs through Recipe (rec-apps) come from a pinned prebuilt
 /// release; a pin behind the current tools/gui tree would silently ship older apps than the
@@ -296,6 +308,42 @@ pub const PREBUILT_PINS: &[PrebuiltPin] = &[
     ),
 ];
 
+/// A row of [`PREBUILT_PINS`] with only some of its assets.
+pub struct Pin {
+    name: &'static str,
+    recipe: &'static str,
+    family: distro_builder::prebuilt::Family,
+    assets: Vec<(&'static str, &'static str)>,
+}
+
+/// [`PREBUILT_PINS`] in two: what a system of `distros` installs (with no distro: what every
+/// system installs), and the rest. An asset named for a distro is that distro's; a tool belongs
+/// to the systems its recipe names.
+pub fn wanted_pins(root: &Path, distros: &[String]) -> Result<(Vec<Pin>, Vec<Pin>)> {
+    let os_ids = |ids: &[String]| -> Result<Vec<String>> {
+        ids.iter().map(|id| Ok(distro_contract::load(root, id)?.contract.identity.os_id)).collect()
+    };
+    let (every, asked) = (os_ids(&distro_contract::distro_ids(root))?, os_ids(distros)?);
+    let (mut wanted, mut others) = (Vec::new(), Vec::new());
+    for &(name, recipe, family, assets) in PREBUILT_PINS {
+        let text = std::fs::read_to_string(root.join(recipe)).with_context(|| format!("reading {recipe}"))?;
+        let systems = crate::tasks::base::declared_systems(&text);
+        let has = |os_id: &String| systems.is_empty() || systems.contains(os_id);
+        let tool = matches!(family, distro_builder::prebuilt::Family::Tools);
+        let (yes, no): (Vec<_>, Vec<_>) = assets.iter().copied().partition(|(part, _)| match (tool, distros.is_empty()) {
+            (true, true) => every.iter().all(has),
+            (true, false) => asked.iter().any(has),
+            (false, _) => distros.iter().any(|distro| distro == part),
+        });
+        for (assets, list) in [(yes, &mut wanted), (no, &mut others)] {
+            if !assets.is_empty() {
+                list.push(Pin { name, recipe, family, assets });
+            }
+        }
+    }
+    Ok((wanted, others))
+}
+
 /// One archive of ours that a recipe pins at an older key than the tree has now.
 pub struct StalePart {
     pub recipe: &'static str,
@@ -307,15 +355,11 @@ pub struct StalePart {
     pub key: distro_builder::prebuilt::Key,
 }
 
-/// `recipe` (a file under the repo root) must pin, per distro (or tool), the prebuilt release of
-/// `family` that the current tree keys to. The pin in each SOURCES url is
+/// The recipe (a file under the repo root) must pin, per distro (or tool), the prebuilt release of
+/// the family that the current tree keys to. The pin in each SOURCES url is
 /// `<family>-<key16>`, written before the distro's `asset` name. The ones that pin another.
-pub fn stale_parts(
-    root: &Path,
-    recipe: &'static str,
-    family: distro_builder::prebuilt::Family,
-    assets: &'static [(&'static str, &'static str)],
-) -> Result<Vec<StalePart>> {
+pub fn stale_parts(root: &Path, pin: &Pin) -> Result<Vec<StalePart>> {
+    let &Pin { recipe, family, ref assets, .. } = pin;
     let text = std::fs::read_to_string(root.join(recipe)).with_context(|| format!("reading {recipe}"))?;
     let name = family.name();
     let prefix = format!("{name}-");
@@ -350,23 +394,17 @@ pub fn stale_parts(
 }
 
 /// Refuse a recipe with a [`StalePart`].
-pub fn prebuilt_pins(
-    root: &Path,
-    recipe: &'static str,
-    family: distro_builder::prebuilt::Family,
-    assets: &'static [(&'static str, &'static str)],
-) -> Result<()> {
-    let stale = stale_parts(root, recipe, family, assets)?;
+pub fn prebuilt_pins(root: &Path, pin: &Pin) -> Result<()> {
+    let recipe = pin.recipe;
+    let stale = stale_parts(root, pin)?;
     if stale.is_empty() {
         return Ok(());
     }
-    let name = family.name();
+    let name = pin.family.name();
+    let publish: Vec<String> =
+        stale.iter().map(|part| format!("`cargo xtask prebuilt publish {name} {}`", part.part)).collect();
     let stale: Vec<String> =
         stale.iter().map(|part| format!("{}: pinned {}, current {}", part.part, part.pinned, part.key.short())).collect();
-    let publish: Vec<String> = assets
-        .iter()
-        .map(|(part, _)| format!("`cargo xtask prebuilt publish {name} {part}`"))
-        .collect();
     bail!(
         "{recipe} pins a stale {name} prebuilt ({}). Publish the current one ({}) and move the SOURCES pins in {recipe} to the new keys",
         stale.join("; "),

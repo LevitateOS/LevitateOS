@@ -202,7 +202,7 @@ then makes everything the newest, and builds on the build machine (`--plan` show
 all and changes nothing):
 
 1. It asks for newer packages, newer programs in every recipe of the system, and our
-   prebuilts whose key changed. What it cannot find out or move is named, and stops it.
+   prebuilts of the system whose key changed (not another system's). What it cannot find out or move is named, and stops it.
 2. It writes the locks and the recipes' pins, tries each recipe whose program moved, and commits
    and pushes them (`distro/builder`, `recipes`, then their pointers). When somebody else pushed
    meanwhile it stops and says where the commit is.

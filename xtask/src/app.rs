@@ -47,7 +47,10 @@ pub fn run(cli: crate::cli::Cli) -> Result<()> {
         Cmd::Progress { distro, once } => crate::tasks::progress::run(distro.as_ref(), once),
         Cmd::Reset { distro } => crate::tasks::scenarios::reset(&distro),
         Cmd::Gen { check } => crate::tasks::generate::run(check),
-        Cmd::Check { what: None, again } => crate::tasks::check::run(again),
+        Cmd::Check { what: None, again, distros } => {
+            let ids: Vec<String> = distros.iter().map(|distro| distro.id().to_string()).collect();
+            crate::tasks::check::run(again, &ids)
+        }
         Cmd::Check {
             what: Some(CheckCmd::Latest { distro }),
             ..

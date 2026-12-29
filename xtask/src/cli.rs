@@ -228,7 +228,7 @@ pub enum Cmd {
     /// docs/requested.toml. A newer kernel stops nothing.
     ///
     /// On the development computer the command makes things current by itself: new package locks,
-    /// the recipes' packages and programs, and our own prebuilts (compiled on the build machine,
+    /// the recipes' packages and programs, and our own prebuilts for this system (compiled on the build machine,
     /// published from here), committed and pushed. Then it builds the image on the build machine
     /// (.artifacts/infra-build) and waits for it. What cannot be made current stops the build and
     /// is named. `--plan` only says what it would do, `--here` builds on this computer.
@@ -313,6 +313,10 @@ pub enum Cmd {
         /// Run the JavaScript packages' scripts also when they passed for the same files.
         #[arg(long)]
         again: bool,
+        /// Ask only for the prebuilts of this system (repeatable). Without it the ones every
+        /// system shares must be current, and an old one of a single system is only a note.
+        #[arg(long = "distro", value_name = "DISTRO", value_parser = DistroParser)]
+        distros: Vec<Distro>,
         #[command(subcommand)]
         what: Option<CheckCmd>,
     },

@@ -109,7 +109,7 @@ pub fn image_built(root: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Refuse, listing every problem, unless the recipes pin the current prebuilts, the superproject
+/// Refuse, listing every problem, unless the recipes pin the current prebuilts of `distros`, the superproject
 /// and every submodule are committed, and each is at the tip of its remote's default branch,
 /// docs/requested.toml has no open request for a distro to build and its package locks are
 /// current. With a recorded pass of HEAD the remotes are not compared again, nor the packages
@@ -129,13 +129,9 @@ pub fn require_current(root: &Path, distros: &[String], without: &[(String, Stri
             problems.push(format!("[{}] {}", p.id, p.text));
         }
     }
+    let (pins, _) = crate::tasks::check::wanted_pins(root, distros)?;
     std::thread::scope(|scope| {
-        let pins: Vec<_> = crate::tasks::check::PREBUILT_PINS
-            .iter()
-            .map(|&(_, recipe, family, assets)| {
-                scope.spawn(move || crate::tasks::check::prebuilt_pins(root, recipe, family, assets))
-            })
-            .collect();
+        let pins: Vec<_> = pins.iter().map(|pin| scope.spawn(move || crate::tasks::check::prebuilt_pins(root, pin))).collect();
         let mut repos = vec![scope.spawn(|| repo_problems(root, "the superproject", None, compare))];
         match submodules(root) {
             Ok(subs) => {
