@@ -1,6 +1,7 @@
 # Kernel and system builds on infra: the plan
 
-Status: **plan, 2026-12-29. Nothing is moved, built or installed.** Today every build runs on the development computer
+Status: **2026-12-29: the machine exists (step 1 of section 4) and the store is being copied (step 2). No build has run on it.** Its scripts and README are in
+`.artifacts/infra-build/`. Until step 4 has passed, every build runs on the development computer
 (`levitate-dev`). Afterwards it only holds the code, compiles single programs, and signs and publishes.
 
 ## 1. The choice: a build machine, not a build on infra itself
@@ -78,15 +79,15 @@ Only after step 4 passed, and after checking that `LevitateOS/sources` has every
 | Folder in `.artifacts` | Size |
 | --- | --- |
 | `store` | 52 GB |
-| `work` | 18 GB |
+| `work` | 51 GB |
 | `cache` | 15 GB |
 | `ginux-env` | 11 GB |
 | `kernel` | 10 GB |
 | `rpm-cache`, `apk-cache` | 7 GB |
-| **Together** | **about 113 GB** |
+| **Together** | **about 146 GB** |
 
 Kept: `prebuilt`, `releases-cache`, and whatever single-program builds here turn out to need (part of `cache` and `ginux-env`
-may have to stay; step 4 shows it). With the 79 GB freed on 2026-12-29 the disk goes from 81% full to about 40%.
+may have to stay; step 4 shows it). With the 79 GB freed on 2026-12-29 the disk goes from 81% full to about 30%.
 
 ## 6. What can go wrong
 
