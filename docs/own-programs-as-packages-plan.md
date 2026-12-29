@@ -141,7 +141,7 @@ for the statement of section 5. It replaces the old way in one go. The channel f
 channel file it writes (`channel-trust compat`). Check:
 a dry run of each command into a local folder, read by Recipe of B4.
 
-**B9 recab.** `src/receipt.rs`: the folder `recipe/signed` beside the old one. Its start-up service stays as it is. Needs: B1. Done: both folders are known as
+**B9 recab. Written.** `src/receipt.rs`: the folder `recipe/signed` beside the old one. Its start-up service stays as it is. Needs: B1. Done: both folders are known as
 signed updates. Check: compile.
 
 **B10 Readers, texts and test code.** The apps, recmcp and recweb: a program of ours is an ordinary line in the list, without "Remove"; the state "partly
