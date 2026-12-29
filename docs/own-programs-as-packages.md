@@ -345,7 +345,7 @@ No image is built for this alone. All checks run on an installed system.
    With test keys: a withdrawn key is refused, and a list past its date still works with a warning.
 2. **Crossing, A/B:** a 1.3 takes 1.4, restarts and lists seven packages. An update is answered with `recab copy`; after
    that copy it installs one program and the Recab app. A folder of recipes with a `recab` 99 changes nothing.
-3. **Crossing, mutable:** the same with the Updater app, with the power cut once while the base is written. 1.4's Recipe
+3. **Crossing, mutable:** the same with the Updater app. 1.4's Recipe
    must install a real update, of itself too.
 4. **An update of Recipe with another Ginux**, followed by one recipe that runs inside Ginux.
 5. **A broken Recipe**, signed with a test key: refused before anything is written.

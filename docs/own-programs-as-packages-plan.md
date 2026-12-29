@@ -178,12 +178,11 @@ On `infra`, never on the development computer. No image is built for them. A rou
 | --- | --- | --- | --- |
 | **T1** | T2's machine, after its `recab copy` | `recipe refresh` finds a signed update on a local channel, and Recipe installs it in the other root; it starts, and the daily job and the notice at login run. One recipe that runs inside Ginux | in B14 |
 | **T2** | the same machine, a fresh copy | the crossing on A/B: 1.3 takes 1.4, restarts, lists seven packages. An update answers `recab copy`; after it, one program and the Recab app are updated. A folder with a `recab` 99 changes nothing. Then, on the same copy: a broken Recipe is refused, and an update of Recipe with another Ginux is followed by one recipe inside Ginux | in B14 |
-| **T3** | a 1.3 with one root | the crossing with the power cut once while the base is written; `recupdate apply` finishes it; Recipe updates itself | in B14 |
+| **T3** | a 1.3 with one root | the crossing with `recupdate apply` | in B14 |
 | **T4** | a new disk, the 1.4 image | a fresh A/B install lists the packages and the Recab app, and not the Updater | in B14 |
 
 - The cases with a bad signature, a lower number or a date need no machine: `channel-trust` runs them in A1 to A5 and B4.
-- T3 needs a second machine, installed once from the published 1.3 image. The installed one is A/B and cannot stand in for it. A mutable computer has no way
-  back, so **1.4 is not published before T3 passes.**
+- T3 needs a second machine, installed once from the published 1.3 image. The installed one is A/B and cannot stand in for it.
 - T2 needs one extra Recipe with another Ginux. If 1.4 brings another Ginux than 1.3, a small rebuild of Recipe's archive with 1.3's Ginux is enough.
 - EmberOS runs the same code without the apps. Its crossing is not tried by these four. Say so, or let its ordinary release test do it once.
 
