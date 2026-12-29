@@ -204,12 +204,9 @@ release published, the repository not created:
   `cargo xtask prebuilt publish`. The repository `LevitateOS/prebuilt` must be created first.
 - **Release builds:** exact (and signed) builds never download and do not use the cache;
   `--no-prebuilt` is the same for non-exact builds, but still fills the cache.
-- **CI, written 2026-11-12, unverified:** `distro-builder prebuilt list|build` (also
-  `cargo xtask prebuilt list|build`) and `.github/workflows/publish.yml` in
-  `LevitateOS/prebuilt`: hourly and on demand, it builds what has no release yet on a
-  GitHub runner (compiler image produced from the pin, `sudo` for the compile) and
-  publishes it. It has never run: runner `sudo` and Ginux, the image production, disk
-  space and the token's right to create releases are all untested.
+- **No CI (owner, 2026-12-29):** a scheduled GitHub job built and uploaded every new part until
+  then; it is removed. Parts are built and published by hand, when a system image or an update
+  needs them: `distro-builder prebuilt list|build` (also `cargo xtask prebuilt list|build`).
 - **Qt apps family (`desktop-apps`), written 2026-11-12, complete and unbuilt:** one entry per
   distro (`name` = distro id), the whole output tree of `desktop-apps.rhai` with exact modes,
   links and Recipe's target metadata; `prebuilt.json` lists every entry and verification
@@ -218,7 +215,7 @@ release published, the repository not created:
   recipes and `desktop-apps.rhai` with their imports, the compiler image, Recipe's declared
   versions, the distro and its libc. `desktop_apps::install_system` looks up first and skips
   the apps-build root and the compile on a hit; `prebuilt key|build|publish desktop-apps
-  <distro>` and `prebuilt list` (so the hourly CI publishes it) work. Run on 2026-11-12: both
+  <distro>` and `prebuilt list` work. Run on 2026-11-12: both
   distros' trees were compiled, published to `LevitateOS/prebuilt` from this machine (their
   `prebuilt.json` records no CI run) and downloaded back into the local cache
   (`origin: downloaded`), Recipe's target metadata file included, for the desktop ISOs built
