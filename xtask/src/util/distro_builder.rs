@@ -53,7 +53,8 @@ fn prepare(root: &Path, command: &Command) -> Result<(std::path::PathBuf, Vec<st
     Ok((bin, args, cmd))
 }
 
-fn elevated() -> bool {
+/// Whether the builder needs sudo: this process is not root.
+pub fn elevated() -> bool {
     (unsafe { libc::geteuid() }) != 0
 }
 

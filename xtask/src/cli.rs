@@ -792,6 +792,9 @@ pub struct KernelArgs {
     /// Build (or download) again even if verified artifacts are present.
     #[arg(long)]
     pub rebuild: bool,
+    /// Only say whether the installed kernel is the pinned one.
+    #[arg(long, conflicts_with_all = ["prebuilt", "rebuild"])]
+    pub check: bool,
 }
 
 #[derive(Args)]

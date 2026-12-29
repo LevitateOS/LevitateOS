@@ -8,6 +8,7 @@ mod publish;
 pub use publish::publish;
 
 use crate::cli::{Distro, KernelArgs};
+use crate::util::distro_builder::elevated;
 
 /// The command that installs `distro`'s kernel.
 pub fn fix(distro: &Distro) -> String {
@@ -18,15 +19,28 @@ pub fn fix(distro: &Distro) -> String {
 }
 
 /// `distro`'s installed kernel release, or why it is not usable
-/// ("not built: ..." or "mismatch: ...").
+/// ("not built: ..." or "mismatch: ..."). Root asks: only root reads the folder of Recipe's outputs.
 pub fn status(distro: &Distro) -> Result<Result<String, String>> {
     let root = crate::util::repo::repo_root()?;
+    if elevated() {
+        let said = as_root(&root, &["build", "kernel", distro.id(), "--check"])?;
+        let said = said.trim();
+        return Ok(said.strip_prefix(READY).map(str::to_string).ok_or_else(|| said.to_string()));
+    }
     let variant = distro_contract::load(&root, distro.id())?;
     Ok(match kernel::status(&variant)? {
         KernelStatus::Ready(release) => Ok(release),
         KernelStatus::Missing(reason) => Err(format!("not built: {reason}")),
         KernelStatus::Mismatch(reason) => Err(format!("mismatch: {reason}")),
     })
+}
+
+/// What `--check` says before the release of a usable kernel.
+const READY: &str = "ready: ";
+
+fn as_root(root: &std::path::Path, args: &[&str]) -> Result<String> {
+    let args: Vec<&std::ffi::OsStr> = args.iter().map(AsRef::as_ref).collect();
+    crate::util::distro_builder::run_self(root, &args)
 }
 
 pub fn build(args: KernelArgs) -> Result<()> {
@@ -37,6 +51,21 @@ pub fn build(args: KernelArgs) -> Result<()> {
         Source::Compile
     };
     for distro in args.distros.distros()? {
+        if args.check {
+            match status(&distro)? {
+                Ok(release) => println!("{READY}{release}"),
+                Err(reason) => println!("{reason}"),
+            }
+            continue;
+        }
+        // Recipe's helper for Ginux is root's, so the install runs as root like an image build.
+        if elevated() {
+            let mut again = vec!["build", "kernel", distro.id()];
+            again.extend(args.prebuilt.then_some("--prebuilt"));
+            again.extend(args.rebuild.then_some("--rebuild"));
+            as_root(&root, &again)?;
+            continue;
+        }
         let variant = distro_contract::load(&root, distro.id())?;
         if let Some(from) = &variant.contract.kernel_from {
             eprintln!(
@@ -58,15 +87,6 @@ pub fn build(args: KernelArgs) -> Result<()> {
                 "[skip] {} kernel {release} is installed (--rebuild to install it again)",
                 distro.id()
             );
-            continue;
-        }
-        // Recipe's helper for Ginux is root's, so the install runs as root like an image build.
-        if unsafe { libc::geteuid() } != 0 {
-            let mut again = vec!["build", "kernel", distro.id()];
-            again.extend(args.prebuilt.then_some("--prebuilt"));
-            again.extend(args.rebuild.then_some("--rebuild"));
-            let again: Vec<&std::ffi::OsStr> = again.into_iter().map(AsRef::as_ref).collect();
-            crate::util::distro_builder::run_self(&root, &again)?;
             continue;
         }
         let release = kernel::install(&variant, &source, args.rebuild)

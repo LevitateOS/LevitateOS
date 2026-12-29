@@ -116,7 +116,8 @@ pub fn prepare(root: &Path, image: &Image) -> Result<bool> {
 fn kernels_there(root: &Path, image: &Image) -> Result<()> {
     for distro in &image.distros {
         let dir = distro_contract::runs::kernel_dir(root, distro.id());
-        let test = format!("test -e {}", quote(&dir.strip_prefix(root).unwrap_or(&dir).display().to_string()));
+        // Recipe's outputs are in a folder only root reads.
+        let test = format!("sudo -n test -e {}", quote(&dir.strip_prefix(root).unwrap_or(&dir).display().to_string()));
         let status = Command::new(root.join(SCRIPTS).join("run")).arg(test).status()?;
         if status.code() == Some(1) {
             return Err(exit::missing(

@@ -60,7 +60,8 @@ pub fn runs_here(what: &BuildCmd) -> bool {
     match what {
         BuildCmd::Product(build) => crate::tasks::renew::builds_here(build.here, build.plan),
         BuildCmd::Erofs { here, plan, .. } | BuildCmd::Container { here, plan, .. } => crate::tasks::renew::builds_here(*here, *plan),
-        BuildCmd::Kernel(_) | BuildCmd::RootfsSource { .. } => true,
+        BuildCmd::Kernel(args) => !args.check,
+        BuildCmd::RootfsSource { .. } => true,
     }
 }
 
