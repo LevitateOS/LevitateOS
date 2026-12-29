@@ -1,7 +1,6 @@
 # recsecret: our own password store
 
-Status: **design, 2026-12-29. Nothing is built.** The owner: "I think we should just make our own." The code is written by another agent; section 13 is its order
-of work. Section 12 has three choices with a suggestion each.
+Status: **implemented in code and verified on LevitateOS 1.3 (`infra` VM) for Steps 1–4, 5A, and 6A; Steps 5B and 6B wired in code (unbuilt/untested on AcornOS/OpenRC/musl); Step 7 (`recmcp`) deferred.** The owner: "I think we should just make our own." Section 12 has the owner's choices; section 13 is the order of work; section 14 records the deliberate adjustments made during implementation.
 
 ## 1. In short
 
@@ -168,3 +167,13 @@ Each step ends committed, and is useful alone. No image, kernel or package build
 - Cut the power while it writes; a full disk; a damaged file; both files damaged; a file from a newer version; the other root.
 - Move over a real GNOME and a real KDE store, and broken copies of both.
 - Look for the secret afterwards in the log, the crash records, the swap and the process list: it must not be there.
+
+## 14. Adjustments made during implementation
+
+- **Locked `SearchItems` placeholder:** because item attributes are encrypted on disk, a locked `SearchItems` call cannot know which items match. It returns a placeholder object path so `Unlock()` can trigger the password prompt for clients such as `secret-tool` and `git-credential-libsecret` (see `tools/recsecret/docs/states.md`).
+- **KDE Wallet bridge (`etc/xdg/kwalletrc`):** verified live on LevitateOS 1.3 that `kwalletd6` reads and writes through `recsecret` with zero `.kwl` files created when `etc/xdg/kwalletrc` sets `[Wallet] Enabled=true`, `First Use=false`, `Default Wallet=Login`, `[KSecretD] Enabled=false`, and `[org.freedesktop.secrets] apiEnabled=true`.
+- **`MemoryDenyWriteExecute=yes`:** verified live on LevitateOS 1.3 that Qt 6 Wayland `recsecret-ask` runs cleanly under `MemoryDenyWriteExecute=yes` and the rest of `recsecret.service`'s unit hardening, so it stays enabled.
+- **`pam_recsecret.so` linking and service guards:** explicitly links `libpam.so.0` (`DT_NEEDED`) so `RTLD_LOCAL` callers resolve PAM symbols; isolates caller `DBUS_SESSION_BUS_ADDRESS`/`XDG_*` variables; guards excluded services (`sudo`, `sudo-i`, `su`, `su-l`, `polkit-1`, `doas`, `xscreensaver`, `kde*`) and uid 0; recognizes `reclogin-autologin` automatically so AcornOS's `base-session` include avoids double session tracking.
+- **`oo7-daemon` exclusion:** not added to `distro/variants/levitate/distro.toml` yet because `xtask base lock` rejects excluded package names absent from the current Fedora 45 index; noted there as a reminder for future relocks.
+- **KDE Wallet `.kwl` magic header and SHA-1 quirk:** real KDE 6 `.kwl` files start with `KWALLET\n\r\0\r\n` (12 bytes), version `0.1`, cipher `3` (Blowfish-CBC; `2` = GPG), hash `2` (PBKDF2-SHA512 using sibling `.salt`; `0` = legacy SHA-1), followed by the MD5 folder/entry hash table. KDE's `sha1.cc` defines `Q_BYTE_ORDER Q_BIG_ENDIAN` unconditionally, so `kwallet_sha1` matches its little-endian word load/store on x86_64 while keeping the bit length big-endian.
+- **`recsecret-ask` focus handling:** keeps the password `QLineEdit` read-only (not disabled) while awaiting verification and sets `autoDefault=false` on Cancel, preventing Return from shifting focus to Cancel and dismissing the dialog on wrong passwords (`Q2`).

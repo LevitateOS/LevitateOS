@@ -225,7 +225,12 @@ recipes = [
   "firefox", "xlibre", "audio", "network", "network-ui", "bluetooth", "printing",
   "firewall", "fonts", "fonts-office", "fonts-cjk", "spelling", "screen-reader",
   "thumbnailers", "graphics-drivers", "filesystems", "thunderbolt", "firmware-updates",
-  "manuals", "vm-guest", "dev-tools", "rec-apps",
+  "manuals", "vm-guest", "dev-tools", "rec-apps", "recsecret",
+]
+# recsecret replaces GNOME Keyring as the Secret Service provider (gcr* stays
+# because network-manager-applet and gvfs may still link libgcr-base).
+exclude = [
+  "gnome-keyring", "gnome-keyring-pam", "gnome-keyring-openrc", "gnome-keyring-lang",
 ]
 preseed_recipe_script = "distro/builder/os-recipes/alpine-desktop-preseed.rhai"
 # AcornOS runs XLibre, the fork of the X.Org server (github.com/X11Libre), not
@@ -279,6 +284,7 @@ name = "system"
 recipes = [
   "audio", "network", "network-ui", "bluetooth", "printing", "firewall",
   "graphics-drivers", "filesystems", "thunderbolt", "firmware-updates", "vm-guest", "dev-tools",
+  "recsecret",
 ]
 [[desktop.categories]]
 name = "fonts"

@@ -227,12 +227,15 @@ recipes = [
   "audio", "network", "network-ui", "bluetooth", "printing", "firewall", "fonts",
   "fonts-office", "fonts-cjk", "spelling", "screen-reader", "thumbnailers",
   "graphics-drivers", "filesystems", "thunderbolt", "manuals", "vm-guest", "dev-tools", "rec-apps",
+  "recsecret",
 ]
 # Fedora's art and look are not LevitateOS's: no lock takes them. Breeze (KDE's
 # own Global Theme, in plasma-workspace) is the look until an own theme exists;
 # the wallpapers and marks are the variant's (branding/). What kde-settings and
 # kde-settings-plasma configured that the desktop needs is written by the plasma
 # recipe (recipes/plasma.rhai).
+# Note: add "oo7-daemon" to `exclude` if a future Fedora 45 relock adds it to the
+# package index (xtask base lock rejects excluded names absent from the index).
 exclude = [
   "fedora-logos", "plasma-lookandfeel-fedora", "kde-settings", "kde-settings-plasma",
   "desktop-backgrounds-kde", "f45-backgrounds-base", "f45-backgrounds-kde",
@@ -272,7 +275,7 @@ recipes = ["firefox"]
 name = "system"
 recipes = [
   "audio", "network", "network-ui", "bluetooth", "printing", "firewall",
-  "graphics-drivers", "filesystems", "thunderbolt", "vm-guest", "dev-tools",
+  "graphics-drivers", "filesystems", "thunderbolt", "vm-guest", "dev-tools", "recsecret",
 ]
 [[desktop.categories]]
 name = "fonts"
