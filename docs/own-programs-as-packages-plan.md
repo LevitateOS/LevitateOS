@@ -1,6 +1,6 @@
 # Our own programs as Recipe packages: the plan of work
 
-Status: **plan, revised 2026-12-29. A1 to A9 and B1 to B11 are written (sections 3 and 4 say what was checked). B12 is dropped. B13 to B15 are left; the first two wait for the owner.** The design is `own-programs-as-packages.md`;
+Status: **plan, revised 2026-12-29. A1 to A9 and B1 to B11 are written (sections 3 and 4 say what was checked). B12 is dropped. B13 and B14 are done for LevitateOS: 1.4 (serial 6) was published on 2026-12-29 after the short release list; EmberOS 1.4 waits for the owner. B15 is left.** The design is `own-programs-as-packages.md`;
 "section N" below means a section there.
 
 **Everything ships with system release 1.4. Nothing more is published for 1.3** (the owner, 2026-12-29). So nothing is built that only served 1.3 in between, and
