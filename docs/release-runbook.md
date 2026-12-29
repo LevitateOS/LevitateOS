@@ -132,8 +132,7 @@ image build takes the recipes of its own commit. The build never writes
 A recipe has to change for the last release meanwhile? Then compare first:
 every package that left a group since the commit `index.json` names, and is not
 in the last release's base, must be in that group's pins before `recipe index`
-is run. For 1.3 these are `libgcrypt` and `libgpg-error` (desktop-libs),
-`hwinfo-libs`, `libx86emu` and `ntfs-3g-libs` (filesystems).
+is run.
 
 Time: *not measured*.
 
