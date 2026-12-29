@@ -1,6 +1,6 @@
 # Our own programs as Recipe packages: the plan of work
 
-Status: **plan, revised 2026-12-29. A1 to A5 are written (section 3 says what was checked); the rest is not.** The design is `own-programs-as-packages.md`;
+Status: **plan, revised 2026-12-29. A1 to A5, B1 and B3 are written (sections 3 and 4 say what was checked); the rest is not.** The design is `own-programs-as-packages.md`;
 "section N" below means a section there.
 
 **Everything ships with system release 1.4. Nothing more is published for 1.3** (the owner, 2026-12-29). So nothing is built that only served 1.3 in between, and
@@ -83,9 +83,11 @@ xtask check`; `grep` for `app-updates`.
 
 ## 4. Part 2: our programs are packages, with 1.4
 
-**B1 The words of the format.** Recipe: `part_of_system` in `ABOUT`; the form of `own-programs.json` and of the signed index (section 5), written in
+**B1 The words of the format. Written.** Recipe: `part_of_system` in `ABOUT`; the form of `own-programs.json` and of the signed index (section 5), written in
 `docs/recipe-format.md` and `docs/release-engineering.md` section 10, each with one full example. All later steps build on these two files, so they are fixed
 first. Needs: the answers. Done: Recipe reads both forms; nothing uses them. Check: compile; `recipe info` on an example.
+The list is `src/own_programs.rs`, the index `catalog::programs`. For B6: `recipe_digest` in the list is Recipe's own digest of the recipe
+(`Declaration::producer_digest`), not the SHA-256 of the file; with a wrong one the program counts as not yet updated.
 
 **B2 Each program's recipe and its files.** Eight small jobs, one per repository: recab, recupdate, recmcp, recboot, recagent, recguest, `tools/gui` (recab-gui
 and updater-gui) and recipe. Each gets its recipe beside the code, and its archive carries all files of section 3.
@@ -101,11 +103,14 @@ and updater-gui) and recipe. Each gets its recipe beside the code, and its archi
 Needs: B1. Done: the file list of each recipe equals what the base has today, minus what section 3 leaves in the base. Check: `recipe info`; compare the list
 with the published 1.3 base, which can be read on `infra` without changing anything.
 
-**B3 Recipe: the one rule.** `src/system.rs` (`read_receipt`, `write_receipt`, `plan`, `plan_base`), `src/sources.rs`, `release_route.rs`, `system_route.rs`: on
+**B3 Recipe: the one rule. Written.** `src/system.rs` (`read_receipt`, `write_receipt`, `plan`, `plan_base`), `src/sources.rs`, `release_route.rs`, `system_route.rs`: on
 a root with a valid `own-programs.json`, programs show as packages, and those equal to the release go back into the base's entry on writing. Also the menu entry
 and icon of the app from 1.3. A root without the file is a 1.3 root, the other one of an A/B pair: its programs are its base, and it takes no update of them. Needs: B1. Done: section 4 holds, including the list that does not fit the record. A
 **new** Recipe on 1.3 that applies 1.4 writes the same records as an old one does. Check: with `--root`, on a copy of the 1.3 records and a hand-made list:
 `installed`, `remove recab`, and a record that is read, written and unchanged.
+Checked on a copy of a published 1.3 record, and on small made-up roots on which the Recipe from before this step and the new one applied the same release: the records
+are the same byte for byte. Not tried as root, on a real 1.4 base or on an A/B pair. The rule is in `src/own_programs.rs`. Left for B4: a program in the list takes only
+the release's recipe now, so `check_origin` there must also accept a signed one; and a root of 1.3 still takes an update recupdate kept, until B4 stops the reading.
 
 **B4 Recipe: the signed list as the source `system`.** `recipe refresh` and `recipe refresh system`, as root, fetch it; `recipe --system update NAME` looks for the newest first; Recipe
 depends on the crate of A1. The index with its signature, the folder `/var/lib/recipe/signed/`, all checks of section 5's table at

@@ -478,6 +478,8 @@ Files:
 | Fetched release | `/var/cache/recupdate/<serial>/` holding `release.json`, `release.json.sig`, `base.tar.zst`, `boot.tar.zst`, `recipes.tar.zst` |
 | Last daily check | `/var/lib/recupdate/available.json` (world-readable; the answer of the last `check`) |
 | Signed app updates kept for a release | `/var/lib/recupdate/app-updates/<serial>/`: `NAME.rhai` of each program, `NAME.pins` of one with distribution packages, and `update.json` (`{"schema":1,"os","serial","number","signer","apps":[{"name","app_version","version","date","notes","files":{NAME: SHA-256}}]}`). Folders 0755, files 0644, all root's; Recipe reads nothing there that anyone else could have written |
+| The programs of ours in the base, and their files | `/usr/lib/recipe/own-programs.json` (a base file; its form: "The list of a system's own programs" in `tools/recipe/docs/recipe-format.md`) |
+| The signed list of program updates | `https://raw.githubusercontent.com/LevitateOS/releases/main/channels/<os>/programs/index.json` and `.sig`, with the recipes beside it |
 | The release's group recipes | `/usr/lib/recipe/system-recipes/<name>.rhai` (base files; the same recipes as `recipes.tar.zst`). `/usr/lib/recipe/release-recipes/`, their place in 1.0, is an empty folder in every later release (section 6, "Updating from 1.0 takes two steps") |
 
 Manifest additions to section 2: `"schema": 1`, and `recipes` is an archive
@@ -499,6 +501,62 @@ The publisher stops when the file would pass 64 KiB. All 13 names once are about
 both lists counts twice; a system release empties the lists. A computer still on the earlier
 release keeps the updates it has not installed: a later set for its release is kept together
 with them, when the same key signed both.
+
+The signed list of program updates is an ordinary recipe index (what `recipe index` writes)
+with a few fields more. One entry in full; `about`, `needs` and the other fields of an ordinary
+entry are as in the index of any source:
+
+```json
+{
+  "schema_version": 1,
+  "kind": "programs",
+  "os": "levitateos",
+  "number": 12,
+  "serial": 6,
+  "issued": "2027-01-20T09:00:00Z",
+  "expires": "2027-04-20T09:00:00Z",
+  "source": {
+    "name": "system",
+    "title": "LevitateOS",
+    "about": "Updates of the programs of LevitateOS",
+    "address": "https://github.com/LevitateOS/releases",
+    "keeper": "LevitateOS",
+    "uses": []
+  },
+  "commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+  "recipes": [
+    {
+      "name": "recab",
+      "version": "0.9.1",
+      "description": "Two roots, so that a change can be undone",
+      "about": {"kind": "system", "part_of_system": true},
+      "needs": {"network": ["github.com:443"], "outputs": {"system": "directory"}},
+      "files": [{
+        "path": "recab.rhai",
+        "sha256": "9b74c9897bac770ffc029102a200c5de11d1a4c5f7f5c6a2d8e3b1a0f9e8d7c6",
+        "bytes": 1204
+      }],
+      "date": "2027-01-20",
+      "notes": "https://github.com/LevitateOS/recab/releases/tag/v0.9.1",
+      "min_serial": 6
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | `programs`, so that no other signed file passes for this list |
+| `os` | the os-release `ID` of the system it is for |
+| `number` | goes up with every list, also across releases |
+| `serial` | the newest system release when the list was made |
+| `issued`, `expires` | UTC, `YYYY-MM-DDTHH:MM:SSZ` |
+| `source.name` | `system`, the source it belongs to |
+| `commit` | of `LevitateOS/releases`, where the recipes are as the list names them |
+| `date`, `notes`, `min_serial` of an entry | the day it was published (`YYYY-MM-DD`), an `https://` address or empty, and the serial of the oldest release it works on |
+
+All of them are required. Another field beside these at the top, another `kind` or `schema_version`,
+or a value of another form refuses the whole list. Recipe's reader is `catalog::programs`.
 
 Signatures: Ed25519 over the exact bytes of the file. A `.sig` file is one or
 more lines, each a 64-byte signature in base64. 1.0 systems read only the
