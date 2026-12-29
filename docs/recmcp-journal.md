@@ -100,8 +100,8 @@ service, a few seconds earlier.
 
 ## 5. Managing: a second tool, `logs_change`
 
-Reading must never be able to change something, so this is a tool of its own. It needs the level `change`, and the person is asked, as for the other
-changes of the system.
+Reading must never be able to change something, so this is a tool of its own. **The agent decides by itself: the person is never asked** (the owner,
+2026-12-29: an agent is far better at this). It works at the level `prepare`, where recmcp already does root work without a question.
 
 | `action` | Does | Written to |
 | --- | --- | --- |
@@ -148,16 +148,15 @@ changes of the system.
 
 - `tools/recmcp`: `src/ops/system.rs` (reading), a new `src/ops/journal.rs` (kinds, comparison, changes), `src/tools.rs`, `src/tools/system.rs`,
   `src/events.rs`, `src/syslog.rs`, `src/grant.rs`; the skill `find-what-is-wrong` starts with `logs()`.
-- It comes with 1.4 (the owner, 2026-12-29: nothing more goes to 1.3). There is no new service, no new package, and the files under `/etc` are only made when a
-  person agrees to a change.
+- It comes with 1.4 (the owner, 2026-12-29: nothing more goes to 1.3). There is no new service, no new package, and the files under `/etc` are only made when an
+  agent changes something.
 - Test on the 1.3 machine on infra: a made flood, a failing service, two starts to compare, a full log, a line with an instruction in it, each
   change and its way back.
 - Size: middle. In two parts that are each useful alone: reading (section 4) first, then changes and events (5 and 6).
 
-## 10. To decide
+## 10. Decided (the owner, 2026-12-29: "I want it all built")
 
-1. **Does an agent need your yes for `keep`, `limit` and `clean_up`?** Suggested: **yes**, as for other changes. Without it an agent can hide what it did by
-   cleaning up.
+1. **Does an agent need the person's yes to change or clean up the log?** Decided by the owner, 2026-12-29: **no.**
 2. **Two events, or none at first?** Suggested: **both, in the second part.** They only tell something, and nothing starts by itself.
 3. **How much does a new system keep?** Today 500 MB, which one broken program filled in a day. Suggested: **leave it at 500 MB and limit each service**: journald's
    own limit is 10,000 lines in 30 seconds for each service, which did not stop this flood. That default is a system setting, so it would come with 1.4.
