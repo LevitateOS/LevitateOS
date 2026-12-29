@@ -108,5 +108,5 @@
 	branch = main
 [submodule "blood"]
 	path = blood
-	url = https://github.com/LevitateOS/blood.git
+	url = https://github.com/LevitateOS/bloodloss.git
 	branch = main
