@@ -485,7 +485,15 @@ fn pin(root: &Path, part: &StalePart) -> Result<()> {
     let path = root.join(part.recipe);
     let text = std::fs::read_to_string(&path)?;
     let url = asset_url(part);
-    let (sha, _) = recipe_pins::download(&url, tempfile::tempdir()?.path())?;
+    let folder = tempfile::tempdir()?;
+    // GitHub answers 404 for a new asset for up to a few minutes.
+    let since = std::time::Instant::now();
+    let (sha, _) = loop {
+        match recipe_pins::download(&url, folder.path()) {
+            Err(_) if since.elapsed().as_secs() < 600 => std::thread::sleep(std::time::Duration::from_secs(10)),
+            result => break result?,
+        }
+    };
     let odd = || format!("{} does not have the address and sha256 of {} in the usual form", part.recipe, part.asset);
     let end = text.find(&format!("/{}\"", part.asset)).with_context(odd)? + 1 + part.asset.len();
     let start = text[..end].rfind("https://").with_context(odd)?;
