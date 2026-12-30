@@ -1,15 +1,46 @@
 # LevitateOS
 
-[![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](LICENSE)
+**Your AI is the package maintainer. A/B roots are the safety net.**
 
-Operating systems that your own AI agent runs, maintains and administers: you
-say what you want, and it does the work, with tools made so that its mistakes
-can be undone. You bring the agent (Claude Code, Codex, OpenCode or another);
-none of our tools calls a model.
+LevitateOS is a Linux workstation that your own AI agent runs, maintains and
+administers. You say what you want, and it does the work. When it gets the
+system wrong, you restart into the one that worked.
 
-This repository builds them, LevitateOS, EmberOS, AcornOCI and AcornOS, and the
-tools they are made with. Releases are on the
-[releases page](https://github.com/LevitateOS/releases/releases).
+<!-- Demo: an agent breaks the other root, it fails to start, the machine boots back. About 30 seconds. -->
+
+**[Download LevitateOS](https://levitateos.org/releases/levitateos/1.4/)** ·
+[Website](https://www.levitateos.org/) ·
+[How the two roots work](#3-the-two-roots) ·
+[Write a recipe](tools/recipe/WRITING_RECIPES.md)
+
+## Why you'd want it
+
+- **New software the day it comes out.** Your agent writes or updates the
+  recipe, so you don't wait for a distribution to package it. A recipe is a
+  short file you can read before you run it.
+- **A way back from a bad change.** The root you're running is mounted
+  read-only. System changes go into the other one, and if it fails to start,
+  the machine goes back to the previous one.
+- **Any agent, or none.** Use Claude Code, Codex, OpenCode or another. None of
+  our tools calls a model, and you can do everything by hand.
+- **A normal desktop.** KDE Plasma, Firefox and mainstream Linux software, each
+  installed through Recipe, so you can remove or swap any part.
+
+## How it feels
+
+```sh
+recipe install claude-code   # install the agent you like
+claude                       # start it, and tell it what you want
+recab boot-other             # use the changed root at the next restart
+recagent stop                # end every agent of yours at once
+```
+
+The two roots protect the system. Your home folder and `/etc` are shared by
+both, so keep backups of your files.
+
+This repository also builds EmberOS (server), AcornOS (small desktop), AcornOCI
+(container) and BLOODLOSS. If you like where this is going, a star helps other
+people find it.
 
 ## 1. What this is
 
