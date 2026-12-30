@@ -52,7 +52,8 @@ Each release has one small file, `release.json`:
 - `serial` is a whole number that only goes up. Systems compare serials, never
   version text. A system refuses a manifest whose serial is lower than its own.
 - `version` is `MAJOR.MINOR.PATCH` (`1.4.1`, `1.5.0`, never `1.5`); the full
-  rule is in `docs/release-runbook.md`, section 1.
+  rule is in `docs/release-runbook.md`, section 1. A fix in one of our own
+  programs is an update of that program and leaves `version` alone.
 - `release.json.sig` holds Ed25519 signatures over the file, one per line;
   one line that verifies with a trusted key that is not withdrawn is enough.
   Everything else is trusted only through the SHA-256 values inside the signed

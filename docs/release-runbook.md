@@ -30,12 +30,16 @@ Edit `distro/variants/<distro>/distro.toml`, `[identity]`:
 - `os_version`: `MAJOR.MINOR.PATCH`, three plain numbers, always all three
   (`1.4.1`, never `1.4` or `1.5`; `1.4` only means the whole 1.4 series).
   MAJOR changes only when the base changes and the owner says so; MINOR
-  changes for something new that people notice; PATCH is fixes, security
-  updates and rebuilds. The systems share `MAJOR.MINOR`; `PATCH` is each
-  system's own, so one can ship a fix alone. A published version is never used
-  again for that system: every new `release_serial` gets a new `os_version`.
-  The next release after the published `1.4` is `1.4.1` for fixes only, or
-  `1.5.0` when it brings something new. `build release` and `release publish`
+  changes for something new that people notice; PATCH is a system release
+  without something new: distribution packages, the kernel, the start of the
+  computer, `/etc`. A fix in one of our own programs is not a system release:
+  it goes out as an update of that program (`cargo xtask release app-update`)
+  and leaves `os_version` alone. The systems share `MAJOR.MINOR`; `PATCH` is
+  each system's own, so one can ship a fix alone. A published version is never
+  used again for that system: every new `release_serial` gets a new
+  `os_version`. The next release after the published `1.4` is `1.4.1` without
+  something new, or `1.5.0` when it brings something new. `build release` and
+  `release publish`
   refuse a version that is not three plain numbers, already published for the
   system, or not higher than its last published version, comparing as numbers
   (`1.10.0` is higher than `1.9.0`) and reading a published `1.4` as `1.4.0`;
