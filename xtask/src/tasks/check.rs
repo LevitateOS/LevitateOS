@@ -283,10 +283,22 @@ pub const PREBUILT_PINS: &[PrebuiltPin] = &[
         &[("levitate", "desktop-apps-levitate.tar.gz"), ("acorn", "desktop-apps-acorn.tar.gz")],
     ),
     (
+        "rec-apps-bloodloss pins the current BLOODLOSS desktop-apps prebuilt key",
+        "recipes/rec-apps-bloodloss.rhai",
+        distro_builder::prebuilt::Family::DesktopApps,
+        &[("bloodloss", "desktop-apps-bloodloss.tar.gz")],
+    ),
+    (
         "login-screen pins the current login-screen prebuilt keys",
         "recipes/login-screen.rhai",
         distro_builder::prebuilt::Family::LoginScreen,
         &[("levitate", "login-screen-levitate.tar.gz"), ("acorn", "login-screen-acorn.tar.gz")],
+    ),
+    (
+        "login-screen-bloodloss pins the current BLOODLOSS login-screen prebuilt key",
+        "recipes/login-screen-bloodloss.rhai",
+        distro_builder::prebuilt::Family::LoginScreen,
+        &[("bloodloss", "login-screen-bloodloss.tar.gz")],
     ),
     (
         "recsecret pins the current recsecret prebuilt keys",
@@ -305,6 +317,12 @@ pub const PREBUILT_PINS: &[PrebuiltPin] = &[
         "recipes/firewall.rhai",
         distro_builder::prebuilt::Family::Tools,
         &[("recfirewall", "tools-recfirewall.tar.gz")],
+    ),
+    (
+        "firewall-bloodloss pins the current Blood firewall prebuilt key",
+        "recipes/firewall-bloodloss.rhai",
+        distro_builder::prebuilt::Family::Blood,
+        &[("firewall", "blood-firewall.tar.gz")],
     ),
     (
         "web-console pins the current recweb prebuilt key",
@@ -335,7 +353,7 @@ pub fn wanted_pins(root: &Path, distros: &[String]) -> Result<(Vec<Pin>, Vec<Pin
         let text = std::fs::read_to_string(root.join(recipe)).with_context(|| format!("reading {recipe}"))?;
         let systems = crate::tasks::base::declared_systems(&text);
         let has = |os_id: &String| systems.is_empty() || systems.contains(os_id);
-        let tool = matches!(family, distro_builder::prebuilt::Family::Tools);
+        let tool = matches!(family, distro_builder::prebuilt::Family::Tools | distro_builder::prebuilt::Family::Blood);
         let (yes, no): (Vec<_>, Vec<_>) = assets.iter().copied().partition(|(part, _)| match (tool, distros.is_empty()) {
             (true, true) => every.iter().all(has),
             (true, false) => asked.iter().any(has),

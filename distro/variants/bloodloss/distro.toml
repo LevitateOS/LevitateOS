@@ -163,11 +163,12 @@ packages = [
 # BLOODLOSS look and fonts (`blood/desktop/`).
 [desktop]
 recipes = [
-  "plasma", "login-screen", "konsole", "dolphin", "kwrite", "ark", "spectacle",
+  "plasma", "login-screen-bloodloss", "konsole", "dolphin", "kwrite", "ark", "spectacle",
   "plasma-systemmonitor", "kcalc", "skanlite", "drkonqi", "print-manager", "firefox",
-  "audio", "network", "network-ui", "bluetooth", "printing", "firewall", "fonts",
+  "audio", "network", "network-ui", "bluetooth", "printing", "firewall-bloodloss", "fonts",
   "fonts-office", "fonts-cjk", "spelling", "screen-reader", "thumbnailers",
-  "graphics-drivers", "filesystems", "thunderbolt", "manuals", "vm-guest", "dev-tools", "rec-apps",
+  "graphics-drivers", "filesystems", "thunderbolt", "manuals", "vm-guest", "dev-tools", "rec-apps-bloodloss",
+  "recsecret",
 ]
 exclude = [
   "fedora-logos", "plasma-lookandfeel-fedora", "kde-settings", "kde-settings-plasma",
@@ -184,7 +185,7 @@ apps_build_root_recipe_script = "distro/builder/os-recipes/bloodloss-rpm-apps-bu
 [[desktop.categories]]
 name = "desktop"
 recipes = [
-  "plasma", "login-screen", "konsole", "dolphin", "kwrite", "ark", "spectacle",
+  "plasma", "login-screen-bloodloss", "konsole", "dolphin", "kwrite", "ark", "spectacle",
   "plasma-systemmonitor", "kcalc", "skanlite", "drkonqi", "print-manager",
   "thumbnailers", "manuals",
 ]
@@ -194,12 +195,12 @@ recipes = ["firefox"]
 [[desktop.categories]]
 name = "system"
 recipes = [
-  "audio", "network", "network-ui", "bluetooth", "printing", "firewall",
-  "graphics-drivers", "filesystems", "thunderbolt", "vm-guest", "dev-tools",
+  "audio", "network", "network-ui", "bluetooth", "printing", "firewall-bloodloss",
+  "graphics-drivers", "filesystems", "thunderbolt", "vm-guest", "dev-tools", "recsecret",
 ]
 [[desktop.categories]]
 name = "fonts"
 recipes = ["fonts", "fonts-office", "fonts-cjk", "spelling", "screen-reader"]
 [[desktop.categories]]
 name = "apps"
-recipes = ["rec-apps"]
+recipes = ["rec-apps-bloodloss"]
