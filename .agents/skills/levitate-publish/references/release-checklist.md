@@ -157,7 +157,10 @@ Full details: `docs/release-runbook.md`. Summary in exact order:
 
 1. **Version & notes:** bump `release_serial`, `os_version`, `release_notes` in
    `distro/variants/<distro>/distro.toml`; write
-   `docs/website/src/releases/<os>-<version>.json`.
+   `docs/website/src/releases/<os>-<version>.json`. `os_version` is
+   `MAJOR.MINOR.PATCH` (three plain numbers); the full rule and the release
+   check `build release` and `release publish` run are in
+   `docs/release-runbook.md`, section 1.
 2. **Base move only:** update `release` and `signing_key` in `distro.toml`.
 3. **Relock & mirror check:**
    ```sh

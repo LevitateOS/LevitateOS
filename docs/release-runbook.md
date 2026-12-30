@@ -27,8 +27,21 @@ Edit `distro/variants/<distro>/distro.toml`, `[identity]`:
 
 - `release_serial`: one more than the published serial (`cargo xtask release
   status <os>` prints it). Systems compare serials only.
-- `os_version`: the next minor version (1.0 to 1.1); `2.0` for a base move
-  when the owner says so.
+- `os_version`: `MAJOR.MINOR.PATCH`, three plain numbers, always all three
+  (`1.4.1`, never `1.4` or `1.5`; `1.4` only means the whole 1.4 series).
+  MAJOR changes only when the base changes and the owner says so; MINOR
+  changes for something new that people notice; PATCH is fixes, security
+  updates and rebuilds. The systems share `MAJOR.MINOR`; `PATCH` is each
+  system's own, so one can ship a fix alone. A published version is never used
+  again for that system: every new `release_serial` gets a new `os_version`.
+  The next release after the published `1.4` is `1.4.1` for fixes only, or
+  `1.5.0` when it brings something new. `build release` and `release publish`
+  refuse a version that is not three plain numbers, already published for the
+  system, or not higher than its last published version, comparing as numbers
+  (`1.10.0` is higher than `1.9.0`) and reading a published `1.4` as `1.4.0`;
+  `cargo xtask release check-version <distro>` runs the same check alone.
+  Re-running or resuming the publication of the same serial is accepted when
+  its tag already carries the same version.
 - `release_notes`: the notes page of that version,
   `https://levitateos.org/releases/<os>/<version>`.
 

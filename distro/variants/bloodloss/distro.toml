@@ -15,7 +15,12 @@ blood_tools = true
 [identity]
 os_name = "BLOODLOSS"
 os_id = "bloodloss"
+# os_version is MAJOR.MINOR.PATCH (three plain numbers); the rule is in
+# docs/release-runbook.md, section 1. Installed systems compare serials, never
+# os_version.
 os_version = "1.4"
+# The release serial: raise it by one, by hand, for every release, and point
+# release_notes at that release's notes. docs/release-engineering.md, section 2.
 release_serial = 1
 release_notes = "https://levitateos.org/releases/bloodloss/1.4"
 home_url = "https://levitateos.org"

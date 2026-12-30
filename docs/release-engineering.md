@@ -38,19 +38,21 @@ Each release has one small file, `release.json`:
 ```json
 {
   "os": "levitateos",
-  "version": "1.1",
+  "version": "1.4.1",
   "serial": 7,
   "date": "2026-12-01",
   "base":    { "url": "...", "sha256": "...", "size": 0 },
   "boot":    { "url": "...", "sha256": "...", "size": 0 },
   "iso":     { "url": "...", "sha256": "...", "size": 0 },
   "recipes": { "revision": "<git commit>", "index_sha256": "..." },
-  "notes":   "https://levitateos.org/releases/levitateos/1.1"
+  "notes":   "https://levitateos.org/releases/levitateos/1.4.1"
 }
 ```
 
 - `serial` is a whole number that only goes up. Systems compare serials, never
   version text. A system refuses a manifest whose serial is lower than its own.
+- `version` is `MAJOR.MINOR.PATCH` (`1.4.1`, `1.5.0`, never `1.5`); the full
+  rule is in `docs/release-runbook.md`, section 1.
 - `release.json.sig` holds Ed25519 signatures over the file, one per line;
   one line that verifies with a trusted key that is not withdrawn is enough.
   Everything else is trusted only through the SHA-256 values inside the signed
@@ -332,8 +334,9 @@ Recipe alone and Recipe replaces its own files.
 1. **The base is a Recipe package** (section 6). One engine updates the base
    and the shipped software on A/B and on mutable installs.
 2. **Releases live in a new public repository, `LevitateOS/releases`.**
-3. **Version names are `1.0`, `1.1`, ...**, chosen by the owner per release.
-   The serial does the comparing.
+3. **Version names are `MAJOR.MINOR.PATCH`** (`1.4.1`, `1.5.0`), chosen by the
+   owner per release; the rule is in `docs/release-runbook.md`, section 1. The
+   serial does the comparing.
 4. **Checking: on the button, and once a day with a notice and nothing more.**
 5. **The signing key is one Ed25519 key in a file on the owner's machine.**
 6. **App buttons show the system release** that carries the newer app. Apps

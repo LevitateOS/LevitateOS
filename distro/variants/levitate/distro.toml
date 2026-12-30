@@ -9,10 +9,12 @@ schema_version = 13
 [identity]
 os_name = "LevitateOS"
 os_id = "levitateos"
+# os_version is MAJOR.MINOR.PATCH (three plain numbers); the rule is in
+# docs/release-runbook.md, section 1. Installed systems compare serials, never
+# os_version.
 os_version = "1.4"
-# The release serial: raise it by one, by hand, for every release (installed
-# systems compare serials, never os_version), and point release_notes at that
-# release's notes. docs/release-engineering.md, section 2.
+# The release serial: raise it by one, by hand, for every release, and point
+# release_notes at that release's notes. docs/release-engineering.md, section 2.
 release_serial = 7
 release_notes = "https://levitateos.org/releases/levitateos/1.4"
 home_url = "https://levitateos.org"

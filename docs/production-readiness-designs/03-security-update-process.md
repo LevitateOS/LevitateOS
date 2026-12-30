@@ -224,7 +224,7 @@ The job reads only public indexes and needs no secrets beyond the default token.
 This brings the manual steps that are spread across `docs/release-readiness.md` into one resumable command. It edits files in the working tree and never signs or publishes.
 
 1. Run the watch and keep its JSON as the release's security facts.
-2. Raise `identity.release_serial` by one. Set `os_version` to the next minor version, or to `--version X.Y`. Point `release_notes` at the new notes URL.
+2. Raise `identity.release_serial` by one. Set `os_version` to the next version in `MAJOR.MINOR.PATCH` (the rule is in `docs/release-runbook.md`, section 1), or to `--version X.Y.Z`. Point `release_notes` at the new notes URL.
 3. With `--base <branch>` (a base move): set `sources.rootfs_source.base.release` and the signing key, and set `[support]` from `docs/support-policy.md`.
 4. Run `base lock <distro>`, then `base groups <distro>`. The relock is always full.
 5. Check that every pin of every release group answers. A dead pin stops the command, with the URL and the way forward (mirror it, see ACO-05). `--allow-dead-pins` goes on anyway.
