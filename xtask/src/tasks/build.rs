@@ -114,6 +114,9 @@ fn product_isos(build: ProductBuild) -> Result<()> {
         std::slice::from_ref(&product)
     };
     for distro in distros {
+        // The builder runs as root: a system's first build must not make the folder root's, because the
+        // scenarios write beside the releases as the user.
+        std::fs::create_dir_all(distro_contract::runs::distro_output_dir(&root, distro.id()).join("releases"))?;
         for &product in products {
             crate::util::distro_builder::run(
                 &root,
