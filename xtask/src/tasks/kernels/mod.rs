@@ -10,12 +10,11 @@ pub use publish::publish;
 use crate::cli::{Distro, KernelArgs};
 use crate::util::distro_builder::elevated;
 
-/// The command that installs `distro`'s kernel.
+/// The command that installs `distro`'s kernel, by the name of the system it takes it from.
 pub fn fix(distro: &Distro) -> String {
-    format!(
-        "cargo xtask build kernel {0} --prebuilt (download) or cargo xtask build kernel {0}",
-        distro.id()
-    )
+    let variant = crate::util::repo::repo_root().and_then(|root| distro_contract::load(&root, distro.id()));
+    let from = variant.ok().and_then(|v| v.contract.kernel_from).unwrap_or_else(|| distro.id().to_string());
+    format!("cargo xtask build kernel {from} --prebuilt (download) or cargo xtask build kernel {from}")
 }
 
 /// `distro`'s installed kernel release, or why it is not usable
