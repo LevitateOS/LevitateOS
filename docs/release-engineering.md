@@ -400,6 +400,8 @@ Recipe alone and Recipe replaces its own files.
 9. **Our programs that are a group update by themselves too** (the owner, 2026-12-26):
    `rec-apps` (the Recipe and Recdirstat apps, one archive and so one update), `web-console`
    (recweb), `login-screen` (reclogin) and `firewall` (recfirewall).
+   BLOODLOSS has them as `rec-apps-bloodloss`, `web-console-bloodloss`, `login-screen-bloodloss` and
+   `firewall-bloodloss`, with the Blood ports of `blood/`; their version is in `package.blood`.
    `cargo xtask release app-update DISTRO GROUP`. It is Firefox's way (item 7), not that of
    item 8:
    - **The update is the group's whole recipe**, this tree's, with the archive of
