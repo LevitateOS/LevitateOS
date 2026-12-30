@@ -110,10 +110,10 @@ An A/B installation has two root filesystems, root A and root B
 - The other root is open. You or your agent can change it at any time.
 - Boot into the other root and the roles swap.
 
-`recab copy` brings the other root up to date with the booted one and keeps the
-changes the other root has of its own; where both changed the same thing
-differently, it asks first. `recab copy --fresh` makes a clean copy, which
-throws away what was only in the other root. `recab boot-other` starts the other
+`recab copy` makes the other root an exact copy of the booted one, and asks
+before it erases something only the other root has. `recab merge` keeps those
+changes; where both roots changed the same thing differently, you say which one
+stays. `recab boot-other` starts the other
 root at the next restart. The boot default is the root that last finished
 starting, so if the other root fails to start, the machine goes back to the
 previous one.

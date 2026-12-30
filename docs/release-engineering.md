@@ -204,7 +204,7 @@ The same operation serves both kinds of installation. Only the root differs.
 `recab update`, and a "Check for updates" button on the recab app's one page:
 
 1. `recupdate fetch`.
-2. Bring the other root up to date with the booted one (`recab copy`); what
+2. Bring the other root up to date with the booted one (`recab merge`); what
    the other root has of its own is kept.
 3. Recipe applies the update to the other root (the three steps above).
 4. recab writes the new boot files for the other root's boot entry.
@@ -630,7 +630,7 @@ it; `fetch-parts --from` and a resumed `apply` use only the lists on disk. A
   channel in place of the recorded one, once it is downloaded; otherwise it finishes the
   recorded one.
 
-`recab update [--json]`: root, A/B only: `recupdate fetch`, `recab copy`,
+`recab update [--json]`: root, A/B only: `recupdate fetch`, `recab merge`,
 Recipe applies the release to the other root, boot files for the other root's
 entry, `recab boot-other`. It finds `recupdate` and `recipe` on `PATH` before
 anything starts, runs them by the paths found and takes no program overrides
