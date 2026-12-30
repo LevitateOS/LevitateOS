@@ -846,12 +846,12 @@ pub fn push_channel(os: &str, stable: &Path, list: Option<&Path>, message: &str,
 }
 
 /// Step 9 (and `refresh`): the raw URL serves the pushed bytes and they verify with the
-/// committed keys and the manifest's own `keys`, as recupdate checks them. GitHub's cache may
-/// take minutes: retried for up to 5 minutes.
+/// committed keys and the manifest's own `keys`, as recupdate checks them. GitHub caches the
+/// file and its signature apart, for 5 minutes each: retried for up to 6 minutes.
 pub fn read_back(root: &Path, os: &str, expected: &[u8]) -> Result<()> {
     let path = channel_path(os);
     let url = remote::raw_url(&path);
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(300);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(360);
     loop {
         let bytes = remote::fetch_url(&url)?;
         let sig = remote::fetch_url(&format!("{url}.sig"))?;
@@ -860,15 +860,15 @@ pub fn read_back(root: &Path, os: &str, expected: &[u8]) -> Result<()> {
         {
             let manifest: Value = serde_json::from_slice(&bytes).with_context(|| format!("{url} is not JSON"))?;
             let candidates = keys::union(&keys::committed(root)?, &keys::from_manifest(&manifest)?);
-            let signer = keys::signer(&candidates, &bytes, &String::from_utf8_lossy(&sig))
-                .with_context(|| format!("{url}.sig verifies with no committed key"))?;
             ensure!(manifest["os"] == json!(os), "{url} is for {}, not {os}", manifest["os"]);
-            eprintln!("[info] {url} serves the new channel, signed by {}", signer.name);
-            return Ok(());
+            if let Some(signer) = keys::signer(&candidates, &bytes, &String::from_utf8_lossy(&sig)) {
+                eprintln!("[info] {url} serves the new channel, signed by {}", signer.name);
+                return Ok(());
+            }
         }
         if std::time::Instant::now() > deadline {
             bail!(
-                "{url} does not serve the new channel after 5 minutes; the release is published, but the channel may \
+                "{url} does not serve the new channel with its signature after 6 minutes; the release is published, but the channel may \
                  not be visible yet. Check it later with `cargo xtask release status {os}`"
             );
         }

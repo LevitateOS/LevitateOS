@@ -279,10 +279,10 @@ pub fn release_archives(recipes: &Path, archives: &Path) -> Result<Vec<(String, 
     Ok(found)
 }
 
-/// `main` serves the pushed list, for up to 5 minutes, as `publish::read_back` for a channel.
+/// `main` serves the pushed list, for up to 6 minutes, as `publish::read_back` for a channel.
 pub fn read_back(root: &Path, os: &str, expected: &[u8]) -> Result<()> {
     let url = remote::raw_url(&path(os));
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(300);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(360);
     loop {
         if let (Some(bytes), Some(sig)) = (remote::fetch_url(&url)?, remote::fetch_url(&format!("{url}.sig"))?)
             && bytes == expected
@@ -292,7 +292,7 @@ pub fn read_back(root: &Path, os: &str, expected: &[u8]) -> Result<()> {
             return Ok(());
         }
         if std::time::Instant::now() > deadline {
-            bail!("{url} does not serve the new list after 5 minutes; check it later with `cargo xtask release status {os}`");
+            bail!("{url} does not serve the new list after 6 minutes; check it later with `cargo xtask release status {os}`");
         }
         std::thread::sleep(std::time::Duration::from_secs(15));
     }
