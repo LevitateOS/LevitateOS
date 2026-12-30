@@ -88,6 +88,9 @@ preseed_recipe_script = "distro/builder/os-recipes/alpine-preseed-source-assets.
 [sources.rootfs_source.base]
 release = "v3.25"
 signing_key = "keys/alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub"
+# The store of passwords is recsecret: without this the lock takes GNOME
+# Keyring for the programs that need one (gvfs, network-manager-applet).
+provided_elsewhere = ["dbus:org.freedesktop.Secrets"]
 packages = [
   "alpine-baselayout",
   "alpine-release",
@@ -228,8 +231,7 @@ recipes = [
   "thumbnailers", "graphics-drivers", "filesystems", "thunderbolt", "firmware-updates",
   "manuals", "vm-guest", "dev-tools", "rec-apps", "recsecret",
 ]
-# recsecret replaces GNOME Keyring as the Secret Service provider (gcr* stays
-# because network-manager-applet and gvfs may still link libgcr-base).
+# recsecret is the Secret Service provider, not GNOME Keyring.
 exclude = [
   "gnome-keyring", "gnome-keyring-pam", "gnome-keyring-openrc", "gnome-keyring-lang",
 ]

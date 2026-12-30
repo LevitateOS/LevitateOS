@@ -86,10 +86,13 @@ pub(super) struct Index {
     pkgs: Vec<Pkg>,
     pub(super) by_name: HashMap<String, Vec<usize>>,
     provided: HashMap<String, Vec<usize>>,
+    /// Names a requirement may have without a package: what the image supplies
+    /// itself (base::assumed_capabilities).
+    assumed: HashSet<String>,
 }
 
 impl Index {
-    pub(super) fn new(pkgs: Vec<Pkg>) -> Self {
+    pub(super) fn new(pkgs: Vec<Pkg>, assumed: Vec<String>) -> Self {
         let (mut by_name, mut provided): (HashMap<_, Vec<usize>>, HashMap<_, Vec<usize>>) = Default::default();
         for (i, p) in pkgs.iter().enumerate() {
             by_name.entry(p.name.clone()).or_default().push(i);
@@ -97,7 +100,7 @@ impl Index {
                 provided.entry(name_of(prov).to_string()).or_default().push(i);
             }
         }
-        Index { pkgs, by_name, provided }
+        Index { pkgs, by_name, provided, assumed: assumed.into_iter().collect() }
     }
 
     fn latest(&self, cands: &[usize]) -> usize {
@@ -144,7 +147,7 @@ impl Index {
             }
             loop {
                 while let Some(n) = stack.pop() {
-                    if n.starts_with('!') || satisfied(chosen, provided, &n) {
+                    if n.starts_with('!') || self.assumed.contains(&n) || satisfied(chosen, provided, &n) {
                         continue;
                     }
                     let pick = self.latest(&self.by_name[&n]);
@@ -155,7 +158,7 @@ impl Index {
                     }
                 }
                 let Some(n) = deferred.pop_front() else { return Ok(()) };
-                if n.starts_with('!') || satisfied(chosen, provided, &n) {
+                if n.starts_with('!') || self.assumed.contains(&n) || satisfied(chosen, provided, &n) {
                     continue;
                 }
                 let c = self.provided.get(&n).with_context(|| format!("nothing provides {n}"))?;
@@ -217,7 +220,9 @@ impl Index {
     }
 }
 
-fn fetch_index(tmp: &Path, mirror: &str) -> Result<Index> {
+/// The repositories' packages without the excluded ones (`desktop.exclude`):
+/// nothing can pull those in.
+fn fetch_index(tmp: &Path, mirror: &str, excluded: &[String], assumed: Vec<String>) -> Result<Index> {
     let mut pkgs = Vec::new();
     for repo in REPOS {
         let url = format!("{mirror}/{repo}/x86_64/APKINDEX.tar.gz");
@@ -230,13 +235,17 @@ fn fetch_index(tmp: &Path, mirror: &str) -> Result<Index> {
         }
         parse_index(&String::from_utf8_lossy(&out.stdout), repo, &mut pkgs);
     }
-    Ok(Index::new(pkgs))
+    if let Some(unknown) = excluded.iter().find(|n| !pkgs.iter().any(|p| p.name == **n)) {
+        bail!("desktop.exclude names {unknown}, which {mirror} has no build of; remove it from distro.toml");
+    }
+    pkgs.retain(|p| !excluded.contains(&p.name));
+    Ok(Index::new(pkgs, assumed))
 }
 
 /// `name-version` and URL of the newest build of `name` in `release`'s repositories.
 pub(super) fn newest(release: &str, name: &str) -> Result<(String, String)> {
     let mirror = format!("{MIRROR}/{release}");
-    let index = fetch_index(tempfile::tempdir()?.path(), &mirror)?;
+    let index = fetch_index(tempfile::tempdir()?.path(), &mirror, &[], Vec::new())?;
     let builds = index.by_name.get(name).with_context(|| format!("{release} has no {name}"))?;
     row(&index.pkgs[index.latest(builds)], &mirror)
 }
@@ -246,7 +255,12 @@ pub fn lock(root: &Path, distro: &Distro, bundle: &distro_contract::Variant, che
     let release = &base.release;
     let mirror = format!("{MIRROR}/{release}");
     let tmp = tempfile::tempdir()?;
-    let index = fetch_index(tmp.path(), &mirror)?;
+    let index = fetch_index(
+        tmp.path(),
+        &mirror,
+        &bundle.contract.desktop.exclude,
+        super::base::assumed_capabilities(&bundle.contract),
+    )?;
     let base_set = index.resolve(&base.packages, BTreeMap::new())?;
     let seeds = super::base::group_seeds(root, PackageBackend::Apk)?;
     let mut desktop_set = index.resolve(&seeds, base_set.clone())?;

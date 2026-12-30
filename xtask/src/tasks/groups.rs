@@ -161,7 +161,7 @@ pub fn groups(distro: &Distro, check: bool) -> Result<()> {
             (u, m, r)
         }
         PackageBackend::Apk => {
-            let (u, m) = apk_universe(&rows, &files)?;
+            let (u, m) = apk_universe(&rows, &files, base::assumed_capabilities(&bundle.contract))?;
             (u, m, BTreeMap::new())
         }
     };
@@ -1342,7 +1342,7 @@ fn parse_repo(reader: impl std::io::BufRead, repo: &str, out: &mut RepoBuilds) -
 }
 
 /// The APKs' own dependencies, provides and install_if, from their .PKGINFO.
-fn apk_universe(rows: &[Row], files: &[PathBuf]) -> Result<(Universe, Meta)> {
+fn apk_universe(rows: &[Row], files: &[PathBuf], assumed: Vec<String>) -> Result<(Universe, Meta)> {
     let mut pkgs = Vec::new();
     let mut meta = Meta::new();
     let tar = |args: &[&str], file: &Path| -> Result<String> {
@@ -1399,7 +1399,7 @@ fn apk_universe(rows: &[Row], files: &[PathBuf]) -> Result<(Universe, Meta)> {
         meta.insert(row.name.clone(), (fs::metadata(file)?.len(), license, var));
         pkgs.push(p);
     }
-    Ok((Universe::Apk(super::apk_lock::Index::new(pkgs)), meta))
+    Ok((Universe::Apk(super::apk_lock::Index::new(pkgs, assumed)), meta))
 }
 
 /// The `[name, name-version, URL, SHA256]` rows of a lock's `packages()`.
