@@ -328,7 +328,8 @@ fn metadata_pin_problems(root: &Path, os_id: &str) -> Vec<Problem> {
 
 /// Not on GitHub: the newest archive its maker offers.
 fn busybox_latest() -> Result<String> {
-    let page = curl_get("https://busybox.net/downloads/")?;
+    // Its https is down at times. Only a version number is read here; the source itself is pinned by its SHA-256.
+    let page = curl_get("https://busybox.net/downloads/").or_else(|_| curl_get("http://busybox.net/downloads/"))?;
     let archive = Regex::new(r"busybox-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.bz2").unwrap();
     let versions = archive.captures_iter(&page).map(|c| c[1].to_string());
     versions.reduce(|best, v| if is_newer(&v, &best) { v } else { best }).context("busybox.net named no release")
