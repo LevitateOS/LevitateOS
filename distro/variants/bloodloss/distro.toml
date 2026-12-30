@@ -168,7 +168,6 @@ recipes = [
   "audio", "network", "network-ui", "bluetooth", "printing", "firewall-bloodloss", "fonts",
   "fonts-office", "fonts-cjk", "spelling", "screen-reader", "thumbnailers",
   "graphics-drivers", "filesystems", "thunderbolt", "manuals", "vm-guest", "dev-tools", "rec-apps-bloodloss",
-  "recsecret",
 ]
 exclude = [
   "fedora-logos", "plasma-lookandfeel-fedora", "kde-settings", "kde-settings-plasma",
@@ -196,7 +195,7 @@ recipes = ["firefox"]
 name = "system"
 recipes = [
   "audio", "network", "network-ui", "bluetooth", "printing", "firewall-bloodloss",
-  "graphics-drivers", "filesystems", "thunderbolt", "vm-guest", "dev-tools", "recsecret",
+  "graphics-drivers", "filesystems", "thunderbolt", "vm-guest", "dev-tools",
 ]
 [[desktop.categories]]
 name = "fonts"

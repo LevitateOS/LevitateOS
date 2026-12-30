@@ -7,7 +7,7 @@ Status: **implemented in code and verified on LevitateOS 1.3 (`infra` VM) for St
 1. Programs keep passwords and sign-ins in one shared place, the **Secret Service** (`org.freedesktop.secrets`): Firefox and Chromium browsers, git, mail programs, Wi-Fi settings,
    chat programs. recsecret is that place, in one small program of ours.
 2. **The person notices nothing.** Logging in opens it. No wallet to set up, no second password.
-3. It replaces GNOME Keyring on AcornOS, and KDE Wallet's store on LevitateOS. One program, one file format, the same behaviour everywhere.
+3. It replaces GNOME Keyring on AcornOS. **AcornOS only** (the owner, 2026-12-30): LevitateOS and BLOODLOSS keep passwords in KDE Wallet.
 4. No GTK, no GNOME, no KDE inside. The one window it has is a small Qt program that starts only when a password is really needed.
 5. Its states are an explicit table (section 6). An agent can read them and repair what is wrong.
 
@@ -143,7 +143,8 @@ length, no panic.
 
 ## 12. To decide
 
-1. **Where?** Suggested: **AcornOS and LevitateOS both, AcornOS first.** One store to look after instead of three. BLOODLOSS gets its own version in Blood after that, as with the other tools.
+1. **Where?** Decided by the owner, 2026-12-30: **AcornOS only.** The first LevitateOS 1.4 (serial 6) had it without that decision; serial 7 went back to KDE Wallet. What this document says about LevitateOS is history. A computer installed
+   from that first 1.4 keeps the program alone, to read its passwords out.
 2. **After an automatic login?** Suggested: **open without a question.** Whoever chose automatic login gave the whole account away already; a password window later only annoys. The key then lies in a file only that account can read, and disk
    encryption protects it. Today it asks.
 3. **What does an agent get through recmcp?** Suggested: **everything but the passwords themselves:** the state, names, removing, repairing and importing, without a question. What an agent reads goes to its AI provider. It can still use
@@ -158,7 +159,7 @@ Each step ends committed, and is useful alone. No image, kernel or package build
 3. `pam_recsecret` and the login, with systemd and OpenRC. On musl a PAM module needs a shared library: `-C target-feature=-crt-static` for that part.
 4. `recsecret-ask`.
 5. AcornOS: the recipe, the PAM lines, moving over, the guest, taking GNOME Keyring out.
-6. LevitateOS: first the check of section 4, then the same.
+6. LevitateOS: dropped, see section 12.
 7. recmcp's tool, after its log tools are in.
 
 **Tests**, on the LevitateOS 1.3 machine on `infra` (`.artifacts/infra-vm/README.md`), never on the development computer. AcornOS has no machine yet, so there everything stays untested until its next image, and the report says so.

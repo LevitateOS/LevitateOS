@@ -1536,14 +1536,7 @@ fn read_groups(
             literal_list(&text, opener)
                 .with_context(|| format!("{}: no literal `{opener} … ]`", path.display()))
         };
-        let mut deps = literal_list(&text, "let deps = [").unwrap_or_default();
-        // A program of our own (plasma needs recsecret) has no packages to share out.
-        for own in deps.clone() {
-            let recipe = dir.join(format!("{own}.rhai"));
-            if recipe.is_file() && base::declared_packages(&fs::read_to_string(&recipe)?)?.is_none() {
-                deps.retain(|dep| *dep != own);
-            }
-        }
+        let deps = literal_list(&text, "let deps = [").unwrap_or_default();
         let about_libc = need("    libc: [")?;
         let added_glibc: Vec<String> = declared
             .glibc_i686
