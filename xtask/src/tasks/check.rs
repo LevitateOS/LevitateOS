@@ -330,6 +330,12 @@ pub const PREBUILT_PINS: &[PrebuiltPin] = &[
         distro_builder::prebuilt::Family::Tools,
         &[("recweb", "tools-recweb.tar.gz")],
     ),
+    (
+        "web-console-bloodloss pins the current Blood web prebuilt key",
+        "recipes/web-console-bloodloss.rhai",
+        distro_builder::prebuilt::Family::Blood,
+        &[("web", "blood-web.tar.gz")],
+    ),
 ];
 
 /// A row of [`PREBUILT_PINS`] with only some of its assets.
