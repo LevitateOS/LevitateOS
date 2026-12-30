@@ -349,8 +349,32 @@ pub fn tags() -> Result<Vec<String>> {
         return Ok(tags);
     }
     let endpoint = format!("repos/{REPO}/releases?per_page=100");
-    let text = exec("gh", &["api", "--paginate", "--jq", ".[].tag_name", &endpoint], None, 120)?;
-    Ok(text.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect())
+    if let Ok(text) = exec("gh", &["api", "--paginate", "--jq", ".[].tag_name", &endpoint], None, 120) {
+        return Ok(text.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect());
+    }
+    // A machine with no GitHub login (the build machine) still reads the public releases.
+    let mut tags = Vec::new();
+    for page in 1.. {
+        let url = format!("https://api.github.com/repos/{REPO}/releases?per_page=100&page={page}");
+        let Some(bytes) = fetch_url(&url)? else {
+            break;
+        };
+        let list: serde_json::Value = serde_json::from_slice(&bytes)
+            .with_context(|| format!("{url} is not JSON"))?;
+        let releases = list.as_array().with_context(|| format!("{url} is not a list"))?;
+        if releases.is_empty() {
+            break;
+        }
+        for release in releases {
+            if let Some(tag) = release["tag_name"].as_str() {
+                tags.push(tag.to_owned());
+            }
+        }
+        if releases.len() < 100 {
+            break;
+        }
+    }
+    Ok(tags)
 }
 
 /// A repository's default branch, as GitHub reports it (not the local remote's idea).

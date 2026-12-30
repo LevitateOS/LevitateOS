@@ -164,6 +164,17 @@ pub fn run(args: &[String]) -> Result<()> {
     if flag(&options, NOTES_ONLY) {
         return notes_only(&root, &distro, &options);
     }
+    let variant = distro_contract::load(&root, &distro)?;
+    let identity = &variant.contract.identity;
+    step(
+        "version",
+        super::version::check(
+            &identity.os_id,
+            &identity.os_name,
+            identity.release_serial,
+            &identity.os_version,
+        ),
+    );
     let prepare = option(&options, "--prepare").map(PathBuf::from);
     let signatures = option(&options, "--signatures").map(PathBuf::from);
     let dry_run = flag(&options, "--dry-run");
@@ -211,6 +222,17 @@ pub fn run(args: &[String]) -> Result<()> {
             Ok((ctx, manifest, files))
         })(),
     );
+    let built = (
+        ctx.os.as_str(),
+        manifest["serial"].as_u64().unwrap_or(0),
+        manifest["version"].as_str().unwrap_or_default(),
+    );
+    if built != (identity.os_id.as_str(), identity.release_serial, identity.os_version.as_str()) {
+        step(
+            "version of the release",
+            super::version::check(built.0, &identity.os_name, built.1, built.2),
+        );
+    }
     step(
         "test hooks",
         (|| {

@@ -11,6 +11,23 @@ use distro_contract::ProductId;
 
 pub fn run(what: BuildCmd) -> Result<()> {
     let root = crate::util::repo::repo_root()?;
+    // A release build refuses an os_version that is not three plain numbers, already published for
+    // the system, or not higher than its last published version, before anything is built.
+    if let BuildCmd::Product(build) = &what
+        && build.product == ProductId::Release
+    {
+        for distro in build.distros.distros()? {
+            let variant = distro_contract::load(&root, distro.id())?;
+            let identity = &variant.contract.identity;
+            crate::tasks::release::check_version(
+                &identity.os_id,
+                &identity.os_name,
+                identity.release_serial,
+                &identity.os_version,
+            )
+            .map_err(|error| anyhow::anyhow!("{} release version check: {error:#}", distro.id()))?;
+        }
+    }
     // No image build starts while something in it is not the newest. On the development computer
     // that is put right first, and the image is built on the build machine.
     let container_without;

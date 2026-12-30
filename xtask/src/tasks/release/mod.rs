@@ -29,6 +29,7 @@ mod signer;
 mod sources;
 mod status;
 mod time;
+mod version;
 mod withdraw;
 
 use anyhow::{Context, Result, bail, ensure};
@@ -44,6 +45,7 @@ use remote::REPO;
 /// The published channel of an OS; the gate reads its `verification` block to decide a
 /// release's kind.
 pub(crate) use publish::current_channel;
+pub(crate) use version::check as check_version;
 
 /// GitHub release assets stop at 2 GiB: nothing larger is uploaded.
 const MAX_ASSET_BYTES: u64 = 2 * 1024 * 1024 * 1024;
@@ -84,6 +86,7 @@ pub const USAGE: &str = "usage:
         firewall|login-screen|rec-apps|recsecret|web-console [--from-serial N] [--ginux-tried-on N] [--notes URL]
         [SIGNING] [--token FILE] [--dry-run] [--prepare DIR | --signatures DIR]
   cargo xtask release status [OS|all]
+  cargo xtask release check-version DISTRO
   cargo xtask release resign TAG|OS-programs [SIGNING] [--token FILE] [--replace NAME [--bridge]]
         [--prepare DIR | --signatures DIR]
   cargo xtask release revoke --add NAME [--reason TEXT] [--public KEY] [--leave-unsigned TAG]...
@@ -197,6 +200,12 @@ status prints each channel's serial, signer, issued, expires and days left, and 
 of program updates with what is in it (exit 1 below 10 days for either, or when the two are not of
 the same release), and the bridge URL for 1.0 systems once a cut-off is set in
 distro/keys/release/README.md.
+check-version checks one variant's os_version and release_serial against its published releases,
+the same check build release and release publish run before building or uploading: os_version must
+be MAJOR.MINOR.PATCH (three plain numbers), a version the system never published, and higher than
+its last published version, comparing numbers (1.10.0 is higher than 1.9.0) and reading an old
+two-part 1.4 as 1.4.0. Re-running or resuming the same serial is accepted when its tag already
+carries the same version. The full rule is in docs/release-runbook.md, section 1.
 RELEASE_TRY_DIR=DIR tries any of these on a local folder in place of GitHub: DIR/releases.git is the
 releases repository, DIR/OWNER/REPO/TAG/ holds the assets of a release, DIR/keys the public keys, and
 --key must name a key made for it.
@@ -266,6 +275,7 @@ pub fn run(args: &[String]) -> Result<()> {
         Some("app-update") => app_update::run(&args[1..]),
         Some(own_update::MAKE_ARCHIVE) => own_update::make_archive(&args[1..]),
         Some("status") => status::status(&args[1..]),
+        Some("check-version") => version::run(&args[1..]),
         Some("resign") => resign::run(&args[1..]),
         Some("revoke") => revoke::run(&args[1..]),
         Some("site") => site(&args[1..]),
