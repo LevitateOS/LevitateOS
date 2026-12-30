@@ -118,7 +118,7 @@ fn newest(root: &Path, recipe: &Pinned) -> Result<Option<Move>> {
         return Ok(None);
     }
     match recipe.name.as_str() {
-        "backup" | "codecs" => return packages(recipe),
+        "backup" | "codecs" | "firefox-codecs" => return packages(recipe),
         "gxx" => {
             // The C++ half of the compiler image: the same build of GCC, from the same Rocky release.
             ensure!(
@@ -267,7 +267,7 @@ fn listing(url: &str) -> Result<String> {
     Ok(text)
 }
 
-/// `backup` and `codecs` take packages of Fedora, RPM Fusion and Alpine that no lock holds: the
+/// `backup`, `codecs` and `firefox-codecs` take packages of Fedora, RPM Fusion and Alpine that no lock holds: the
 /// newest build of each, from the repositories its address is from.
 fn packages(recipe: &Pinned) -> Result<Option<Move>> {
     let fedora = Regex::new(r"\.fc(\d+)\.[a-z0-9_]+\.rpm$").unwrap();
@@ -438,7 +438,7 @@ pub fn apply(root: &Path, newer: &Move) -> Result<()> {
         bump_version(root, name)?;
     }
     // The makers of these sign what they publish; the script checks the whole chain.
-    if matches!(name.as_str(), "codecs" | "steam") {
+    if matches!(name.as_str(), "codecs" | "firefox-codecs" | "steam") {
         let out = Command::new("timeout")
             .args(["-k", "5", "1200", "python3", "-I"])
             .arg(root.join("recipes/generators/check-upstream-signatures.py"))
