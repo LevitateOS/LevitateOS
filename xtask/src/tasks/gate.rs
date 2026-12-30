@@ -42,7 +42,7 @@ run without the RECIPE_* and GINUX_* variables of the Recipe e2e step, so a prod
 same key as in a build by hand. A failed step does not stop the others.
 A product is not built again when its newest successful run was built by a gate run of this
 checkout, in a clean tree, from HEAD or from an ancestor that differs from HEAD only in test
-code (testing/install-tests, testing/gate.toml, xtask/src/tasks/gate.rs, xtask/src/tasks/tui/),
+code or the website (testing/install-tests, testing/gate.toml, docs/website, xtask/src/tasks/gate.rs, xtask/src/tasks/tui/),
 and its files are still the ones that run recorded; the report names the commit it was built
 from. What `cargo xtask build` refuses is refused for it too. A cell
 whose newest finished run with the same mode, flavour and driver passed for the same inputs is
@@ -128,6 +128,8 @@ const ALLOWED_SKIPS: &[&str] = &["host checks", "desktop-apps stories"];
 /// other must match whole, so a submodule counts only as its pointer. Add a path only with the
 /// same proof.
 const TEST_ONLY: &[&str] = &[
+    // The release notes there get the tests a release passed, after it is built.
+    "docs/website",
     "testing/install-tests",
     "testing/gate.toml",
     "tools/recshuttle",
