@@ -55,7 +55,8 @@ cells = [
 # What a release must pass: it installs, starts, lets the person log in to the desktop, and the
 # published release updates to it. Every other scenario runs by name when its part changed.
 [levels.release]
-products = ["release", "test-release"]
+# AcornOCI is published with AcornOS, so its archive is built in the same run.
+products = ["release", "test-release", { name = "container", distro = ["acorn"] }]
 cells = [
   { scenario = "desktop-boot" },
   { scenario = "install",             mode = "ab",      flavour = "desktop", driver = "ui", distro = ["levitate", "acorn", "bloodloss"] },
