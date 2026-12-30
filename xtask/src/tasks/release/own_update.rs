@@ -17,6 +17,7 @@
 
 use anyhow::{Context, Result, bail, ensure};
 use distro_builder::own_programs;
+use distro_contract::Variant;
 use distro_contract::profile::PackageBackend;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -67,7 +68,7 @@ fn needs_release(name: &str, version: &str, case: Case, what: &[String]) -> anyh
     anyhow::anyhow!("{name} {version} needs a system release ({}):\n  {}", case.text(), what.join("\n  "))
 }
 
-/// One of our programs that is a group. recupdate and Recipe have the same names.
+/// One of our programs that is a group. BLOODLOSS has groups of its own, with the Blood ports.
 struct Group {
     name: &'static str,
     /// What it is a group for, as people know it.
@@ -78,14 +79,20 @@ struct Group {
     /// The family of its prebuilt, and the package; None for one archive per distro.
     family: &'static str,
     package: Option<&'static str>,
+    /// Of the systems with the Blood tools, or of the others.
+    blood: bool,
 }
 
-const GROUPS: [Group; 5] = [
-    Group { name: "firewall", program: "recfirewall", folder: "tools/recfirewall", parts: &[""], family: "tools", package: Some("recfirewall") },
-    Group { name: "login-screen", program: "reclogin", folder: "tools/reclogin", parts: &[""], family: "login-screen", package: None },
-    Group { name: "rec-apps", program: "recipe-gui and disk-gui", folder: GUI, parts: &["recipe", "disk"], family: "desktop-apps", package: None },
-    Group { name: "recsecret", program: "recsecret", folder: "tools/recsecret", parts: &[""], family: "recsecret", package: None },
-    Group { name: "web-console", program: "recweb", folder: "tools/recweb", parts: &[""], family: "tools", package: Some("recweb") },
+const GROUPS: [Group; 9] = [
+    Group { name: "firewall", program: "recfirewall", folder: "tools/recfirewall", parts: &[""], family: "tools", package: Some("recfirewall"), blood: false },
+    Group { name: "firewall-bloodloss", program: "recfirewall", folder: "blood/firewall", parts: &[""], family: "blood", package: Some("firewall"), blood: true },
+    Group { name: "login-screen", program: "reclogin", folder: "tools/reclogin", parts: &[""], family: "login-screen", package: None, blood: false },
+    Group { name: "login-screen-bloodloss", program: "reclogin", folder: "blood/login", parts: &[""], family: "login-screen", package: None, blood: true },
+    Group { name: "rec-apps", program: "recipe-gui and disk-gui", folder: GUI, parts: &["recipe", "disk"], family: "desktop-apps", package: None, blood: false },
+    Group { name: "rec-apps-bloodloss", program: "recipe-gui and disk-gui", folder: GUI, parts: &["recipe", "disk"], family: "desktop-apps", package: None, blood: true },
+    Group { name: "recsecret", program: "recsecret", folder: "tools/recsecret", parts: &[""], family: "recsecret", package: None, blood: false },
+    Group { name: "web-console", program: "recweb", folder: "tools/recweb", parts: &[""], family: "tools", package: Some("recweb"), blood: false },
+    Group { name: "web-console-bloodloss", program: "recweb", folder: "blood/web", parts: &[""], family: "blood", package: Some("web"), blood: true },
 ];
 
 #[derive(Clone, Copy)]
@@ -103,36 +110,39 @@ pub struct Own {
     pub name: &'static str,
     /// As people know it.
     program: &'static str,
-    folder: &'static str,
+    folder: String,
     /// Its own folders there, when the folder holds other programs too.
     parts: Vec<&'static str>,
     kind: Kind,
 }
 
-fn all() -> Vec<Own> {
+/// Those of the system `variant`.
+fn all(variant: &Variant) -> Result<Vec<Own>> {
     let programs = own_programs::PROGRAMS
         .iter()
-        .map(|p| Own { name: p.name, program: p.name, folder: p.folder, parts: vec![""], kind: Kind::Program });
+        .map(|p| Ok(Own { name: p.name, program: p.name, folder: own_programs::folder(variant, p.name)?, parts: vec![""], kind: Kind::Program }))
+        .collect::<Result<Vec<Own>>>()?;
     let apps = own_programs::APPS.iter().map(|app| Own {
         name: app.name,
         program: app.name,
-        folder: GUI,
+        folder: GUI.to_owned(),
         parts: vec![app.name.trim_end_matches("-gui")],
         kind: Kind::App,
     });
     let groups = GROUPS
         .iter()
-        .map(|g| Own { name: g.name, program: g.program, folder: g.folder, parts: g.parts.to_vec(), kind: Kind::Group(g) });
-    programs.chain(apps).chain(groups).collect()
+        .filter(|g| g.blood == variant.contract.blood_tools)
+        .map(|g| Own { name: g.name, program: g.program, folder: g.folder.to_owned(), parts: g.parts.to_vec(), kind: Kind::Group(g) });
+    Ok(programs.into_iter().chain(apps).chain(groups).collect())
 }
 
-pub fn names() -> Vec<&'static str> {
-    all().into_iter().map(|own| own.name).collect()
+pub fn names(variant: &Variant) -> Result<Vec<&'static str>> {
+    Ok(all(variant)?.into_iter().map(|own| own.name).collect())
 }
 
 /// One of them by its package's name, or a group by that of its program.
-pub fn named(name: &str) -> Option<Own> {
-    all().into_iter().find(|own| own.name == name || own.program.split(" and ").any(|program| program == name))
+pub fn named(variant: &Variant, name: &str) -> Result<Option<Own>> {
+    Ok(all(variant)?.into_iter().find(|own| own.name == name || own.program.split(" and ").any(|program| program == name)))
 }
 
 /// The newer version of one program, checked: what the list gets.
@@ -222,8 +232,8 @@ pub fn prepare(root: &Path, distro: &Distro, own: &Own, current: &Value, list: &
     let variant = distro_contract::load(root, distro.id())?;
     let backend = variant.contract.profile.packages;
     let version = match own.kind {
-        Kind::Group(_) => program_version(root, own.folder, &own.parts, None)?,
-        _ => own_programs::version(root, own.name)?,
+        Kind::Group(_) => program_version(root, &own.folder, &own.parts, None)?,
+        _ => own_programs::version(&variant, own.name)?,
     };
     let releases = releases(current, from)?;
     let mut then = Vec::new();
@@ -249,17 +259,17 @@ pub fn prepare(root: &Path, distro: &Distro, own: &Own, current: &Value, list: &
             have = listed;
         }
     }
-    let dirty = git(&root.join(own.folder), &["status", "--porcelain", "--", "."])?;
+    let dirty = git(&root.join(&own.folder), &["status", "--porcelain", "--", "."])?;
     ensure!(dirty.is_empty(), "{} has uncommitted changes:\n{dirty}", own.folder);
     let known = match own.kind {
-        Kind::Group(_) => program_version(root, own.folder, &own.parts, Some(current))?,
+        Kind::Group(_) => program_version(root, &own.folder, &own.parts, Some(current))?,
         _ => have.clone(),
     };
     ensure!(
         newer(&version, &known),
         "{} is {version} here, and systems have {known}; {}",
         own.program,
-        if own.folder == GUI { "nothing of it changed".to_owned() } else { format!("give it a higher version in {}/Cargo.toml", own.folder) }
+        if own.folder == GUI { "nothing of it changed".to_owned() } else { format!("give it a higher version in {}/{}", own.folder, if is_blood(&own.folder) { "package.blood" } else { "Cargo.toml" }) }
     );
     let deps = dependencies(root, own, list, from, &work.join(format!("{os}-{from}")))?;
 
@@ -286,9 +296,10 @@ pub fn prepare(root: &Path, distro: &Distro, own: &Own, current: &Value, list: &
                 same_packages(group, &version, &has.of, &ours, has, newest)?;
             }
             let made = published(root, own.program, &version, group.family, package, work)?;
-            if let Some(package) = group.package {
-                says_version(&made.files.join(package), &version)?;
-            } else {
+            if group.package.is_some() {
+                says_version(&made.files.join(own.program), &version)?;
+            } else if !is_blood(&own.folder) {
+                // A Blood program opens its libraries when it runs; it is not built for a version of them.
                 libraries_of_releases(root, distro, own, &version, &made, &then, &releases)?;
             }
             let dated = dated_version(&have, &time::format(time::now())[..10]);
@@ -422,7 +433,7 @@ pub fn compare(
 fn dependencies(root: &Path, own: &Own, list: &List, from: u64, oldest: &Path) -> Result<Vec<&'static str>> {
     let mut found = Vec::new();
     for part in &own.parts {
-        let file = root.join(own.folder).join(part).join(NEEDS);
+        let file = root.join(&own.folder).join(part).join(NEEDS);
         if !file.exists() {
             continue;
         }
@@ -507,17 +518,26 @@ fn cargo_toml(repo: &Path, commit: &str, folder: &str) -> Result<toml::Value> {
 /// Where `folder` is in git, as the release `manifest` is of has it (this tree's commits without
 /// one): the repository, the commit, and the folder in that repository.
 fn place(root: &Path, folder: &str, manifest: Option<&Value>) -> Result<(PathBuf, String, String)> {
-    let module = root.join(folder).join(".git").exists();
-    let at = match manifest {
-        None => "HEAD".to_owned(),
-        Some(manifest) if module => commit(&manifest["source"]["submodules"][folder], folder)?.to_owned(),
-        Some(manifest) => commit(&manifest["source"]["commit"], "its source")?.to_owned(),
+    // A program's folder is a repository, or a folder of one (`blood/login`), or of this one.
+    let module = Path::new(folder).ancestors().find(|at| !at.as_os_str().is_empty() && root.join(at).join(".git").exists());
+    let at = match (manifest, module.and_then(Path::to_str)) {
+        (None, _) => "HEAD".to_owned(),
+        (Some(manifest), Some(module)) => commit(&manifest["source"]["submodules"][module], module)?.to_owned(),
+        (Some(manifest), None) => commit(&manifest["source"]["commit"], "its source")?.to_owned(),
     };
-    Ok(if module { (root.join(folder), at, String::new()) } else { (root.to_owned(), at, format!("{folder}/")) })
+    let inside = Path::new(folder).strip_prefix(module.unwrap_or(Path::new("")))?.display().to_string();
+    let prefix = if inside.is_empty() { inside } else { format!("{inside}/") };
+    Ok((module.map_or(root.to_owned(), |module| root.join(module)), at, prefix))
+}
+
+/// Whether the program in `folder` is written in Blood.
+fn is_blood(folder: &str) -> bool {
+    folder.starts_with("blood/")
 }
 
 /// The version of the program in `folder`, as the release `manifest` is of has it (this tree's
-/// commits without one): its Cargo.toml's, or the workspace's when it takes that one.
+/// commits without one): its package.blood's, or its Cargo.toml's, or the workspace's when it
+/// takes that one.
 ///
 /// The desktop apps have none of their own: theirs is the time of the last commit that changed
 /// one of their `parts`.
@@ -530,6 +550,10 @@ fn program_version(root: &Path, folder: &str, parts: &[&str], manifest: Option<&
         let time = git(&repo, &args)?;
         let time = time::format(time.parse().with_context(|| format!("no commit of {folder} changed {}", parts.join(", ")))?);
         return Ok(time[..16].replace(['-', 'T', ':'], "."));
+    }
+    if is_blood(folder) {
+        let text = git(&repo, &["show", &format!("{at}:{prefix}package.blood")])?;
+        return own_programs::blood_version(&text).with_context(|| format!("{folder}/package.blood has no version"));
     }
     let workspace = match manifest {
         None => "HEAD",

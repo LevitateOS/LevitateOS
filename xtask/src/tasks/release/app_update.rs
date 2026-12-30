@@ -56,11 +56,14 @@ pub fn run(args: &[String]) -> Result<()> {
     let [distro, name] = positional.as_slice() else {
         bail!("app-update needs a distro and firefox or one of our programs\n\n{}", super::USAGE);
     };
-    let own = own_update::named(name);
+    let root = crate::util::repo::repo_root()?;
+    let distro = Distro::load(distro)?;
+    let variant = distro_contract::load(&root, distro.id())?;
+    let own = own_update::named(&variant, name)?;
     ensure!(
         own.is_some() || name == FIREFOX,
         "{name} changes only with a system release; program updates are for {FIREFOX}, {}",
-        own_update::names().join(", ")
+        own_update::names(&variant)?.join(", ")
     );
     let name: &str = own.as_ref().map_or(name.as_str(), |own| own.name);
     let firefox_only: &[&str] = &["--package", "--recipe-from-tree"];
@@ -69,9 +72,7 @@ pub fn run(args: &[String]) -> Result<()> {
     }
     let serial = |name: &str| option(&options, name).map(str::parse::<u64>).transpose().with_context(|| format!("{name} takes a serial"));
     let (from, tried) = (serial("--from-serial")?, serial("--ginux-tried-on")?);
-    let root = crate::util::repo::repo_root()?;
-    let distro = Distro::load(distro)?;
-    let os = distro_contract::load(&root, distro.id())?.contract.identity.os_id;
+    let os = variant.contract.identity.os_id;
     let prepare = option(&options, "--prepare").map(PathBuf::from);
     let signatures = option(&options, "--signatures").map(PathBuf::from);
     ensure!(!(prepare.is_some() && signatures.is_some()), "--prepare and --signatures are two separate runs");
