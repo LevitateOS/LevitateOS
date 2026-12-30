@@ -1,6 +1,6 @@
 # AcornOS parity with LevitateOS
 
-Status: **released as AcornOS 1.4 and AcornOCI 1.4 on 2026-12-30.** The release tests of `testing/gate.toml` (install, start, login, desktop, update) passed on the image, and again on the published download. The table below is the audit of 2026-12-29, from before that image: "unbuilt" and "not run on AcornOS" there mean that no test of its own has looked at that row since.
+Status: **released as AcornOS 1.4 and AcornOCI 1.4 on 2026-12-30.** The release tests of `testing/gate.toml` (install, start, login, desktop, update) passed on the image, and the published download passed its own check (a cold fetch, both install modes). The table below is the audit of 2026-12-29, from before that image: "unbuilt" and "not run on AcornOS" there mean that no test of its own has looked at that row since.
 
 Rules applied to every row:
 1. **No KDE software on AcornOS.** No Plasma, no KDE apps, no KDE services, no new packages that pull in KDE Frameworks libraries (`kf6-*`).
