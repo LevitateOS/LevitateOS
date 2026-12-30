@@ -39,14 +39,8 @@ limits by id (`limits.json` holds their text). Step 8 writes `tested` and
 is empty, so write the file when the release's runs exist, or record them in
 the same commit.
 
-Due in the notes of the first EmberOS release that has
-sudo-rs as its sudo (delete this paragraph after it; LevitateOS 1.3 has it): "Before you update, keep
-a root shell open, and run `visudo -c` after the update: sudo is now sudo-rs,
-which skips rules of kinds it does not support." Link the list of those kinds, the
-docs page "Variants", part "sudo".
-
-Due in the notes of the first EmberOS and AcornOS release that has
-recfirewall (delete this paragraph after both; LevitateOS 1.4 has it):
+Due in the notes of the first AcornOS release that has
+recfirewall (delete this paragraph after it; LevitateOS 1.4 and EmberOS 1.4 have it):
 
 - New: "recfirewall replaces firewalld. One file, `/etc/recfirewall.toml`, says what may
   reach this computer, from where and why; everything else is refused, as before. Your
@@ -65,17 +59,6 @@ recfirewall (delete this paragraph after both; LevitateOS 1.4 has it):
   are gone already."
 - Updating, two roots: "The older root still has firewalld, with its own old settings. Ports
   you open or close in the new release are not opened or closed there."
-
-Due in the notes of the first EmberOS release whose core utilities are
-only the Rust ones (`docs/requested.toml`, `rust-coreutils-only`; delete this paragraph after
-it; LevitateOS 1.4 has it):
-
-- Changed: "The core utilities are the Rust ones alone. `/usr/lib/gnu-coreutils` is gone, and so
-  are `chcon` and `runcon`."
-- Updating: "`mv` is the Rust one too. Files it moves to another disk or partition get the time of
-  the move, and programs inside a moved folder lose their set-user-ID bit. To keep both, use
-  `cp -a` and remove the original. Remove `/usr/lib/gnu-coreutils/bin` from your `PATH` if you
-  added it."
 
 Time: minutes.
 
