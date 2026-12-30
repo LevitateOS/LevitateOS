@@ -10,7 +10,11 @@ same too.
 ## The rule
 
 - MAJOR: the base changes, only when the owner says so. MINOR: something new that people notice.
-  PATCH: fixes, security updates and rebuilds.
+  PATCH: a system release without something new: distribution packages, the kernel, the start of the
+  computer, `/etc`.
+- A fix in one of our own programs is no system release. It goes out as an update of that program
+  (`cargo xtask release app-update`) and leaves `os_version` alone (`AGENTS.md`, "How a change reaches
+  a computer").
 - A published version is never used again for that system. Every new `release_serial` gets a new
   `os_version`.
 - Always write all three numbers: 1.5.0, never 1.5. "1.5" only means the whole series.
@@ -39,8 +43,8 @@ same too.
 
 ## Do not
 
-- Change any `os_version` or `release_serial` now. The next release picks its own: 1.4.1 for fixes
-  only, 1.5.0 when it brings something new. The new check must not make `cargo xtask check` fail while
+- Change any `os_version` or `release_serial` now. The next release picks its own: 1.4.1 without
+  something new, 1.5.0 when it brings something new. The new check must not make `cargo xtask check` fail while
   the files still say the published 1.4; it belongs to releasing.
 - Rename, retag or re-upload anything already published, or change old release notes.
 - Publish or deploy anything.
