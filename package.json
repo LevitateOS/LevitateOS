@@ -6,6 +6,7 @@
     "docs/content",
     "tools/tui/kit/core",
     "tools/tui/kit/install-state",
+    "tools/tui/apps/install/agent-install",
     "tools/tui/apps/install/base-system",
     "tools/tui/apps/install/boot-setup",
     "tools/tui/apps/install/disk-plan",

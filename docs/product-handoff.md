@@ -40,6 +40,8 @@ There is no install hub. The user does not want it at all: do not keep it as the
 - a root system terminal on the left;
 - the installation guide/docs on the right.
 
+The guide's first page opens with the commands of the four helper apps in order, then the other way: `agent-install`, which starts an MCP server for the person's own agent and shows on the left half what that agent reads and runs, how far the install is and what to tell it next (owner, 2027-01-01).
+
 The guide presents the helper app and the manual commands as alternatives, never as consecutive required work: use the helper **or** do it manually, and if the helper completed a step, the following manual section is explicitly “skip this — only if doing it by hand.”
 
 The installer must never imply the system is installed before it is. Running the three helper apps (`disk-plan`, `base-system`, `system-setup`) is not a completed installation: the Boot and Finish steps still remain, their progress and results must be visible in the terminal, and installation is only complete once boot files/entries exist on the EFI partition and verification has passed.
