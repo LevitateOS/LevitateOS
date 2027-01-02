@@ -1,6 +1,6 @@
 # The recipes to write: plan (2026-11-11)
 
-> 2026-11-15: where this plan says the images carry the desktop programs, or that groups are planned, it is superseded: the desktop, Firefox, audio, network, Bluetooth, printing, firewall and fonts are group recipes in `recipes/`, installed by `recsetup apply` from the medium's package cache, each with a receipt. System groups change only with a system release; apps and tools update from the catalog. See docs/product-handoff.md §2.4 / docs/release-engineering.md. Unbuilt, not run.
+> 2026-11-15: where this plan says the images carry the desktop programs, or that groups are planned, it is superseded: the desktop, Firefox, audio, network, Bluetooth, printing, firewall and fonts are group recipes in `recipes/`, installed by `recsetup apply` from the medium's package cache, each with a receipt. System groups change only with a system release; apps and tools update from their recipe, shipped or your own. See docs/product-handoff.md §2.4 / docs/release-engineering.md. Unbuilt, not run.
 
 What the official source, [`recipes/`](../recipes/), should hold first: the
 basics, every toolchain a build needs, and the desktop programs the images
@@ -214,8 +214,9 @@ its own.
 Research with every source URL: the session's research notes (CLI agents and
 desktop apps, 2026-11-13). Every recipe here is upstream's build, pinned.
 
-What is in the catalog today: `recipe search`, or `recipes/index.json`. This
-table is the plan, not the status.
+What the shipped recipes hold today: `recipe list`, or `recipes/index.json`.
+This table is the plan, not the status; a missing program gets a recipe you or
+your agent write.
 
 | Program | Recipe | Upstream build |
 |---|---|---|

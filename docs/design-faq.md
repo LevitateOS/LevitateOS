@@ -191,7 +191,7 @@ Yes, recipes are trusted code. They can run commands, download files, and instal
 A recipe that starts programs runs inside a Ginux domain with bounded memory, storage and time, network limited to the TCP ports declared in NEEDS (a granted port reaches any address on it) that callers may only narrow, and no view of the host's files beyond the inputs they are given. A recipe that starts no program runs on the host, confined by Recipe to its own folders and declared network hosts. [How Recipe keeps a build contained](https://levitateos.org/docs/how-recipe-keeps-a-build-contained/) explains both. On an A/B installation the booted root is locked, so Recipe writes system changes into the other, unlocked root. If the other root does not finish starting, the machine starts the previous root again. An app you install for yourself goes into your own store instead, and needs no restart.
 
 -   Recipes are code whose effects remain bounded by the supported configured contract
--   Only use recipes from official LevitateOS sources
+-   Read a recipe before you run it, and trust its source
 -   You write your own recipes - you control what they do
 -   Never run recipes downloaded from untrusted sources
 

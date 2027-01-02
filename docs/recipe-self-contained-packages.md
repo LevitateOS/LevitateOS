@@ -1,8 +1,8 @@
 # Self-contained packages: design (2026-11-10, accepted, three trials run)
 
 How a program Recipe builds finds its shared libraries when it runs, so that
-libraries need no agreement between packages, one catalog serves both
-distributions, and keeping the catalog up is mechanical. The core was tried
+libraries need no agreement between packages, one shared set of recipes serves
+both distributions, and keeping it up to date is mechanical. The core was tried
 on a terminal program and on a Qt program ("The first trial" to "The third
 trial"); the automatic form described here is not built, and "Open
 questions" says what is still to settle.

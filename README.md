@@ -123,11 +123,14 @@ Every install is either for me or for everyone:
   installation that change is written into the other root (see below), never
   into the booted one, and is there after a restart into that root.
 
-The recipe catalog is [`recipes/`](recipes/). The recipes that build the
-operating systems themselves are in
-[`distro/builder/os-recipes/`](distro/builder/os-recipes/). Both use the same
-format: see [`tools/recipe/WRITING_RECIPES.md`](tools/recipe/WRITING_RECIPES.md)
-and [`docs/package-recipe-format.md`](docs/package-recipe-format.md).
+The shipped recipes are in [`recipes/`](recipes/), a starting set, not a gate.
+Write a recipe in your own folder ([`recipe source add --path FOLDER`](tools/recipe/README.md)),
+pass one `.rhai` file directly to `recipe install`, or override a shipped recipe
+of the same name with one of your own. The recipes that build the operating
+systems themselves are in [`distro/builder/os-recipes/`](distro/builder/os-recipes/).
+Both use the same format: see
+[`tools/recipe/WRITING_RECIPES.md`](tools/recipe/WRITING_RECIPES.md) and
+[`docs/package-recipe-format.md`](docs/package-recipe-format.md).
 
 Software that ships above the minimal base, the desktop included, is
 installed through Recipe too, so it can be removed or swapped like any other.
@@ -192,7 +195,7 @@ and on the website.
 | [`tools/tui`](tools/tui) | The terminal apps of the live ISO and installer. |
 | [`testing/install-tests`](testing/install-tests) | Boot and install scenarios. |
 | [`testing/ginux-boot`](testing/ginux-boot) | Boots an OS root under Ginux and judges its startup. |
-| [`recipes`](recipes) | The software catalog. |
+| [`recipes`](recipes) | The shipped recipes, a starting set; your own folder or file works too. |
 | [`docs`](docs) | Design notes, the product handoff, `content` (live docs) and `website`. |
 | [`xtask`](xtask) | `cargo xtask`, the front door for every workflow. |
 
@@ -249,7 +252,7 @@ Before you rely on one of them:
 - They have been tested in virtual machines, not on a range of real hardware.
   Wi-Fi, graphics, suspend, audio and server hardware are unverified.
 - x86_64 and UEFI only, and Secure Boot must be off.
-- There is no recipe for NVIDIA's proprietary driver.
+- No shipped recipe installs NVIDIA's proprietary driver; your agent can write one for you to read first.
 - Back up your files. The two roots protect the system, not your documents.
 
 Each release's notes list its other limits. AcornOS 1.1 does not have what is

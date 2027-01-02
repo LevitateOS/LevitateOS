@@ -154,8 +154,8 @@ would be met.
 
 ### 5. There is almost no software to add, and it would not show up
 
-- The catalog holds 18 recipes: 13 command-line tools and 5 build tools. No
-  recipe installs a program with a window.
+- At that audit date the shipped recipes held 18 recipes: 13 command-line tools
+  and 5 build tools. No shipped recipe installed a program with a window.
 - Planned and unwritten (`recipe-catalog.md`, layer 4): a PDF viewer, an image
   viewer, mpv, OnlyOffice, Thunderbird, Element, VSCodium, Krita. Not even
   planned: Chromium, Steam, Signal, Telegram, Discord, Slack, Zoom, Spotify,
@@ -169,7 +169,9 @@ would be met.
 - AcornOS: the catalog plan says upstream desktop builds "cannot run on AcornOS
   until Recipe can settle a program it did not link".
 - Without a recipe a person has two routes: write one by hand, or have an agent
-  write it. No image ships Codex or Claude Code, and no recipe installs either.
+  write it. No image shipped Codex or Claude Code then, and no shipped recipe
+  installed either; for any other program today, write or have an agent write
+  the recipe.
 - A system-wide install on an A/B system goes into the other slot and needs a
   restart.
 
@@ -186,8 +188,8 @@ would be met.
 - Firefox is in the image with its own updater turned off by policy. Browser
   security fixes therefore arrive only as a whole new system. For a daily
   driver this sets the cadence: Firefox ships fixes about every two weeks.
-- `recipe update` installs what the catalog pins; nothing notices a new
-  upstream release, and nothing in the session says an update is waiting.
+- `recipe update` installs what the selected recipe pins; nothing noticed a new
+  upstream release, and nothing in the session said an update was waiting.
 
 ### 7. The install is still a typed procedure
 

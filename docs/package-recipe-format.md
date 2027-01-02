@@ -17,10 +17,11 @@ Both use the same engine in `tools/recipe`, the same API 1 declarations and the
 same execution rules (Ginux for a recipe that starts programs). The directories express ownership and discovery;
 they introduce no recipe type, alternate interpreter or additional permissions.
 The builder passes its OS collection as `--recipes-path` with `--no-activate`.
-The CLI uses an explicitly selected catalog, or the user's XDG recipe directory
-followed by the sources, of which the image ships the official one under
-`/usr/share/recipe/sources`. A path can select either kind
-of producer explicitly. Engine examples and test fixtures stay with the engine.
+The CLI uses an explicitly selected collection, or the user's XDG recipe
+directory followed by the sources, of which the image ships the official one
+under `/usr/share/recipe/sources`. A recipe file can be passed directly by path,
+and a folder of your own works as a source. A path can select either kind of
+producer explicitly. Engine examples and test fixtures stay with the engine.
 
 An app included in the desktop image belongs to the OS lifecycle. Being a
 graphical app does not automatically make it independently user-managed.
@@ -41,8 +42,9 @@ recipe and never installs a version the recipe does not name (`updates
 installed package from its receipt without evaluating the recipe, and frees its
 space at once: there are no earlier versions. After a successful install Recipe
 deletes the downloads, unpacked sources, build material and kept results, unless
-`--keep` was given. `list` lists available recipes; `installed` lists active
-packages. See the [catalog guide](../recipes/README.md).
+`--keep` was given. `list` lists recipes from your recipe folder and the
+sources; `installed` lists active packages. See the
+[shipped recipes guide](../recipes/README.md).
 
 ## Shared authoring contract
 

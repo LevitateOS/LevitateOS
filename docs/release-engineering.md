@@ -348,8 +348,9 @@ Recipe alone and Recipe replaces its own files.
    `system` or `library` recipe, and all their dependencies), in the base at
    `/usr/lib/recipe/system-recipes/`, and a system uses
    that copy: to install a group later, and to decide that nothing newer is
-   offered between releases. The public catalog never updates a system group
-   on an installed system. Apps and tools keep updating from the catalog.
+   offered between releases. A public source's copy never updates a system group
+   on an installed system. Apps and tools keep updating from their recipe,
+   shipped or your own.
 
    *Amended by the owner on 2026-12-21* (and on 2026-12-26 for our own groups, item 9):
    Firefox, and only Firefox, may also change

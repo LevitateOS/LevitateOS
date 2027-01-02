@@ -185,7 +185,7 @@ So try the thing you aren't sure about, or let your agent try it. Your documents
 
 ## Bring your agent
 
-Claude Code, Codex and OpenCode are in the catalogue for AcornOS. Ask one for a program that's missing: it writes a short recipe, you read it, and Recipe installs it.
+Shipped recipes include Claude Code, Codex and OpenCode for AcornOS. For a program with no shipped recipe, ask your agent: it writes a short recipe, you read it, and Recipe installs it.
 
 > Link: What Recipe can do
 

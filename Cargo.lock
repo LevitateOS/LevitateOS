@@ -2096,7 +2096,7 @@ dependencies = [
 
 [[package]]
 name = "levitate-recipe"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "anyhow",
  "blake3",
@@ -3100,7 +3100,7 @@ dependencies = [
 
 [[package]]
 name = "recmcp"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -3224,7 +3224,7 @@ dependencies = [
 
 [[package]]
 name = "recweb"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

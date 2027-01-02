@@ -111,9 +111,10 @@ package manager, store or bundle format (see `AGENTS.md`, "Recipe is the
 product"). Apps bundled by the variant's desktop package list are part of the
 OS image and its update lifecycle. Their producers live in
 `distro/builder/os-recipes/`. Independently user-managed software belongs in the
-top-level `recipes/` catalog, starting with ripgrep. Both collections use
+top-level `recipes/` shipped recipes, starting with ripgrep; a recipe in a folder
+of your own or a file path works the same way. Both collections use
 the same Recipe format and engine. Recipe activates a published `package` tree
-in its persistent profile, updates it from the selected catalog's pin and removes
+in its persistent profile, updates it from the selected recipe's pin and removes
 it using the installed receipt. The current package layout supports commands and
 shared data files; it does not yet integrate desktop services or application menus.
 
