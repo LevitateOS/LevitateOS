@@ -86,6 +86,10 @@ done = "rpm-effects.rhai locale_archive()"
 scripts = "8516f8f5a955f23ac55ae0e22322eed95c0d13d5561ccc1c5ea6c7cd7e617d7d"
 done = "Recipe rebuild_library_cache() after each system change, else ldconfig.service; without a cache the loader searches /usr/lib64 itself"
 
+[glibc-gconv-extra]
+scripts = "4a91990ea470619ff076996e6f1b24e83c3b497eae5662335230b459d9a75c60"
+not_needed = "only rebuilds gconv-modules.cache, which we do not make: iconv reads the text lists, as under glibc"
+
 [groff-base]
 scripts = "c75863fce7910b07a8a3a9276d6c90f13488eaf5a0cddfd24964c7215a206e40"
 done = "manuals.rhai configure() makes the soelim links"
@@ -101,6 +105,18 @@ done = "runs ldconfig: Recipe rebuild_library_cache() after each system change, 
 [libutempter]
 scripts = "00a48d09b96c2460cd75182424aa7187e86df1490b2eaa442d02584b5457a47d"
 done = "rocky-rpm-package-effects.rhai scriptlet_accounts() makes utempter; utmp comes with the setup package"
+
+[libvirt-daemon-common]
+scripts = "3d39aa4cb9ae38467b24bc04026c822b04c08c85e9b586baed8dd48e66916a17"
+done = "Recipe makes the libvirt group from the package's sysusers.d file; libvirt-guests is for the system daemon, which we leave off"
+
+[libvirt-daemon-driver-qemu]
+scripts = "7ef578cf1c1b00716796c4be94f8751abc973c13b7fe0b0b25405268505c23ff"
+missing = "the virtqemud sockets are not enabled, so qemu:///system is not served; qemu:///session starts its own daemon. Recipe makes the accounts from sysusers.d"
+
+[libvirt-daemon-log]
+scripts = "266e400d036468f3874979a29a7418240438d6c3e9217e8a965465aeae3bcd37"
+missing = "the system virtlogd sockets are not enabled; qemu:///session starts its own virtlogd"
 
 [lvm2]
 scripts = "fb9b0ce9304e21f0c9c4530a322c78ff1515827a7d79475e589d43e5359b8a1a"
@@ -126,6 +142,10 @@ not_needed = "Rocky's presets leave nftables.service off; recfirewall loads the 
 scripts = "65fc6864df928ab9ff1b233e6eef5d7e1150d73278b88e09e5e351507c5a05f0"
 done = "dev-tools.rhai configure() links nc and its manual page to ncat"
 
+[numad]
+scripts = "cb361ad1c6a02233a53a71bb9e72faabfd41d273a3186a759cdb6e0f17db1d49"
+not_needed = "only applies the presets, which leave numad.service off"
+
 [openssh-clients]
 scripts = "115e1d09281426d3719c7822c1e34414cfc572c484e93f4528b0c8ce0a767c0a"
 not_needed = "the distribution's user presets leave ssh-agent.service and ssh-agent.socket off, as we do"
@@ -137,6 +157,18 @@ not_needed = "sshd is off on purpose until the user enables it (installed-system
 [p11-kit-trust]
 scripts = "c00085abea490cd2746fb8ecc66b5e3913fe75689bbbd0d895faae9c7835c7e9"
 done = "rpm-effects.rhai trust_module() makes the libnssckbi.so link"
+
+[polkit]
+scripts = "769e60901f3d3c873d17df747f69bdfc02e11306efde03cf02a71e7b3f3cc475"
+done = "Recipe makes polkitd from the package's sysusers.d file; polkit.service starts on demand over D-Bus"
+
+[qemu-kvm-common]
+scripts = "bee3117056b786c4d03d4737a141e46085a022f2b4c2fb2f32a5158c375511f6"
+done = "Recipe makes kvm and qemu from libvirt's sysusers.d files; udev loads the kvm modules and opens /dev/kvm"
+
+[rpm]
+scripts = "f66a0623d751a2cdab60cd697c9fceeb5efae59a2ceaef9a92783f92adb0b1ae"
+not_needed = "moves the database of an older rpm installation; our systems install with Recipe and have none"
 
 [setup]
 scripts = "d753a524311fdb2a09bf4b87503145214912378cf6f4c871260f99ea39d2cac3"
@@ -154,6 +186,14 @@ missing = "preset-all: systemd-userdbd.socket, sysext and confext stay off, so e
 scripts = "c97c468f5237a9629a6a01bcb79cf427d4f966fe2d88af91bfe37b8e07b28b6d"
 done = "rpm-effects.rhai and root-effects.rhai hardware_database(), presets(); Rocky leaves systemd-boot-update.service off as we do"
 
+[tpm2-tss]
+scripts = "0825ea2692587c88d088f75ff68ce0e50e4e9fd69c5d45ca17612a99f90e540b"
+done = "Recipe makes the tss account from the package's sysusers.d file"
+
+[unbound-libs]
+scripts = "82f0a0268ab44074d234b127ef229b0654b76e92bf2c834af5a87095fce9dcc1"
+done = "Recipe makes the unbound account from the package's sysusers.d file"
+
 [util-linux]
 scripts = "0b7dfb7865665b4ca1f1d8801246f137644cf3e50d7e9b7e9b1eb834dc27fe74"
 done = "installed-system.rhai trim_timer() enables fstrim.timer"
@@ -161,3 +201,7 @@ done = "installed-system.rhai trim_timer() enables fstrim.timer"
 [vim-common]
 scripts = "b27ffbb8b3595c0f123ee776ac59cf8566c54623645f8bcc56ab63dbb09500c3"
 not_needed = "indexes help files in /usr/share/vim/vimfiles/doc; no locked package puts a file there"
+
+[xorriso]
+scripts = "8ea51ef2169a3782710d510055f57c0bf0b51fe6e7488ca0ec5cecaa1f8d12ad"
+missing = "the names mkisofs and cdrecord are not linked; xorrisofs and xorrecord are there"
