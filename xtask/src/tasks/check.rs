@@ -34,6 +34,8 @@ const RECAB_ENV_ALLOWLIST: &[(&str, &str, &str)] = &[
     ("tools/recab/src/update.rs", "find_on_path", "PATH"),
     ("tools/recab/src/update.rs", "fetch", "RECUPDATE_CACHE_DIR"),
     ("tools/recab/src/target.rs", "inherited_lock", "RECAB_LOCK_FD"),
+    ("tools/recab/src/enter.rs", "pass_terminal_env", "TERM"),
+    ("tools/recab/src/enter.rs", "pass_terminal_env", "LANG"),
 ];
 
 /// The repositories the JavaScript packages are in, and the root's files their scripts read.

@@ -2968,7 +2968,7 @@ dependencies = [
 
 [[package]]
 name = "recab"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -3100,7 +3100,7 @@ dependencies = [
 
 [[package]]
 name = "recmcp"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "anyhow",
  "clap",
