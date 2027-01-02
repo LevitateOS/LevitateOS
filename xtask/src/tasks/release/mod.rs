@@ -1251,8 +1251,42 @@ fn fill_manifest(dir: &Path) -> Result<(Ctx, Value, Vec<PathBuf>)> {
                 "https://github.com/{REPO}/releases/download/{tag}/{name}"
             )),
         );
-        object.insert("sha256".into(), json!(sha256_file(&file)?));
-        object.insert("size".into(), json!(fs::metadata(&file)?.len()));
+        let total_sha = sha256_file(&file)?;
+        let total_size = fs::metadata(&file)?.len();
+        object.insert("sha256".into(), json!(total_sha));
+        object.insert("size".into(), json!(total_size));
+        if field == "base"
+            && let Some(prefix) = object.get("prefix").and_then(Value::as_object)
+        {
+            let prefix_size = prefix
+                .get("size")
+                .and_then(Value::as_u64)
+                .context("release.json: base.prefix.size must be an integer")?;
+            let prefix_sha = prefix
+                .get("sha256")
+                .and_then(Value::as_str)
+                .context("release.json: base.prefix.sha256 must be a string")?;
+            ensure!(
+                prefix_size > 0 && prefix_size < total_size,
+                "release.json: base.prefix.size ({prefix_size}) must be within (0, {total_size})"
+            );
+            let mut f = fs::File::open(&file)?;
+            let mut hasher = Sha256::new();
+            let mut buf = [0u8; 64 * 1024];
+            let mut left = prefix_size;
+            while left > 0 {
+                let want = (left as usize).min(buf.len());
+                let n = f.read(&mut buf[..want])?;
+                ensure!(n > 0, "release.json: unexpected EOF hashing base prefix");
+                hasher.update(&buf[..n]);
+                left -= n as u64;
+            }
+            let got_prefix = format!("{:x}", hasher.finalize());
+            ensure!(
+                got_prefix.eq_ignore_ascii_case(prefix_sha),
+                "release.json: base.prefix.sha256 mismatch ({got_prefix} != {prefix_sha})"
+            );
+        }
         files.push(file);
     }
     ensure!(

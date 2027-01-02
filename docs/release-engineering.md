@@ -608,8 +608,11 @@ it; `fetch-parts --from` and a resumed `apply` use only the lists on disk. A
   unprivileged); `notice` reports the fault.
   Exit 0 whether or not something is available;
   non-zero with the reason on stderr when the check itself failed.
-- `recupdate fetch [--json]`: root. Downloads and verifies into the cache
-  folder; resumes partial files. It refuses the installed serial, unless that release is only
+- `recupdate fetch [--json] [--serial N] [--full]`: root. Downloads and verifies into the cache
+  folder; resumes partial files. `--serial N` requires the fetched release to match serial `N`
+  (used by `recab update`). `--full` forces the complete `base.tar.zst` instead of skipping an
+  unchanged compiler-image tail. Emits `{"event":"note","text":"..."}` for stale warnings and
+  includes `"folder"` in `done`. It refuses the installed serial, unless that release is only
   partly installed or `--reinstall` is given. With `--json`, JSON lines (below).
 - `recupdate notice`: root, run once a day by a timer (systemd) or a periodic
   job (OpenRC): runs the check and writes `available.json`. It reads

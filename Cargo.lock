@@ -2096,7 +2096,7 @@ dependencies = [
 
 [[package]]
 name = "levitate-recipe"
-version = "0.6.2"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -2968,7 +2968,7 @@ dependencies = [
 
 [[package]]
 name = "recab"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -2981,7 +2981,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "tar",
  "target-root",
  "tempfile",
  "tool-contract",
@@ -2990,7 +2989,7 @@ dependencies = [
 
 [[package]]
 name = "recagent"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "libc",
  "serde",
@@ -3000,7 +2999,7 @@ dependencies = [
 
 [[package]]
 name = "recboot"
-version = "0.3.3"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -3010,12 +3009,14 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tar",
  "target-root",
+ "zstd 0.13.4",
 ]
 
 [[package]]
 name = "recfirewall"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -3139,7 +3140,7 @@ dependencies = [
 
 [[package]]
 name = "recsecret"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aes",
  "anyhow",
@@ -3205,7 +3206,7 @@ dependencies = [
 
 [[package]]
 name = "recupdate"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "clap",

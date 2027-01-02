@@ -1,8 +1,6 @@
 # A smaller OS update: do not download what is already there
 
-Status: **approved by the owner on 2026-12-27, being built.** Nothing is in a release yet. The
-choices of section 8 were answered as recommended: build it, send the new programs out as app
-updates first, and leave the larger option.
+Status: **implemented in source (2027-01-02), unbuilt.** The two-frame writer (`distro/builder`, `tools/recipe/src/target.rs`), prefix/tail verification (`tools/recipe/src/release.rs`), prefix download and `--full` resume (`tools/recupdate`), and `tail_mismatch` retry (`tools/recupdate`, `tools/recab`) are committed; live image/VM verification waits for the next release build.
 
 ## 1. In short
 
