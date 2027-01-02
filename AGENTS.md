@@ -6,8 +6,9 @@ clash, the owner's latest word wins: change the older text, never add a rule bes
 ## What we make
 
 - **LevitateOS, EmberOS and AcornOS are built to be run, maintained and administered by your AI agent.** They differ in what they are (workstation, server, small
-  desktop). The person brings the agent; none of our tools calls a model or starts an agent by itself, except recagent, which starts the agent the person chose. AcornOCI is a
-  container that is a computer for another agent. BLOODLOSS is an operating system too, always in capitals.
+  desktop). The person brings the agent; none of our tools calls a model or starts an agent by itself, except recagent, which starts the agent the person chose. AcornOCI is
+  something else: a small base image for any container, an AI-native competitor of Alpine's. Recipe, recmcp and recagent are in it, and it repairs itself with the
+  person's agent, without asking or telling anybody. It is not a place for an agent to live in. BLOODLOSS is an operating system too, always in capitals.
 - The order in which it came (`docs/product-handoff.md`, section 1a): **Recipe**, so that a new version doesn't wait for a human packager; **the OS**, so
   that Recipe could exist; **recab**, because an agent with root will one day break something.
 - **Software comes through Recipe**, foreign programs run in Ginux, and recab owns the two roots. Never propose another package manager, store or sandbox (Flatpak,

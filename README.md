@@ -73,8 +73,9 @@ Linux runs on it. BLOODLOSS is a desktop system built on the same Fedora 45
 base and kernel as LevitateOS, with our own tools written in Blood (`blood/`)
 and a black, bone, and red look. EmberOS is the headless server: no desktop environment or
 login screen at all, administered over SSH, with `recweb` (the `web-console`
-group) as its web console. AcornOCI is the container system: an OCI image for a
-container engine, with one root and nothing that boots
+group) as its web console. AcornOCI is a small base image for any container:
+musl, BusyBox, Recipe, recmcp and recagent. When its disk fills up, your agent
+starts by itself and repairs it. It has one root and nothing that boots
 (`cargo xtask build container acorn`). AcornOS is the small, strict desktop
 system: the fewest parts that do the job. LevitateOS, BLOODLOSS, EmberOS and
 AcornOS each ship one release ISO.

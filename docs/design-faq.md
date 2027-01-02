@@ -18,7 +18,7 @@ LevitateOS is an independent operating system for daily use. Its userland (glibc
 | System changes | In place | Written into the other root, then booted |
 | Build Time | Hours (compiling) | Minutes (extracting) |
 
-The same pipeline builds three more independent operating systems. **EmberOS** is the headless server system: glibc and systemd like LevitateOS but no desktop at all, its userland built from Rocky Linux 10 RPM packages (a parts supplier, nothing more), with Recipe for software and SSH, recab or recupdate for updates. **AcornOCI** is the container system: musl, busybox and Recipe as an image for a container engine, built from Alpine Linux APK packages. **AcornOS** is the small desktop system: musl, OpenRC, busybox and LXQt, its userland built from Alpine Linux APK packages too. See [Variants](https://levitateos.org/docs/variants/), [EmberOS](https://levitateos.org/docs/emberos/) and [AcornOCI](https://levitateos.org/docs/acornoci/).
+The same pipeline builds three more independent operating systems. **EmberOS** is the headless server system: glibc and systemd like LevitateOS but no desktop at all, its userland built from Rocky Linux 10 RPM packages (a parts supplier, nothing more), with Recipe for software and SSH, recab or recupdate for updates. **AcornOCI** is a small base image for containers that looks after itself: musl, busybox, Recipe, recmcp and recagent, built from Alpine Linux APK packages. **AcornOS** is the small desktop system: musl, OpenRC, busybox and LXQt, its userland built from Alpine Linux APK packages too. See [Variants](https://levitateos.org/docs/variants/), [EmberOS](https://levitateos.org/docs/emberos/) and [AcornOCI](https://levitateos.org/docs/acornoci/).
 
 ### Why not just use Arch?
 

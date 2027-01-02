@@ -12,7 +12,7 @@ How to read it: headings and plain paragraphs are the words a visitor sees. Grey
 |---|---|---|
 | LevitateOS | People who use Linux every day and work with a coding agent | Let your agent change your system, and keep the one that works |
 | EmberOS | People who look after their own servers | Change a server without betting it on the change |
-| AcornOCI | People who want an agent to work somewhere other than on their own system | Give your agent a computer of its own |
+| AcornOCI | People who build and run containers | The base image that repairs itself |
 | AcornOS | People who want to understand the whole machine | A desktop small enough to get to know |
 
 **Words we use:** "two root partitions, A and B", "the root you're running", "the other root". Not "two copies of the system" (changed 23 December 2026): only the root filesystem exists twice, your files and settings are shared. The root you came from holds the previous system until you run `recab copy`; it isn't a permanent spare.
@@ -147,69 +147,7 @@ Your agent writes a short recipe, you read it, and Recipe installs the tool. Whe
 
 # 3. AcornOCI home (`/acornoci/`)
 
-> Page title: AcornOCI: give your agent a computer of its own
-> Search description: A small, complete Linux system in a container. Put your coding agent in it and let it work away from your own system. Coming soon.
-> Footer line: A computer of its own, for your agent.
-
-## Give your agent a computer of its own.
-
-AcornOCI is a small, complete Linux system in a container. Put your coding agent in it and let it install, try and break things there. It only sees the folders you share.
-
-**Coming soon** · Read the docs
-
-> Picture: a laptop with one terminal window open, the agent's small world on a normal desk. The idea is "small, separate, yours". No jars, trays or wax seals.
-
-## Your agent, ready in two commands
-
-Claude Code, Codex and OpenCode are in the catalogue. Start the container, install the one you use, and run it. You don't need administrator rights.
-
-```
-podman run -it -u acorn -v acorn-home:/var/home/acorn acornoci:1.1 sh -l
-recipe install codex
-codex
-```
-
-Its home folder is kept, so your agent and its settings are still there in the next container.
-
-> Checked on 14 December 2026 with rootless Podman: all three agents install and start (we ran `--version`; nobody has signed in and done work with one yet). A second container with the same home still had Codex.
-> "Two commands" counts starting and installing; the third line uses it.
-
-## Broke it? Throw it away.
-
-Delete the container and its home, and start again in seconds. Apart from the folders you shared, nothing on your own computer has changed.
-
-## Tools in seconds
-
-Need `jq`, `ripgrep` or `bat`? One command installs a tool, and one removes it. The catalogue is already in the image.
-
-> Link: What Recipe can do
-
-## Make it your team's
-
-Put your tools and scripts on top, give the image a name, and everyone starts from the same one.
-
-```
-FROM acornoci:1.1
-COPY report.sh /usr/local/bin/report.sh
-```
-
-## Is it for you?
-
-**Yes, if** you use Podman and want a clean place for an agent, a script or an experiment.
-
-**Not yet, if** your agent has to compile programs through Recipe. Recipes that build from source don't work in the container yet.
-
-**Good to know**
-
-- The image is 125 MB.
-- There's no release to download yet. You can build it from the source.
-- It runs in Podman. We haven't tried Docker yet.
-- Programs that need glibc won't run, because the system is built on musl.
-- It's an independent system, built from Alpine Linux packages.
-
-> When recmcp is released it belongs high on this page: your agent works in the container from outside, and you see what it does. No promise on the page until it is out.
-
----
+> Written new on 2027-01-02: an AI-native base image for any container, in place of Alpine's. It is not a place for an agent to live in. The words are in `docs/website/src/lib/variants.ts` and `AcornociHomePage.astro`.
 
 # 4. AcornOS home (`/acorn/`)
 
@@ -456,7 +394,7 @@ podman run --rm -it acornoci:1.1
 
 **I want to look after a server.** EmberOS has no desktop, and a web console when you need one. Coming soon.
 
-**I want a place for my agent to work.** AcornOCI runs in a container on the computer you already have. Coming soon.
+**I build container images.** AcornOCI is a small base that repairs itself.
 
 **I want a small desktop I can understand.** AcornOS has LXQt and fewer, simpler parts.
 
@@ -483,7 +421,7 @@ Our systems are independent, and their packages come from Fedora (LevitateOS), R
 
 | Place | New text |
 |---|---|
-| Links to the other systems, at the bottom of each home page | LevitateOS: a desktop for every day. EmberOS: a server you can change safely. AcornOCI: a computer for your agent. AcornOS: a small desktop you can get to know. |
+| Links to the other systems, at the bottom of each home page | LevitateOS: a desktop for every day. EmberOS: a server you can change safely. AcornOCI: a base image that repairs itself. AcornOS: a small desktop you can get to know. |
 | Under screenshots with sample data | Screenshot with sample data. |
 | Page not found | This page isn't here. It may have moved, or there's a typo in the link. |
 | AcornOCI's label in the top bar | Container (no change) |
@@ -563,7 +501,7 @@ Replaces section 15 and updates all website marketing pages (`src/lib/variants.t
 
 **The two pillars:**
 1. **Recipe:** the package manager where your AI is the maintainer (no waiting on distro maintainers; your AI writes/updates the recipe, you read it, Recipe builds and installs it).
-2. **A/B roots (`recab`):** booted root is locked, other root is unlocked—so your AI can break things safely, and you boot back to the working root. On AcornOCI, disposability replaces A/B: throw the container away and start a fresh one.
+2. **A/B roots (`recab`):** booted root is locked, other root is unlocked—so your AI can break things safely, and you boot back to the working root.
 
 **Tone and terminology:**
 - Dry and understated: calm, matter-of-fact, minimal adjectives.
@@ -574,5 +512,5 @@ Replaces section 15 and updates all website marketing pages (`src/lib/variants.t
 - **LevitateOS:** "Your AI is the package maintainer. / A/B roots are the safety net."
 - **EmberOS:** "Let your AI maintain the server. / A/B roots keep it running."
 - **AcornOS:** "A minimal desktop for your AI. / A/B roots for when it breaks."
-- **AcornOCI:** "A disposable Linux container. / Recipe inside, nothing at risk."
+- **AcornOCI:** "The base image / that repairs itself."
 - **Recipe:** "The package manager where / your AI is the maintainer."

@@ -811,11 +811,31 @@ the work.
 
 ### AcornOCI
 
+AcornOCI is a base image for any container (the owner, 2027-01-02), and recagent does two things in it.
+
+**It looks after the container, by itself.** The image's entrypoint is `recagent serve --`. It starts
+recagent's service and then becomes the container's command, which so has process number 1, the
+signals, the terminal and the exit status it has on any base image. No option of the engine is needed.
+
+- When `recmcp events` tells that a disk is 90% full, the first of `claude`, `codex` and `opencode` that
+  root finds is started. Nobody adds a rule, is asked or gets a message. What it did is in `podman logs`.
+- It runs as root of the container, in no mark, with the container's environment, where its key can be.
+  The container is the wall around it. Whoever can fill the disk can wake it, and may have written what it reads.
+- A container shares its disk with the computer. Nothing is started when the container's own files on that
+  disk are less than 1 GiB and less than a tenth of what is used.
+- At most 20 minutes a run, 10 minutes between two starts and 3 starts in 24 hours, also over restarts
+  (`/var/lib/recagent/repairs`). A disk that stays full is looked at again every 10 minutes.
+- `recagent stop` ends it and keeps it off; `recagent resume` turns it on.
+- An image on top that sets an entrypoint of its own begins it with `/usr/bin/recagent serve --`. A container
+  that starts as another account than root runs its command alone.
+
+**It starts an agent for a person,** as on the other systems. The rest of this section is about that.
+
 A container has no init, no sign-in and one account, `acorn`, without a password.
 
 | | In the container |
 | --- | --- |
-| The service | recagent is the container's own command, in place of `sleep infinity`. It listens, starts and watches as on AcornOS, and collects ended processes. |
+| The service | recagent is the container's own command, or runs beside it. It listens, starts and watches as on AcornOS, and collects ended processes. |
 | `run` | `podman exec -it acornoci recagent run codex`. An `exec` is root; recagent becomes `acorn` first, as recmcp does. The AI gets root of the container without a password, and the start asks for none (2026-12-27): `acorn` has none, and the command comes from outside. |
 | The person's own terminal | `sudo` as `acorn` asks for a password, and there is none to give. The person is root through `exec`, as now. For this `acorn` joins `wheel`. |
 | An AI that comes in through recmcp | Is in no mark and gets no root, as now. |
