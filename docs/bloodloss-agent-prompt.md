@@ -140,9 +140,8 @@ This computer (`levitate-dev`) is for writing code, compiling single programs, s
   so look whether somebody else is using it.
 - Match a test to the change. Never build an image for a test.
 - **Kernel, package and image builds:** on `infra`, in the build machine, with the commands in `.artifacts/infra-build/`
-  (`./start`, `./sync COMMIT`, `./job NAME 'COMMAND'`, `./get`, `./stop`). The machine is ready for BLOODLOSS too. It takes
-  only pushed commits. On 2026-12-29 the store of earlier builds was still being copied into it, and no build had run on
-  it yet: do not stop or change it during that copy. `docs/builds-on-infra.md` says how far it is.
+  (`./start`, `./sync COMMIT`, `./job NAME 'COMMAND'`, `./get`, `./stop`). It takes only
+  pushed commits. `docs/builds-on-infra.md` says what has run on it.
 - **Do not start a kernel, package or image build until the owner says so.** First write everything. Then one build
   covers it all. The kernel needs no build: it is LevitateOS's.
 - Never run two heavy jobs at once, on either computer. On this computer, use `cargo xtask queue --limit MINUTES -- COMMAND`.
